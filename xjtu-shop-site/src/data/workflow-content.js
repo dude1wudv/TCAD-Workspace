@@ -612,9 +612,9 @@ export const workflowContent = {
       workspaceIndexTitle: '三课程共用本地仓库入口速查',
       workspaceIndex: [
         { role: '共享总索引', path: 'tcad-research-training/shared/README.md', note: '统一目录用途、数据来源、版本节点与原位保留边界' },
-        { role: '机器证据台账', path: 'tcad-research-training/shared/evidence-index.csv', note: '覆盖历史 v1–v4 至现行 r0.6、预测器、自动化与冷归档的 41 项索引' },
+        { role: '机器证据台账', path: 'tcad-research-training/shared/evidence-index.csv', note: '可按条目查询证据来源、复用方式与适用范围' },
         { role: '三课程分工', path: 'tcad-research-training/courses/README.md', note: '科研训练 / 项目设计 / 毕业设计同源复用与独立交付规则' },
-        { role: 'AI 技能核对', path: 'tcad-research-training/docs/skills.md', note: '8 项项目技能实际行数与 2026-12-01 实证追溯分级' },
+        { role: 'AI 技能核对', path: 'tcad-research-training/docs/skills.md', note: '记录项目技能的用途和维护位置' },
         { role: '服务器交接规范', path: 'tcad-research-training/docs/server-workflow.md', note: '共享求解池拓扑演进、原运行器锁与断线恢复原则' },
         { role: '实时监控门户', path: 'https://status.xjtu.shop', href: 'https://status.xjtu.shop', note: '只读查看服务器/虚拟机四层空间、运行槽位与 15s 脱敏状态' }
       ]
@@ -1233,9 +1233,9 @@ export const workflowContent = {
       workspaceIndexTitle: 'Three-Course Workspace Evidence Entrypoints',
       workspaceIndex: [
         { role: 'Shared Hub', path: 'tcad-research-training/shared/README.md', note: 'Unified directory purposes, data sources, versions, and in-place retention bounds' },
-        { role: 'Evidence CSV', path: 'tcad-research-training/shared/evidence-index.csv', note: '41 verified index rows spanning v1–v4, r0.6, predictor, automation, and cold archives' },
+        { role: 'Evidence CSV', path: 'tcad-research-training/shared/evidence-index.csv', note: 'Lists evidence sources, reuse guidance, and limits for each entry' },
         { role: 'Course Map', path: 'tcad-research-training/courses/README.md', note: 'Shared-source, separate-submission rules across all three courses' },
-        { role: 'Skills Ledger', path: 'tcad-research-training/docs/skills.md', note: 'Verified line counts and 2026-12-01 usage-vs-maintenance grading for all 8 skills' },
+        { role: 'Skills Ledger', path: 'tcad-research-training/docs/skills.md', note: 'Records the purpose and maintenance location of each project skill' },
         { role: 'Server Guide', path: 'tcad-research-training/docs/server-workflow.md', note: 'Shared pool evolution, native runner locks, and disconnect recovery rules' },
         { role: 'Live Portal', path: 'https://status.xjtu.shop', href: 'https://status.xjtu.shop', note: 'Read-only four-layer server/VM storage, active slots, and 15s sanitized status' }
       ]

@@ -1,10 +1,11 @@
 import './status-dashboard.css';
 import { escapeHtml as esc, renderWhr, renderSparkline, renderTrends, bindTrendTooltips } from './components/telemetry-charts.js';
 import { renderResearch, bindResearch, parameterMarkup, sealedId, caseWaitsAreFresh, executionResult } from './research-dashboard.js';
+import { getLang, setLang } from './shared/i18n.js';
 
 const app = document.getElementById('app');
 const state = {
-  lang: 'zh', window: '24h', runFilter: 'all', selectedTask: null,
+  lang: getLang('zh'), window: '24h', runFilter: 'all', selectedTask: null,
   activeSection: 'overview', navDrawerOpen: false,
   live: null, full: null, fullHash: null, lastFullRequest: -Infinity,
   liveMode: 'loading', fullFailed: false, refreshing: false,
@@ -14,14 +15,6 @@ const state = {
   maintenanceFresh: false,
   taskMetrics: new Map(),
 };
-try {
-  const m = typeof document !== 'undefined' && typeof document.cookie === 'string'
-    ? document.cookie.match(/(?:^|; )xjtu-lang=(en|zh)(?:;|$)/)
-    : null;
-  const savedLang = (m && m[1]) || localStorage.getItem('xjtu-lang');
-  if (savedLang === 'en') state.lang = 'en';
-} catch {}
-
 const labels = {
   running: ['运行中', 'Running'], collecting: ['待收集', 'Collecting'],
   completed: ['归档已核验', 'Archive verified'], failed: ['仿真失败', 'Simulation failed'],
@@ -1074,8 +1067,7 @@ app.addEventListener('click', (event) => {
       return;
     }
     if (button.id === 'language') {
-      state.lang = b('en', 'zh');
-      try { localStorage.setItem('xjtu-lang', state.lang); } catch {}
+      state.lang = setLang(b('en', 'zh'));
       render();
       return;
     }

@@ -35,8 +35,8 @@ dialog holds the extended explanation.
 
 The visual diagrams illustrate research structure. Service badges read the
 public status document; data older than three minutes is shown as awaiting
-an update. Motion follows `prefers-reduced-motion`. The page uses system
-fonts served with the site and local SVG icons.
+an update. Motion follows `prefers-reduced-motion`. The page uses self-hosted
+fonts and local SVG icons.
 
 The status dashboard reads the formal month-one case manifest, original run
 evidence, and the private Codex progress store. Core, reserve and reusable
