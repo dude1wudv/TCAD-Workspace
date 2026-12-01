@@ -31,12 +31,12 @@ static files.
 The research tabs switch between steps, evidence, and validation. Evidence
 cards support mouse, touch, and keyboard selection. Filter chips change the
 selected material's overview, record fields, and reproduction note. The
-Material dialog holds the extended explanation.
+dialog holds the extended explanation.
 
 The visual diagrams illustrate research structure. Service badges read the
 public status document; data older than three minutes is shown as awaiting
 an update. Motion follows `prefers-reduced-motion`. The page uses system
-fonts and local SVG icons.
+fonts served with the site and local SVG icons.
 
 The status dashboard reads the formal month-one case manifest, original run
 evidence, and the private Codex progress store. Core, reserve and reusable
@@ -53,12 +53,17 @@ collection delays and is summed across groups, rather than measured CPU time.
 
 ## Public routes
 
-- `tcad.xjtu.shop` — research presentation page
+- `www.xjtu.shop` — public portal for the research site, documentation, workflow, and status dashboard
+- `tcad.xjtu.shop` — research presentation homepage (architecture, verified simulation results, interactive SVG charts, and 4-tier evidence boundary)
+- `tcad.xjtu.shop/workflow/` — research workflow & server automation walkthrough (D0/G0 8-step evidence chain, traceable AI skills ledger, interactive server automation/recovery/sanitization diagram, deployment timeline, and 5-tier evidence maturity)
+- `tcad.xjtu.shop/docs/` — technology documentation site (Geant4, Sentaurus TCAD + atomic C++ PMI, `R → A → F` physics-constrained predictor, `server-codex-v2` autonomy, and read-only telemetry stack)
 - `status.xjtu.shop` — public resources, simulation observations and service status
 
-`xjtu.shop` is reserved for a future main portal. This deployment does not bind
-the apex domain. The previous preview route `status.xjtu.shop/research`
-redirects to `https://tcad.xjtu.shop/`.
+The five pages share the [site design system](DESIGN.md), light and dark themes,
+Chinese and English controls, native HTML controls, and self-hosted fonts.
+
+`xjtu.shop` redirects to `www.xjtu.shop`. The previous preview route
+`status.xjtu.shop/research` redirects to `https://tcad.xjtu.shop/`.
 
 `api.xjtu.shop` and `lab.xjtu.shop` remain reserved for
 future controlled services.
