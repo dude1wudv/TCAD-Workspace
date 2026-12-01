@@ -394,6 +394,7 @@ md-filled-card {
   border-radius: 999px;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--muted);
   transition: background-color 180ms var(--ease), color 180ms var(--ease);
 }
@@ -642,6 +643,10 @@ md-filled-card {
   background: var(--primary);
 }
 
+@media (max-width: 1140px) {
+  .desktop-nav { gap: 3px; }
+  .desktop-nav a { padding: 6px 10px; font-size: 13px; }
+}
 @media (max-width: 960px) {
   .desktop-nav { display: none; }
   .menu-trigger { display: inline-flex; }

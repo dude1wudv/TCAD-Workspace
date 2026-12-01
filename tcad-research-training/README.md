@@ -43,5 +43,5 @@ Windows 工程管理 → 现有云端连接 → 私有兼容环境 → 原运行
 ## 保留与归档
 VM、本机连接、许可、密钥、受限商业软件和大型原始结果不入 Git。
 本目录已纳入公开仓库 `dude1wudv/TCAD-Workspace`；原 `dude1wudv/tcad-research-training` 保留为历史参考。
-旧 README 与修改前技能备份在工作区 `归档/20261116-课程整合/`。
+原 `归档/20261116-课程整合/` 目录已从当前工作区删除；2026-11-16 整理报告与 2026-11-18 离线冷归档清单保留于本地原位，统一入口见 [共享研究资料](shared/README.md) 与 [证据索引](shared/evidence-index.csv)。
 详细协作与历史操作经验仍见 [AGENTS](AGENTS.md)、[workflow](design-notes/workflow.md)。

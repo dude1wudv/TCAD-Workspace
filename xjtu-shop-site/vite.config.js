@@ -6,8 +6,10 @@ export default defineConfig({
     rollupOptions: {
       input: {
         home: resolve(__dirname, 'index.html'),
+        workflow: resolve(__dirname, 'workflow/index.html'),
         docs: resolve(__dirname, 'docs/index.html'),
-        status: resolve(__dirname, 'status.html')
+        status: resolve(__dirname, 'status.html'),
+        portal: resolve(__dirname, 'portal.html')
       }
     }
   }

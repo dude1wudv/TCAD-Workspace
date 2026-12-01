@@ -1,21 +1,42 @@
-id,path_from_repository,classification,reuse,limits
-v1,experiments/dram-see-v1/report.md,历史探索,方法与限定条件内图表,未校准模型；不作为真实截面
-v2,experiments/dram-see-v2/report.md,历史配对实验,初态、匹配对照与验证方法,配对响应不增加独立事件数
-v3,experiments/dram-see-v3/r50-main/final-delivery-r4.md,历史交付导航,既有报告与失败证据,结论限原冻结设计；非新题目验收
-v4,experiments/dram-see-v4/README.md,历史阶段导航,源接口、机制与校准证据,实时状态查原运行账本
-v4-closeout,experiments/dram-see-v4/LOCAL-CLOSEOUT-STATUS.md,历史观察,原作业身份与追溯,2026-10-21 记录不代表当前状态
-cloud,../output/server-benchmark-20261115/REPORT.md,主任务持续更新,迁移、更新与性能证据,完整结论以最新报告和真实终态为准
-license,../output/server-benchmark-20261115/LICENSE-RELAY.md,运行依赖记录,本机/VM/云端依赖,本次归档不改变或验证隧道
-report-v1,reports/final/README.md,历史稿,方法、图表与来源,须按最新课题检查
-report-r4,reports/final-r4/README.md,历史稿,报告、PPT、证据清单,旧 final 命名非毕业设计定稿
-report-r5,reports/mentor-rewrite-r5/coordination.json,历史导师修改稿,反馈与素材定位,不在整理中覆盖或重写正文
-paper,reports/paper/README.txt,历史稿,论文素材,不作为已验收毕业论文
-mentor-title,docs/sources/mentor-final-title.png,用户确认题名,三课程统一封面与研究名称,不改历史冻结报告题名
-mentor-refs-20261116,shared/literature/mentor-added-20261116.md,文献与讲义拆解,方法和研究背景,文献数值非本项目结果；无原始辐照数据或TCAD工程
-reuse-audit-20261116,shared/evidence/reuse-audit-20261116.json,本地离线核验,快照64项及报告包211项哈希；128响应来源及16组预测评分,未重算大归档；未重新求解或做新科学资格
-reuse-evidence,shared/reuse-evidence.md,复用说明,选定数据与图表的原范围证据及三课程用途,旧失败保留；不冒充真实DDR5校准
-data-dictionary,shared/data-dictionary.md,已有字段与后续合同草案,v3的34字段及v4必备信息；单位与身份粒度,不是已完成的v4合格数据集
-metric-contract,shared/metrics-and-labels.md,已有实现和待冻结口径,符号与窗口；标签与未决；分母及预测指标,导师实验口径及本版v4阈值尚待闭合
-figure-catalog,shared/figure-catalog.md,已核验图表索引,15张图及7张表的三课程共用说明,保留原图条件；新增图须先有合格数据
-figure-catalog-csv,shared/evidence/figure-catalog.csv,图件机器索引,原件及来源清单与哈希；既有图像审阅绑定,复用原审阅而非本轮重新图像验收
-server-24h-plan,shared/server-24h-handoff.md,待执行计划,当前测试后依原owner补资格和有限开发数据,不是启动授权或新队列；并发和资源须实测
+id,path_from_repository,classification,reuse,limits,data_source,version,evidence_status
+v1,experiments/dram-see-v1/report.md,历史探索,方法与限定条件内图表,未校准模型；不作为真实截面,本地早期 Sentaurus TCAD 探索运行,v1 (2026-09),历史冻结（仅方法参考）
+v2,experiments/dram-see-v2/report.md,历史配对实验,初态、匹配对照与验证方法,配对响应不增加独立事件数,本地配对 TCAD 仿真与独立复核,v2 (2026-10-10),历史验收（限原配对范围）
+v3,experiments/dram-see-v3/r50-main/final-delivery-r4.md,历史交付导航,既有报告与失败证据,结论限原冻结设计；非新题目验收,r50-main 64 事件 / 128 响应归档与失败记录,v3 r4 (2026-10-12),历史交付（已离线哈希复核；含 7 条保留失败）
+v4,experiments/dram-see-v4/README.md,历史阶段导航,源接口、机制与校准证据,实时状态查原运行账本,Geant4 核非弹性见证与 PMI 源接口实验,v4 (2026-10-12–21),历史阶段（含 10 条保留失败与 PMI 根因定位）
+v4-closeout,experiments/dram-see-v4/LOCAL-CLOSEOUT-STATUS.md,历史观察,原作业身份与追溯,2026-10-21 记录不代表当前状态,本地虚拟机暂停交接状态记录,v4 (2026-10-21),历史快照（云端迁移前收尾）
+cloud,../output/server-benchmark-20261115/REPORT.md,历史迁移与性能基准,迁移、更新与并发性能证据,2026-11-15/16 历史基准；最新调度状态查 docs/server-workflow.md 与 AUTO-DECISION-LOG.md,服务器迁移与 7/9 槽并发实测记录（本地 output，不入 Git）,2026-11-15,历史基准（本地原位保留）
+license,../output/server-benchmark-20261115/LICENSE-RELAY.md,历史运行依赖记录,本地/虚拟机/服务器许可架构说明,历史记录；本次整理不改变或验证隧道,服务器迁移期许可依赖记录（本地 output，不入 Git）,2026-11-15,历史记录（本地原位保留）
+report-v1,reports/final/README.md,历史稿,方法、图表与来源,须按最新课题检查,早期课程汇报源稿,final v1 (2026-10),历史稿（非新题目定稿）
+report-r4,reports/final-r4/README.md,历史稿,报告、PPT、证据清单,旧 final 命名非毕业设计定稿,v3 r4 课程报告与演示稿,final-r4 (2026-10-12),历史稿（已归档）
+report-r5,reports/mentor-rewrite-r5/coordination.json,历史导师修改稿,反馈与素材定位,不在整理中覆盖或重写正文,按导师意见改写并经中文核校的课程报告与论文稿,mentor-rewrite-r5 (2026-10-12),历史稿（具 qu-ai-wei / avoid-ai-writing-zh 审核留痕）
+paper,reports/paper/README.txt,历史稿,论文素材,不作为已验收毕业论文,早期论文模板与素材,v2/v3 (2026-10),历史素材
+mentor-title,docs/sources/mentor-final-title.png,用户确认题名,三课程统一封面与研究名称,不改历史冻结报告题名,导师确认截图原件,2026-11-16,已确认（三课程唯一正式题名依据）
+mentor-refs-20261116,shared/literature/mentor-added-20261116.md,文献与讲义拆解,方法和研究背景,文献数值非本项目结果；无原始辐照数据或TCAD工程,根 参考文献/ 与 参考材料/（L01–L09、J01、P01）,2026-11-16,已完成拆解（持续引用）
+reuse-audit-20261116,shared/evidence/reuse-audit-20261116.json,本地离线核验,快照64项及报告包211项哈希；128响应来源及16组预测评分,未重算大归档；未重新求解或做新科学资格,本地离线哈希与代数复核输出,2026-11-16,已完成离线校验
+reuse-evidence,shared/reuse-evidence.md,复用说明,选定数据与图表的原范围证据及三课程用途,旧失败保留；不冒充真实DDR5校准,基于 reuse-audit-20261116.json 整理的复用口径,2026-11-16,现行历史复用依据
+data-dictionary,shared/data-dictionary.md,已有字段与后续合同草案,v3的34字段及v4必备信息；单位与身份粒度,不是已完成的v4合格数据集,v3 responses.csv 与 v4/r0.6 接口设计,2026-11-16,口径草案（预测字段以 predictor/SCHEMA.md 为准）
+metric-contract,shared/metrics-and-labels.md,已有实现和待冻结口径,符号与窗口；标签与未决；分母及预测指标,导师实验口径及外部对比阈值尚待闭合,v3/v4 指标实现与 r0.6 物理边界,2026-11-16,现行基础口径（外部实验口径待补）
+figure-catalog,shared/figure-catalog.md,已核验图表索引,15张图及7张表的三课程共用说明,保留原图条件；新增图须先有合格数据,v3 r4 原图与 TeX 表盘点,2026-11-16,历史图件索引有效
+figure-catalog-csv,shared/evidence/figure-catalog.csv,图件机器索引,原件及来源清单与哈希；既有图像审阅绑定,复用原审阅而非本轮重新图像验收,15 张原图路径与 source_manifest 哈希绑定,2026-11-16,30/30 路径已核验有效
+server-24h-plan,shared/server-24h-handoff.md,历史接续计划,2026-11-16 节点并发实测与资格优先原则参考,历史时间点方案；非当前调度队列或启动授权,2026-11-16 服务器早期接续规划,2026-11-16,历史计划（现行调度见 AUTO-DECISION-LOG.md 与 docs/server-workflow.md）
+r06-plan,plans/dram-se-ddr5-lpddr5/PLAN.md,现行研究主计划,r0.6 三课程统一技术路线、13 构型 × 10 辐照条件与交付节奏,计划条文不等同已完成验收；以账本与验收收据为准,导师任务书与 2026-11-17 r0.6 本地重设计冻结,r0.6 (2026-11-17–12-01),现行主计划（执行中）
+r06-budget,plans/dram-se-ddr5-lpddr5/BUDGET-REVISION-r06-20261117.md,现行冻结预算,396 正式槽位与 214 统计用途预算口径,预算上限不等于当前已完成或获批统计资格数,r0.6 设计评审（O1/O2/O3 与 P0 门槛）,r0.6 (2026-11-17),已冻结
+r06-cases,plans/dram-se-ddr5-lpddr5/month-one-cases-r06.json,现行冻结工况清单,396 正式工况定义、97 输运池及 HR/HP 留出分组边界,留出区块 HR(28)/HP(30) 封存至模型冻结后解封,r0.6 本地抽样与矩阵生成器（SHA-256 冻结）,r0.6 (2026-11-17),已冻结（科学门禁强制比对）
+r06-gate,plans/dram-se-ddr5-lpddr5/r06-gate/README.md,现行科学门禁契约,提交前准入、逐例验收签发与零源/Z基线复用协议,未通过外部签发不计入 accepted；不替代统计资格签发,r0.6 科学验收规则与 contract.json,r0.6 (2026-11-17),现行生效
+r06-anchor,plans/dram-se-ddr5-lpddr5/R06-ANCHOR-VALIDATION.md,代表工况锚点验证,D0-nominal/G0 零源与受照全链路核对及有限发射面截面复算,含保护带外次级粒子与 b1 独立时间步误差待补声明,D0/G0 输运池、源项映射与已验收 TCAD 响应,r0.6 (2026-11-30),开发锚点复核完成（待补正式统计资格）
+r06-dev-review,reports/r06-development-review.md,开发复核与论文取证,42/53/140 条开发对照评估、首个有限发射面截面点与待补清单,标明 formal_training_eligible=false、statistics_eligible=0、留出未读,r0.6 开发监督快照与 predictor 运行输出,r0.6 (2026-11-29),开发诊断完成（正式训练未启动）
+r06-decision-log,plans/dram-se-ddr5-lpddr5/AUTO-DECISION-LOG.md,现行只增决策与执行账本,实用判据修订（r06-step-tol-v2 等）与最新 396 槽位进度核对,原超差与 2 项 T 挂起记录完整保留；不改写原归档,本地导演与服务器调度回执逐次追加,截至 2026-12-01,现行权威台账（已收 48/48 池、248/396 验收含复用、58 封存）
+r06-retention,plans/dram-se-ddr5-lpddr5/RESULT-RETENTION.md,现行留存与回收协议,两步式无损归档回收与冻结读取器约束,不删除 manifest.json 与 results_sha256 绑定,服务器容量管理与归档验证实测,r0.6 (2026-11-17),现行生效
+r06-experiments,experiments/dram-se-r06/p0-bootstrap-activation-r1/README.md,现行实验与取证脚本,r0.6 原子有界日志 PMI、P0 引导、LHS 导航与响应供料代码,公开仓仅存脚本与小型摘要；原始结果留服务器或本地,dram-se-r06 工程源码与诊断收据,r0.6 (2026-11-17–12-01),现行执行源码
+d1-readout-offset,experiments/dram-readout-offset-d1/README.md,专项物理诊断证据,D1 读出偏移 9/9 验证数据与独立验收结论,限专项诊断构型；不直接外推全部 r0.6 构型,Sentaurus TCAD 9 例专项对照归档,d1 (2026-10-10),专项诊断已验收
+predictor,predictor/README.md,物理约束预测模型源码,R→A→F 三阶段预测器、防泄漏分组 CV 与开发诊断入口,当前 R_ready=false、F_ready=false；正式训练待合格翻转标签,dram_predictor 源码、单测与开发快照导出器,r0.6 开发版 (2026-11-29),离线测试与开发评估通过（正式训练资格 0）
+automation-director,automation/local-director/README.md,本地自动化导演源码,Windows 双定时任务、单活工单队列、只读监督与确定性回执预检,不直接提交绕过原运行器的求解；只通过原生接口协作,local-director 调度代码与策略模板,2026-11-26–12-01,现行运行源码
+automation-scheduler,automation/server-codex/SCHEDULER-VALIDATION.md,服务器控制器与调度器验证,server-codex-v2 异步共享池、断线按原身份找回与 243 回归验证,历史升级验证节点；实时运行看只读状态页与 AUTO-DECISION-LOG.md,server-codex-v2 2026-11-21 升级验证记录,2026-11-21,已验证上线（现行 16 槽共享池）
+server-workflow,docs/server-workflow.md,服务器运行与交接说明,现行原运行器、共享池拓扑演进（7/9/13/16 槽）与断线恢复规则,脱敏公开说明；私有连接信息留在本地 AGENTS.local.md,服务器演进与运维交接记录,2026-11-16–21,现行操作说明
+skills-registry,docs/skills.md,项目 AI 技能实证台账,8 项项目技能实际行数、调用实例、模板实例与仅维护记录分级,不把安装记录夸大为科研调用实例；系统插件技能另注,tcad-research-training/skills/ 与工单/报告追溯审计,2026-12-01 核对,已与目录 100% 核对一致
+research-desk,research-desk/server/README.md,受邀研究台源码与接口,离线/在线研究台前端与参数校验接口说明,模型预测端点在正式训练完成前返回 model_pending,research-desk 前后端与接口测试,2026-11-30,开发中（预测接口待模型就绪）
+public-site,../xjtu-shop-site/README.md,公开展示与脱敏状态页源码,tcad.xjtu.shop 主页、/workflow/、/docs/ 与 status.xjtu.shop 只读投影,公开页严格脱敏；线上发布需维护者单独授权,Vite MPA 前端与 status-checker 脱敏投影器,2026-12-01,本地源码与测试可验证（线上发布另议）
+thesis-draft,../论文草稿/README.md,毕业论文 LaTeX 工程,第 1–2 章草稿、18 条核验 BibTeX、r0.6 取证 JSON 与图表资产登记,第 3–5 章仍含待补正式数据占位符；非最终定稿,基于三课程共用证据编制的论文源工程,2026-11-24–29,草稿推进中（第 3–5 章待补正式数据）
+delivery-v3-r4,../交付材料_DRAM_SEE_2026-10-11/00_阅读说明.txt,历史导师查阅交付包,v3 r4 阶段简报、课程报告、研究论文与配套图表原件,历史交付版本；不代表新题目毕业设计终稿,2026-10-11 打包的阶段交付材料（本地保留，不入 Git）,v3 r4 (2026-10-11),历史阶段交付（本地原位保留）
+ddr5-tid-course,../ddr5-tid-test-design/README.md,独立软件课程验证作品,DDR5 TID 测试设计文档、阶段脚本与软件工程参考,属独立 TID 课程作品；不混入 DRAM SEE 正式样本,独立软件验证工程,2026-10,历史独立归档
+offline-cold-archive,local_runtime/ARCHIVED-RESULT-PACKAGES-20261118.json,本地离线冷归档索引,记录已迁移至独立归档介质的大体积历史结果包清单与哈希,本地未入库文件；仅用于冷备溯源，不回迁占满本地盘,2026-11-18 本地大文件清理卸载清单（本地原位保留，不入 Git）,2026-11-18,已离线归档（491.97 GB / 4436 文件已留存哈希索引）

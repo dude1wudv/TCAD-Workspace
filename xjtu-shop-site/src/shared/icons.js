@@ -21,7 +21,9 @@ const icons = {
   refresh: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/>',
   chevron: '<path d="m8 10 4 4 4-4"/>',
   up: '<path d="m12 19V5m-6 6 6-6 6 6"/>',
-  telemetry: '<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>'
+  telemetry: '<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>',
+  workflow: '<rect x="3" y="4" width="6" height="6" rx="1.5"/><rect x="15" y="4" width="6" height="6" rx="1.5"/><rect x="9" y="14" width="6" height="6" rx="1.5"/><path d="M9 7h6M6 10v3a2 2 0 0 0 2 2h1M18 10v3a2 2 0 0 1-2 2h-1"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.8l3.2 1.8"/>'
 };
 
 export function icon(name, extra = '') {

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#005cbb" />
+    <meta
+      name="description"
+      content="研究过程与自动化：以 D0/G0 代表工况串联八步 DRAM 单粒子效应研究链路，展示可追溯 AI 技能台账、服务器自治调度流程图、断线找回机制与脱敏状态页链路。"
+    />
+    <link rel="canonical" href="https://tcad.xjtu.shop/workflow/" />
+    <title>研究过程与自动化 · DRAM 单粒子效应评估研究 · tcad.xjtu.shop</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('xjtu-theme') || localStorage.getItem('xjtu-status-theme');
+          var dark =
+            saved === 'dark' ||
+            (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var theme = dark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#0e1520' : '#005cbb');
+          var m = document.cookie.match(/(?:^|; )xjtu-lang=(en|zh)(?:;|$)/);
+          var lang = m ? m[1] : localStorage.getItem('xjtu-lang');
+          if (lang === 'en') document.documentElement.lang = 'en';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/workflow.js"></script>
+  </body>
+</html>
