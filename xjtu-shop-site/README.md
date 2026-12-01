@@ -57,6 +57,7 @@ collection delays and is summed across groups, rather than measured CPU time.
 - `tcad.xjtu.shop` — research presentation homepage (architecture, verified simulation results, interactive SVG charts, and 4-tier evidence boundary)
 - `tcad.xjtu.shop/workflow/` — research workflow & server automation walkthrough (D0/G0 8-step evidence chain, traceable AI skills ledger, interactive server automation/recovery/sanitization diagram, deployment timeline, and 5-tier evidence maturity)
 - `tcad.xjtu.shop/docs/` — technology documentation site (Geant4, Sentaurus TCAD + atomic C++ PMI, `R → A → F` physics-constrained predictor, `server-codex-v2` autonomy, and read-only telemetry stack)
+- `tcad.xjtu.shop/game/` — Flip Archive, a bilingual browser mystery with three fictional DRAM cases
 - `status.xjtu.shop` — public resources, simulation observations and service status
 
 The five pages share the [site design system](DESIGN.md), light and dark themes,
@@ -74,6 +75,19 @@ The public site is intended to run on the Rocky9 host. It must not proxy
 requests into the CentOS7 simulation guest or expose SSH, task paths, run IDs,
 license details, or scheduler controls. The status checker only emits the
 small public schema used by the status page.
+
+## Flip Archive
+
+Open `/game/` with `npm run dev` or `npm run preview` after building. Test
+results and the third case's research suggestions come from local teaching
+scenarios in `game/cases.js`. Completed cases and sound preference are stored
+in the player's browser.
+
+The three illustrations in `game/assets/` were generated with ImageGen. The
+cover shows an amber particle trail over a miniature DRAM die. The workbench
+shows the whole die without the trail. The cross-section uses the same warm
+graphite, copper, and ceramic materials. The two sounds are Kenney's CC0
+Interface Sounds (`click_001.wav` and `confirmation_001.wav`).
 
 ## Data updates
 

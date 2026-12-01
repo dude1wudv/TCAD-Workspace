@@ -1,0 +1,443 @@
+import './style.css';
+import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
+import { cases, judgeCase, runExperiment } from './cases.js';
+import { drawWave, points, showImpact } from './visual.js';
+import cover from './assets/cover.webp';
+import bench from './assets/bench.webp';
+import section from './assets/section.webp';
+import experimentSound from './assets/experiment.wav';
+import closedSound from './assets/closed.wav';
+
+const copy = {
+  zh: {
+    brand: '翻转档案', back: '研究首页', title: '翻转档案 · DRAM 实验推理',
+    description: '在微缩芯片实验室里，用两次实验侦破一次存储位翻转。',
+    skip: '跳到游戏', lang: 'Switch to English', dark: '切换深色', light: '切换浅色',
+    mute: '关闭音效', unmute: '开启音效', soundOn: '有声', soundOff: '静音',
+    category: 'DRAM 实验推理', story: '一格内存从 1 变成了 0。你有两次实验机会，找出它为什么翻转。',
+    start: '调查第一案', resume: '继续调查', replay: '重温第一案',
+    learn: '认识存储格', archive: '案件档案', closedCount: '已结案', closed: '已结案',
+    locked: '待解锁', ready: '可调查', case: '案件', archiveBack: '返回案件档案',
+    specimen: '芯片观测台', boardAlt: '微缩芯片放在铜夹固定的陶瓷底座上',
+    sectionAlt: '芯片微缩模型的剖面，展示层叠的互连与存储结构',
+    sectionBody: 'DRAM 用存储单元保存 0 或 1。一次粒子命中可能扰动存储的电荷。实验记录会告诉你，在指定时刻最终读到了哪一位。',
+    sectionClose: '关闭剖面', scope: '查看剖面', near: '选择近处落点', far: '选择远处落点',
+    written: '写入', read: '读出', early: '提前读', normal: '按时读',
+    controls: '运行实验', left: '剩余', tests: '次',
+    run: '执行所选实验', finished: '两次实验已完成',
+    records: '实验记录', noRecords: '执行实验后，读数和波形会收录在这里。',
+    wave: '示意波形', reset: '重试本案', advisor: '研究助手',
+    advisorTitle: '助手的离线建议',
+    verdict: '提交判断', choose: '做完两次实验后，用记录选出你的结论。',
+    submit: '提交结论', missing: '还缺一组对照', wrong: '再看两条读数', solved: '结案',
+    next: '调查下一案', allDone: '三案全部结案',
+    teaching: '虚构教学样本 · 波形与芯片画面为示意',
+    audio: '音效：Kenney',
+  },
+  en: {
+    brand: 'Flip Archive', back: 'Research home', title: 'Flip Archive · A DRAM mystery',
+    description: 'Solve a memory bit flip in two tests in a miniature chip laboratory.',
+    skip: 'Skip to the game', lang: '切换到中文', dark: 'Switch to dark mode', light: 'Switch to light mode',
+    mute: 'Mute sound', unmute: 'Turn sound on', soundOn: 'Sound on', soundOff: 'Muted',
+    category: 'A DRAM MYSTERY', story: 'One memory cell went from 1 to 0. You have two tests to find out why.',
+    start: 'Investigate case one', resume: 'Resume investigation', replay: 'Replay case one',
+    learn: 'Meet the memory cell', archive: 'Case files', closedCount: 'closed', closed: 'Closed',
+    locked: 'Locked', ready: 'Ready', case: 'Case', archiveBack: 'Back to case files',
+    specimen: 'Chip workbench', boardAlt: 'Miniature silicon chip held in a ceramic cradle by copper clamps',
+    sectionAlt: 'Cross-section of the miniature chip, showing stacked interconnects and storage structures',
+    sectionBody: 'A DRAM cell stores a 0 or a 1. A particle hit can disturb its stored charge. Your test record shows which bit the cell reads at a chosen time.',
+    sectionClose: 'Close cross-section', scope: 'View cross-section', near: 'Select the nearby impact', far: 'Select the farther impact',
+    written: 'Written', read: 'Read', early: 'Early read', normal: 'On-time read',
+    controls: 'Run a test', left: 'Remaining', tests: 'tests',
+    run: 'Run selected test', finished: 'Both tests complete',
+    records: 'Test records', noRecords: 'Readings and waveforms appear here after each test.',
+    wave: 'Illustrative waveform', reset: 'Retry this case', advisor: 'Research assistant',
+    advisorTitle: 'Offline research suggestion',
+    verdict: 'Make a finding', choose: 'Run both tests and use their records to choose your conclusion.',
+    submit: 'Submit finding', missing: 'One comparison is missing', wrong: 'Check both readings', solved: 'Case closed',
+    next: 'Investigate next case', allDone: 'All three cases closed',
+    teaching: 'Fictional teaching samples · Illustrative chip and waveforms',
+    audio: 'Sound by Kenney',
+  },
+};
+
+const settings = {
+  theme: 'xjtu-theme',
+  progress: 'flip-archive-progress-v1',
+  sound: 'flip-archive-sound-v1',
+};
+
+function stored(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function save(key, value) {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // Private browsing may disable storage. The current session still works.
+  }
+}
+
+const game = document.querySelector('#game');
+const masthead = document.querySelector('#masthead');
+const footer = document.querySelector('#footer');
+const scope = document.querySelector('#scope');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const preferredTheme = stored(settings.theme) || stored('xjtu-status-theme');
+const savedProgress = Number(stored(settings.progress));
+let completed = Number.isInteger(savedProgress) && savedProgress >= 0 && savedProgress <= cases.length ? savedProgress : 0;
+let lang = getLang('zh');
+let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefers-color-scheme: dark)').matches)
+  ? 'dark' : 'light';
+let sound = stored(settings.sound) === 'on';
+let attempt = null;
+let observer;
+const testAudio = new Audio(experimentSound);
+const closeAudio = new Audio(closedSound);
+for (const audio of [testAudio, closeAudio]) {
+  audio.preload = 'none';
+  audio.volume = .45;
+}
+
+const t = (key) => copy[lang][key];
+const text = (value) => value[lang];
+const caseNumber = (index) => String(index + 1).padStart(2, '0');
+
+function play(audio) {
+  if (!sound) return;
+  audio.currentTime = 0;
+  void audio.play().catch(() => {
+    // Browsers can decline audio independently of the game's state.
+  });
+}
+
+function mastheadHtml() {
+  return `<div class="shell masthead-inner">
+    <a class="brand" data-return href="./"><span class="brand-mark" aria-hidden="true"></span>${t('brand')}</a>
+    <a class="research-link" href="/">← ${t('back')}</a>
+    <div class="preferences">
+      <button class="utility" type="button" data-action="language" aria-label="${t('lang')}">${lang === 'zh' ? 'EN' : '中文'}</button>
+      <button class="utility theme-toggle" type="button" data-action="theme" aria-label="${t(theme === 'dark' ? 'light' : 'dark')}">${theme === 'dark' ? '☀' : '◐'}</button>
+      <button class="utility sound-toggle" type="button" data-action="sound" aria-label="${t(sound ? 'mute' : 'unmute')}" aria-pressed="${sound}">${t(sound ? 'soundOn' : 'soundOff')}</button>
+    </div>
+  </div>`;
+}
+
+function archiveHtml() {
+  const allDone = completed === cases.length;
+  const heading = allDone ? 'replay' : completed ? 'resume' : 'start';
+
+  return `<section class="cover" style="--cover-image:url('${cover}')">
+    <div class="cover-content">
+      <p class="eyebrow">${t('category')}</p>
+      <h1 tabindex="-1">${t('brand')}</h1>
+      <p>${t('story')}</p>
+      <div class="cover-actions">
+        <button class="button primary" type="button" data-action="open" data-value="${allDone ? 0 : completed}">${t(heading)} <span aria-hidden="true">↗</span></button>
+        <button class="button ghost" type="button" data-action="scope">${t('learn')}</button>
+      </div>
+    </div>
+  </section>
+  <section class="archive" aria-labelledby="archive-title">
+    <div class="section-title"><h2 id="archive-title">${t('archive')}</h2><span>${completed} / ${cases.length} ${t('closedCount')}</span></div>
+    <div class="files">${cases.map((entry, index) => `
+      <button class="file" type="button" data-action="open" data-value="${index}" ${index > completed ? 'disabled' : ''}>
+        <span class="file-number">${caseNumber(index)}</span>
+        <span class="file-copy"><small>${t(index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
+        <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
+      </button>`).join('')}</div>
+  </section>`;
+}
+
+function workbenchHtml(caseFile, last) {
+  return `<section class="panel workbench" aria-labelledby="bench-title">
+    <div class="panel-heading">
+      <h2 id="bench-title">${t('specimen')}</h2>
+      <button type="button" class="text-button" data-action="scope">${t('scope')} <span aria-hidden="true">↗</span></button>
+    </div>
+    <div class="board">
+      <img width="1280" height="853" src="${bench}" alt="${t('boardAlt')}">
+      <canvas class="impact" aria-hidden="true"></canvas>
+      ${Object.entries(points).map(([id, [x, y]]) => {
+        const relevant = caseFile.experiments.filter((experiment) => experiment.impact === id);
+        if (!relevant.length) return '';
+        const selected = relevant.some((experiment) => experiment.id === attempt.selected);
+        const available = relevant.some((experiment) => !attempt.records.includes(experiment));
+        return `<button type="button" class="target" data-action="target" data-value="${id}"
+          style="--x:${x * 100}%;--y:${y * 100}%" aria-label="${t(id)}" aria-pressed="${selected}"
+          ${available && attempt.records.length < 2 ? '' : 'disabled'}><span aria-hidden="true">${id === 'near' ? 'A' : 'B'}</span></button>`;
+      }).join('')}
+    </div>
+    <div class="readout" role="status">
+      <span>${t('written')} <b>1</b></span><span aria-hidden="true">→</span>
+      <span>${t('read')} <b data-bit="${last?.reading ?? ''}">${last?.reading ?? '—'}</b></span>
+      ${last ? `<small>${text(last.label)}</small>` : ''}
+    </div>
+  </section>`;
+}
+
+function experimentHtml(caseFile) {
+  const { records, selected, hint } = attempt;
+  const exhausted = records.length === 2;
+
+  return `<section class="panel controls" aria-labelledby="controls-title">
+    <div class="panel-heading">
+      <h2 id="controls-title">${t('controls')}</h2>
+      <span class="budget">${t('left')} <strong>${2 - records.length}</strong> ${t('tests')}</span>
+    </div>
+    ${exhausted ? `<p class="empty-records">${t('finished')}</p>` : `<fieldset class="options" aria-label="${t('controls')}">
+      ${caseFile.experiments.map((experiment) => {
+        const recorded = records.includes(experiment);
+        return `<label class="option">
+          <input type="radio" name="experiment" value="${experiment.id}" ${selected === experiment.id ? 'checked' : ''} ${recorded ? 'disabled' : ''}>
+          <span class="option-copy"><strong>${text(experiment.label)}</strong><small>${text(experiment.detail)}</small></span>
+          ${recorded ? `<span class="option-reading" aria-label="${t('read')} ${experiment.reading}">${experiment.reading}</span>` : ''}
+        </label>`;
+      }).join('')}
+    </fieldset>
+    <button type="button" class="button primary run-button" data-action="run" ${selected ? '' : 'disabled'}>${t('run')}</button>`}
+    ${caseFile.advisor && !exhausted ? `<div class="advisor">
+      <button class="text-button" type="button" data-action="advisor" aria-expanded="${hint}" aria-controls="advisor-note">${t('advisor')} ${hint ? '−' : '+'}</button>
+      <p id="advisor-note" ${hint ? '' : 'hidden'}><strong>${t('advisorTitle')}</strong>${text(caseFile.advisor)}</p>
+    </div>` : ''}
+  </section>`;
+}
+
+function recordHtml(record) {
+  const readingTime = t(record.sample);
+  return `<article class="record">
+    <h3>${text(record.label)}</h3>
+    <div class="record-meta"><span>${readingTime}</span><span>${t('read')} <b data-bit="${record.reading}">${record.reading}</b></span></div>
+    <canvas class="wave" data-wave="${record.id}" aria-hidden="true"></canvas>
+    <small>${t('wave')}</small>
+  </article>`;
+}
+
+function recordsHtml() {
+  return `<section class="panel records" aria-labelledby="records-title">
+    <div class="panel-heading"><h2 id="records-title" tabindex="-1">${t('records')}</h2><span class="record-count">${attempt.records.length} / 2</span></div>
+    ${attempt.records.length
+      ? `<div class="record-list">${attempt.records.map(recordHtml).join('')}</div>`
+      : `<p class="empty-records">${t('noRecords')}</p>`}
+  </section>`;
+}
+
+function verdictHtml(caseFile) {
+  const { records, answer, result, index } = attempt;
+  const solved = result === 'pass';
+  const explanation = { pass: caseFile.takeaway, missing: caseFile.missing, wrong: caseFile.correction };
+  const heading = { pass: 'solved', missing: 'missing', wrong: 'wrong' };
+  const canAnswer = records.length === 2 && !result;
+
+  return `<section class="panel verdict" aria-labelledby="verdict-title">
+    <div class="panel-heading"><h2 id="verdict-title" tabindex="-1">${t('verdict')}</h2></div>
+    ${result ? `<div class="decision ${result}" role="status" tabindex="-1">
+      <h3>${t(solved && index === cases.length - 1 ? 'allDone' : heading[result])}</h3>
+      <p>${text(explanation[result])}</p>
+    </div>` : ''}
+    ${canAnswer ? `<fieldset class="options answer-options" aria-label="${t('verdict')}">
+      ${caseFile.answers.map((entry) => `<label class="option">
+        <input type="radio" name="answer" value="${entry.id}" ${answer === entry.id ? 'checked' : ''}>
+        <span class="option-copy">${text(entry.label)}</span>
+      </label>`).join('')}
+    </fieldset>
+    <button type="button" class="button primary run-button" data-action="submit" ${answer ? '' : 'disabled'}>${t('submit')}</button>` : ''}
+    ${!result && !canAnswer ? `<p class="empty-records">${t('choose')}</p>` : ''}
+    ${solved && index + 1 < cases.length ? `<button type="button" class="button primary" data-action="open" data-value="${index + 1}">${t('next')} <span aria-hidden="true">↗</span></button>` : ''}
+    ${solved && index === cases.length - 1 ? `<button type="button" class="button primary" data-action="archive">${t('archiveBack')}</button>` : ''}
+    ${result && !solved ? `<button type="button" class="button primary" data-action="reset">${t('reset')}</button>` : ''}
+  </section>`;
+}
+
+function caseHtml(caseFile) {
+  return `<div class="lab-heading">
+    <div class="lab-navigation">
+      <button type="button" class="text-button" data-action="archive">← ${t('archive')}</button>
+      <button type="button" class="text-button" data-action="reset">${t('reset')}</button>
+    </div>
+    <p class="eyebrow">${t('case')} ${caseNumber(attempt.index)} / ${caseNumber(cases.length - 1)}</p>
+    <h1 tabindex="-1">${text(caseFile.title)}</h1>
+    <p>${text(caseFile.brief)} ${text(caseFile.mission)}</p>
+  </div>
+  <div class="lab">
+    <div class="lab-column">${workbenchHtml(caseFile, attempt.records.at(-1))}${recordsHtml()}</div>
+    <div class="lab-column">${experimentHtml(caseFile)}${verdictHtml(caseFile)}</div>
+  </div>`;
+}
+
+function redraw(animate) {
+  observer?.disconnect();
+  const impact = game.querySelector('.impact');
+  if (!impact) return;
+  const waves = Array.from(game.querySelectorAll('.wave'));
+  const last = attempt.records.at(-1);
+  showImpact(impact, last, !animate || reducedMotion.matches);
+  const paintWave = (canvas) => drawWave(canvas, attempt.records.find(({ id }) => id === canvas.dataset.wave));
+  waves.forEach(paintWave);
+
+  observer = new ResizeObserver((entries) => {
+    for (const { target, contentRect } of entries) {
+      const size = `${contentRect.width}/${contentRect.height}`;
+      if (target.dataset.size && target.dataset.size !== size) {
+        if (target === impact) showImpact(impact, last, true);
+        else paintWave(target);
+      }
+      target.dataset.size = size;
+    }
+  });
+  observer.observe(impact);
+  waves.forEach((canvas) => observer.observe(canvas));
+}
+
+function applyPreferences() {
+  applyDocumentLang(lang, { title: t('title'), description: t('description') });
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('.skip-link').textContent = t('skip');
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#1a1815' : '#f5f0e7';
+  masthead.innerHTML = mastheadHtml();
+  footer.innerHTML = `<span>${t('teaching')}</span><span>${t('audio')}</span>`;
+}
+
+function render({ focus, top = false, animate = false } = {}) {
+  applyPreferences();
+  game.innerHTML = attempt ? caseHtml(cases[attempt.index]) : archiveHtml();
+  redraw(animate);
+  if (top) window.scrollTo(0, 0);
+  if (focus) {
+    const scrollToResult = ['#records-title', '#verdict-title', '.decision'].includes(focus);
+    document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
+  }
+}
+
+function openCase(index) {
+  if (index > completed || !cases[index]) return;
+  attempt = { index, records: [], selected: null, answer: null, result: null, hint: false };
+  render({ focus: 'h1', top: true });
+}
+
+function showArchive() {
+  attempt = null;
+  render({ focus: 'h1', top: true });
+}
+
+function openScope() {
+  scope.innerHTML = `<div class="scope-content">
+    <div class="panel-heading"><h2 id="scope-title">${t('learn')}</h2><form method="dialog"><button type="submit" class="button ghost" aria-label="${t('sectionClose')}" autofocus>×</button></form></div>
+    <img width="960" height="640" src="${section}" alt="${t('sectionAlt')}">
+    <p>${t('sectionBody')}</p>
+  </div>`;
+  scope.setAttribute('aria-labelledby', 'scope-title');
+  scope.showModal();
+}
+
+function chooseTarget(caseFile, location) {
+  const options = caseFile.experiments.filter((item) => item.impact === location && !attempt.records.includes(item));
+  if (attempt.records.length >= 2 || !options.length) return;
+  const lastIndex = options.findIndex(({ id }) => id === attempt.selected);
+  const selected = options[(lastIndex + 1) % options.length];
+  attempt.selected = selected.id;
+  syncSelection();
+  game.querySelector(`input[name="experiment"][value="${selected.id}"]`).focus();
+}
+
+function syncSelection() {
+  const selected = cases[attempt.index].experiments.find(({ id }) => id === attempt.selected);
+  for (const radio of game.querySelectorAll('input[name="experiment"]')) {
+    radio.checked = radio.value === selected?.id;
+  }
+  for (const marker of game.querySelectorAll('.target')) {
+    marker.setAttribute('aria-pressed', marker.dataset.value === selected?.impact);
+  }
+  game.querySelector('[data-action="run"]').disabled = !selected;
+}
+
+game.addEventListener('change', (event) => {
+  const { name, value } = event.target;
+  if (name === 'experiment') {
+    attempt.selected = value;
+    syncSelection();
+  } else if (name === 'answer') {
+    attempt.answer = value;
+    game.querySelector('[data-action="submit"]').disabled = false;
+  }
+});
+
+document.addEventListener('click', (event) => {
+  const returning = event.target.closest('[data-return]');
+  if (returning && attempt && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    showArchive();
+    return;
+  }
+  const button = event.target.closest('button[data-action]');
+  if (!button || button.disabled) return;
+  const { action, value } = button.dataset;
+  const caseFile = attempt ? cases[attempt.index] : null;
+  switch (action) {
+    case 'language':
+      lang = setLang(lang === 'zh' ? 'en' : 'zh');
+      render({ focus: '[data-action="language"]' });
+      break;
+    case 'theme':
+      theme = theme === 'light' ? 'dark' : 'light';
+      save(settings.theme, theme);
+      render({ focus: '[data-action="theme"]' });
+      break;
+    case 'sound':
+      sound = !sound;
+      if (!sound) for (const audio of [testAudio, closeAudio]) audio.pause();
+      save(settings.sound, sound ? 'on' : 'off');
+      applyPreferences();
+      masthead.querySelector('[data-action="sound"]').focus({ preventScroll: true });
+      break;
+    case 'open':
+      openCase(Number(value));
+      break;
+    case 'archive':
+      showArchive();
+      break;
+    case 'reset':
+      openCase(attempt.index);
+      break;
+    case 'scope':
+      openScope();
+      break;
+    case 'target':
+      chooseTarget(caseFile, value);
+      break;
+    case 'advisor':
+      attempt.hint = !attempt.hint;
+      button.setAttribute('aria-expanded', attempt.hint);
+      button.textContent = `${t('advisor')} ${attempt.hint ? '−' : '+'}`;
+      document.querySelector('#advisor-note').hidden = !attempt.hint;
+      break;
+    case 'run': {
+      const records = runExperiment(caseFile, attempt.records, attempt.selected);
+      if (records === attempt.records) break;
+      attempt.records = records;
+      attempt.selected = null;
+      play(testAudio);
+      render({ focus: records.length === 2 ? '#verdict-title' : '#records-title', animate: true });
+      break;
+    }
+    case 'submit': {
+      const result = judgeCase(caseFile, attempt.records, attempt.answer);
+      if (result === 'incomplete') break;
+      attempt.result = result;
+      if (result === 'pass') {
+        completed = Math.max(completed, attempt.index + 1);
+        save(settings.progress, completed);
+        play(closeAudio);
+      }
+      render({ focus: '.decision' });
+      break;
+    }
+  }
+});
+
+render();
