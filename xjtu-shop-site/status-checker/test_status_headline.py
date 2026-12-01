@@ -179,7 +179,7 @@ class MockTemplate extends MockNode {
   set innerHTML(value) { this.content.innerHTML = value; }
 }
 document = {
-  documentElement:{dataset:{}}, body: new MockNode('body'), hidden:false, addEventListener() {},
+  documentElement:{dataset:{}}, body: new MockNode('body'), cookie:'', hidden:false, addEventListener() {},
   createElement:(name)=>name === 'template' ? new MockTemplate() : new MockNode(name),
   querySelector:(selector)=>document.body.querySelector(selector),
   querySelectorAll:(selector)=>document.body.querySelectorAll(selector),
@@ -199,7 +199,7 @@ const timers = new Map();
 const savedValues = new Map([['xjtu-slot-replay-event','launch-1']]);
 const context = vm.createContext({
   assert,fs,SOURCE_PATH,app,
-  document,window:{matchMedia},matchMedia,
+  document,location:{hostname:'status.xjtu.shop'},window:{matchMedia},matchMedia,
   systemTheme:{matches:false,addEventListener(){}},statusTheme:'light',applyStatusTheme:()=>{},
   AbortSignal:{timeout:()=>undefined},
   localStorage:{getItem:(k)=>savedValues.get(k),setItem:(k,v)=>savedValues.set(k,v)},
@@ -221,6 +221,7 @@ class StatusHeadlineTests(unittest.TestCase):
             "const SOURCE_PATH=" + json.dumps(str(source)) + ";\n"
             "const RESEARCH_PATH=" + json.dumps(str(research_source)) + ";\n"
             "const TELEMETRY_PATH=" + json.dumps(str(source.with_name("components") / "telemetry-charts.js")) + ";\n"
+            "const I18N_PATH=" + json.dumps(str(source.with_name("shared") / "i18n.js")) + ";\n"
             "const RESEARCH=" + json.dumps(research) + ";\n"
             "const LANGUAGE=" + json.dumps(language) + ";\n"
             "const CHECKS=" + json.dumps(checks) + ";\n" + NODE_DOM + r"""
@@ -278,10 +279,13 @@ const researchModule = new vm.SourceTextModule(fs.readFileSync(RESEARCH_PATH,'ut
 await researchModule.link(()=>{throw new Error('Unexpected research dependency');});
 const telemetryModule = new vm.SourceTextModule(fs.readFileSync(TELEMETRY_PATH,'utf8'),{context});
 await telemetryModule.link(()=>{throw new Error('Unexpected telemetry dependency');});
+const i18nModule = new vm.SourceTextModule(fs.readFileSync(I18N_PATH,'utf8'),{context});
+await i18nModule.link(()=>{throw new Error('Unexpected i18n dependency');});
 const module = new vm.SourceTextModule(source+'\n'+test,{context});
 await module.link((specifier)=>{
   if (specifier === './research-dashboard.js') return researchModule;
   if (specifier === './components/telemetry-charts.js') return telemetryModule;
+  if (specifier === './shared/i18n.js') return i18nModule;
   if (!dependencies.has(specifier)) dependencies.set(specifier,new vm.SyntheticModule([],function(){},{context}));
   return dependencies.get(specifier);
 });
@@ -295,6 +299,32 @@ process.stdout.write(JSON.stringify({card,html:app.innerHTML}));
                                 input=script, encoding="utf-8", capture_output=True, timeout=20, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
+
+    def test_language_switch_updates_existing_shared_preference(self):
+        self.render_headline({}, checks=r"""
+document.cookie = 'xjtu-lang=zh';
+document.getElementById('language').click();
+assert.equal(state.lang, 'en');
+assert.equal(getLang('zh'), 'en');
+assert.match(document.cookie, /^xjtu-lang=en;.*; Domain=\.xjtu\.shop$/);
+assert.equal(localStorage.getItem('xjtu-lang'), 'en');
+""")
+
+    def test_planner_warning_tracks_explicit_offline_flag_and_freshness(self):
+        self.render_headline({}, language="en", checks=r"""
+const overview = document.getElementById('overview');
+const warning = 'AI repair planner offline';
+assert.ok(!overview.textContent.includes(warning));
+payload.simulation.planner = {status:'offline', offline:false};
+render();
+assert.ok(!overview.textContent.includes(warning));
+payload.simulation.planner.offline = true;
+render();
+assert.ok(overview.textContent.includes(warning));
+payload.generated_at = new Date(Date.now()-181000).toISOString();
+tick();
+assert.ok(!overview.textContent.includes(warning));
+""")
 
     def test_scheduler_uses_vm_cores_and_counts_tasks_with_maintenance_reason(self):
         self.render_headline({}, checks=r"""
@@ -443,6 +473,30 @@ assert.equal(schedulerFor(state.live.simulation).tasks.length,1);
 assert.equal(document.getElementById('schedule').querySelectorAll('.cpu-cell').length,11);
 """)
 
+    def test_response_supply_shows_case_counts_and_hides_expired_values(self):
+        self.render_headline({}, checks=r"""
+state.live.simulation.response_supply = {
+  state:'fresh', observed_at:new Date().toISOString(), fresh_max_age_seconds:360,
+  condition_count:48, case_count:126, counts:{
+    missing_material:0, awaiting_prerequisites:113, ready:0, enqueued:7, zero_reuse:10
+  }, prerequisites:{p0:109, transport:0, threshold:4}
+};
+render();
+const overview = document.getElementById('overview');
+assert.match(overview.innerHTML, /48 组条件 · 126 例响应/);
+assert.match(overview.innerHTML, /缺材料 <b>0<\/b>/);
+assert.match(overview.innerHTML, /待前置验收 <b>113<\/b>/);
+assert.match(overview.innerHTML, /已就绪 <b>0<\/b>/);
+assert.match(overview.innerHTML, /已入队 <b>7<\/b>/);
+assert.match(overview.innerHTML, /已核对零沉积复用 <b>10<\/b>/);
+assert.match(overview.textContent, /双态零源资格 109 · 阈值前置证据 4/);
+assert.match(overview.textContent, /原运行记录/);
+state.live.simulation.response_supply.observed_at = '2020-01-01T00:00:00Z';
+render();
+assert.match(overview.textContent, /供料登记待更新/);
+assert.doesNotMatch(overview.textContent, /缺材料/);
+""")
+
     def test_r06_headline_uses_complete_plan_instead_of_legacy_core(self):
         result = self.render_headline({
             "revision": "r0.6", "totals": {"planned": 396, "solved": 0, "accepted": 0},
@@ -456,10 +510,10 @@ assert.equal(document.getElementById('schedule').querySelectorAll('.cpu-cell').l
 
     def test_r06_headline_percentage_uses_396_and_does_not_use_engineering_completion(self):
         result = self.render_headline({"revision": "r0.6", "totals": {
-            "planned": 396, "solved": 99, "accepted": 99,
-        }})
-        self.assertIn("99 / 99 / 396", result["card"])
-        self.assertIn("工程完成 / 科学验收 / 计划", result["card"])
+            "planned": 396, "solver_finished": 4, "archived": 113, "solved": 105, "accepted": 99,
+        }}, language="en")
+        self.assertIn("4 / 113 / 99 / 396", result["card"])
+        self.assertIn("Awaiting collection / Archive verified / Science accepted / Planned", result["card"])
         self.assertNotIn("25.0%", result["card"])
 
     def test_r05_headline_remains_compatible_and_maintenance_is_generic_in_english(self):

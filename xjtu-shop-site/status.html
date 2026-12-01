@@ -3,22 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f3f6fa" />
+    <meta name="theme-color" content="#faf9f5" />
     <meta name="description" content="DRAM 单粒子效应研究的公开仿真遥测、服务健康与科研计划进度。" />
     <title>仿真状态看板 · xjtu.shop</title>
     <script>
       const systemTheme = matchMedia('(prefers-color-scheme: dark)');
       const applyStatusTheme = (theme) => {
         document.documentElement.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#101722' : '#f3f6fa';
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#141413' : '#faf9f5';
+        try {
+          localStorage.setItem('xjtu-theme', theme);
+          localStorage.setItem('xjtu-status-theme', theme);
+        } catch {}
       };
       let statusTheme;
-      try { statusTheme = localStorage.getItem('xjtu-status-theme'); } catch {}
+      try { statusTheme = localStorage.getItem('xjtu-status-theme') || localStorage.getItem('xjtu-theme'); } catch {}
       applyStatusTheme(['light', 'dark'].includes(statusTheme) ? statusTheme : systemTheme.matches ? 'dark' : 'light');
+      try {
+        const m = document.cookie.match(/(?:^|; )xjtu-lang=(en|zh)(?:;|$)/);
+        const lang = m ? m[1] : localStorage.getItem('xjtu-lang');
+        if (lang === 'en') document.documentElement.lang = 'en';
+      } catch {}
     </script>
     <style>
-      :root { color-scheme: light; background: #f3f6fa; }
-      :root[data-theme="dark"] { color-scheme: dark; background: #101722; }
+      :root { color-scheme: light; background: #faf9f5; }
+      :root[data-theme="dark"] { color-scheme: dark; background: #141413; }
     </style>
   </head>
   <body>
