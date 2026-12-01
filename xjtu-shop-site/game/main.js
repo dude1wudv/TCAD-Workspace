@@ -1,6 +1,7 @@
 import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
+import { candidatesFor, judgeRecheck, rechecks } from './recheck.js';
 import { drawWave, points, showImpact } from './visual.js';
 import cover from './assets/cover.webp';
 import bench from './assets/bench.webp';
@@ -15,22 +16,26 @@ const copy = {
     skip: '跳到游戏', lang: 'Switch to English', dark: '切换深色', light: '切换浅色',
     mute: '关闭音效', unmute: '开启音效', soundOn: '有声', soundOff: '静音',
     category: 'DRAM 实验推理', story: '一格内存从 1 变成了 0。你有两次实验机会，找出它为什么翻转。',
-    start: '调查第一案', resume: '继续调查', replay: '重温第一案',
+    start: '调查第一案', resume: '继续调查',
     learn: '认识存储格', archive: '案件档案', closedCount: '已结案', closed: '已结案',
-    locked: '待解锁', ready: '可调查', case: '案件', archiveBack: '返回案件档案',
+    locked: '待解锁', ready: '可调查', case: '案件',
     specimen: '芯片观测台', boardAlt: '微缩芯片放在铜夹固定的陶瓷底座上',
     sectionAlt: '芯片微缩模型的剖面，展示层叠的互连与存储结构',
     sectionBody: 'DRAM 用存储单元保存 0 或 1。一次粒子命中可能扰动存储的电荷。实验记录会告诉你，在指定时刻最终读到了哪一位。',
     sectionClose: '关闭剖面', scope: '查看剖面', near: '选择近处落点', far: '选择远处落点',
     written: '写入', read: '读出', early: '提前读', normal: '按时读',
     controls: '运行实验', left: '剩余', tests: '次',
-    run: '执行所选实验', finished: '两次实验已完成',
+    run: '执行所选实验', finished: '两次实验已完成', sealed: '本次实验记录已归档',
     records: '实验记录', noRecords: '执行实验后，读数和波形会收录在这里。',
     wave: '示意波形', reset: '重试本案', advisor: '研究助手',
     advisorTitle: '助手的离线建议',
     verdict: '提交判断', choose: '做完两次实验后，用记录选出你的结论。',
     submit: '提交结论', missing: '还缺一组对照', wrong: '再看两条读数', solved: '结案',
     next: '调查下一案', allDone: '三案全部结案',
+    rechecks: '盲样复核', recheckIntro: '三份样本出现了同样的翻转。每份最多测两次，判断哪些解释符合读数。',
+    tryRechecks: '打开盲样复核', verified: '已复核', retryFinding: '重新判断',
+    incident: '已有事故记录', recheckDone: '复核完成', enough: '当前证据支持一种解释。可以提交，也可以用掉剩余机会。',
+    continueRecheck: '再做一次实验，或查看助手建议。', finding: '符合当前读数的解释', inconclusive: '这两条读数还分不清以下解释',
     teaching: '虚构教学样本 · 波形与芯片画面为示意',
     audio: '音效：Kenney',
   },
@@ -40,22 +45,26 @@ const copy = {
     skip: 'Skip to the game', lang: '切换到中文', dark: 'Switch to dark mode', light: 'Switch to light mode',
     mute: 'Mute sound', unmute: 'Turn sound on', soundOn: 'Sound on', soundOff: 'Muted',
     category: 'A DRAM MYSTERY', story: 'One memory cell went from 1 to 0. You have two tests to find out why.',
-    start: 'Investigate case one', resume: 'Resume investigation', replay: 'Replay case one',
+    start: 'Investigate case one', resume: 'Resume investigation',
     learn: 'Meet the memory cell', archive: 'Case files', closedCount: 'closed', closed: 'Closed',
-    locked: 'Locked', ready: 'Ready', case: 'Case', archiveBack: 'Back to case files',
+    locked: 'Locked', ready: 'Ready', case: 'Case',
     specimen: 'Chip workbench', boardAlt: 'Miniature silicon chip held in a ceramic cradle by copper clamps',
     sectionAlt: 'Cross-section of the miniature chip, showing stacked interconnects and storage structures',
     sectionBody: 'A DRAM cell stores a 0 or a 1. A particle hit can disturb its stored charge. Your test record shows which bit the cell reads at a chosen time.',
     sectionClose: 'Close cross-section', scope: 'View cross-section', near: 'Select the nearby impact', far: 'Select the farther impact',
     written: 'Written', read: 'Read', early: 'Early read', normal: 'On-time read',
     controls: 'Run a test', left: 'Remaining', tests: 'tests',
-    run: 'Run selected test', finished: 'Both tests complete',
+    run: 'Run selected test', finished: 'Both tests complete', sealed: 'Test records archived',
     records: 'Test records', noRecords: 'Readings and waveforms appear here after each test.',
     wave: 'Illustrative waveform', reset: 'Retry this case', advisor: 'Research assistant',
     advisorTitle: 'Offline research suggestion',
     verdict: 'Make a finding', choose: 'Run both tests and use their records to choose your conclusion.',
     submit: 'Submit finding', missing: 'One comparison is missing', wrong: 'Check both readings', solved: 'Case closed',
     next: 'Investigate next case', allDone: 'All three cases closed',
+    rechecks: 'Blind sample review', recheckIntro: 'Three samples show the same flip. Use up to two tests per sample to see which explanations fit.',
+    tryRechecks: 'Review blind samples', verified: 'Reviewed', retryFinding: 'Revise finding',
+    incident: 'Original incident record', recheckDone: 'Review complete', enough: 'One explanation fits the evidence. Submit it now or use your remaining test.',
+    continueRecheck: 'Run one more test, or open the research suggestion.', finding: 'Explanation that fits these readings', inconclusive: 'These readings still fit multiple explanations',
     teaching: 'Fictional teaching samples · Illustrative chip and waveforms',
     audio: 'Sound by Kenney',
   },
@@ -64,6 +73,7 @@ const copy = {
 const settings = {
   theme: 'xjtu-theme',
   progress: 'flip-archive-progress-v1',
+  rechecks: 'flip-archive-rechecks-v1',
   sound: 'flip-archive-sound-v1',
 };
 
@@ -91,6 +101,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const preferredTheme = stored(settings.theme) || stored('xjtu-status-theme');
 const savedProgress = Number(stored(settings.progress));
 let completed = Number.isInteger(savedProgress) && savedProgress >= 0 && savedProgress <= cases.length ? savedProgress : 0;
+const reviewed = new Set((stored(settings.rechecks) || '').split(',').filter((id) => rechecks.some((sample) => sample.id === id)));
 let lang = getLang('zh');
 let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefers-color-scheme: dark)').matches)
   ? 'dark' : 'light';
@@ -107,6 +118,8 @@ for (const audio of [testAudio, closeAudio]) {
 const t = (key) => copy[lang][key];
 const text = (value) => value[lang];
 const caseNumber = (index) => String(index + 1).padStart(2, '0');
+const currentCase = () => (attempt.review ? rechecks : cases)[attempt.index];
+const canRun = () => attempt.records.length < 2 && attempt.result !== 'pass';
 
 function play(audio) {
   if (!sound) return;
@@ -130,7 +143,8 @@ function mastheadHtml() {
 
 function archiveHtml() {
   const allDone = completed === cases.length;
-  const heading = allDone ? 'replay' : completed ? 'resume' : 'start';
+  const heading = allDone ? 'tryRechecks' : completed ? 'resume' : 'start';
+  const primaryAction = allDone ? 'review-list' : 'open';
 
   return `<section class="cover" style="--cover-image:url('${cover}')">
     <div class="cover-content">
@@ -138,7 +152,7 @@ function archiveHtml() {
       <h1 tabindex="-1">${t('brand')}</h1>
       <p>${t('story')}</p>
       <div class="cover-actions">
-        <button class="button primary" type="button" data-action="open" data-value="${allDone ? 0 : completed}">${t(heading)} <span aria-hidden="true">↗</span></button>
+        <button class="button primary" type="button" data-action="${primaryAction}" data-value="${completed}">${t(heading)} <span aria-hidden="true">↗</span></button>
         <button class="button ghost" type="button" data-action="scope">${t('learn')}</button>
       </div>
     </div>
@@ -151,7 +165,16 @@ function archiveHtml() {
         <span class="file-copy"><small>${t(index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
         <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
       </button>`).join('')}</div>
-  </section>`;
+  </section>
+  ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
+    <div class="section-title"><h2 id="rechecks-title" tabindex="-1">${t('rechecks')}</h2><span>${reviewed.size} / ${rechecks.length} ${t('verified')}</span></div>
+    <p>${t('recheckIntro')}</p>
+    <div class="files">${rechecks.map((sample, index) => `
+      <button class="file" type="button" data-action="recheck" data-value="${index}">
+        <span class="file-copy"><small>${t(reviewed.has(sample.id) ? 'verified' : 'ready')}</small><strong>${text(sample.title)}</strong></span>
+        <span class="file-arrow" aria-hidden="true">↗</span>
+      </button>`).join('')}</div>
+  </section>` : ''}`;
 }
 
 function workbenchHtml(caseFile, last) {
@@ -170,7 +193,7 @@ function workbenchHtml(caseFile, last) {
         const available = relevant.some((experiment) => !attempt.records.includes(experiment));
         return `<button type="button" class="target" data-action="target" data-value="${id}"
           style="--x:${x * 100}%;--y:${y * 100}%" aria-label="${t(id)}" aria-pressed="${selected}"
-          ${available && attempt.records.length < 2 ? '' : 'disabled'}><span aria-hidden="true">${id === 'near' ? 'A' : 'B'}</span></button>`;
+          ${available && canRun() ? '' : 'disabled'}><span aria-hidden="true">${id === 'near' ? 'A' : 'B'}</span></button>`;
       }).join('')}
     </div>
     <div class="readout" role="status">
@@ -182,15 +205,15 @@ function workbenchHtml(caseFile, last) {
 }
 
 function experimentHtml(caseFile) {
-  const { records, selected, hint } = attempt;
-  const exhausted = records.length === 2;
+  const { records, selected, hint, result } = attempt;
+  const runnable = canRun();
 
   return `<section class="panel controls" aria-labelledby="controls-title">
     <div class="panel-heading">
       <h2 id="controls-title">${t('controls')}</h2>
       <span class="budget">${t('left')} <strong>${2 - records.length}</strong> ${t('tests')}</span>
     </div>
-    ${exhausted ? `<p class="empty-records">${t('finished')}</p>` : `<fieldset class="options" aria-label="${t('controls')}">
+    ${!runnable ? `<p class="empty-records">${t(result === 'pass' ? 'sealed' : 'finished')}</p>` : `<fieldset class="options" aria-label="${t('controls')}">
       ${caseFile.experiments.map((experiment) => {
         const recorded = records.includes(experiment);
         return `<label class="option">
@@ -201,7 +224,7 @@ function experimentHtml(caseFile) {
       }).join('')}
     </fieldset>
     <button type="button" class="button primary run-button" data-action="run" ${selected ? '' : 'disabled'}>${t('run')}</button>`}
-    ${caseFile.advisor && !exhausted ? `<div class="advisor">
+    ${caseFile.advisor && runnable ? `<div class="advisor">
       <button class="text-button" type="button" data-action="advisor" aria-expanded="${hint}" aria-controls="advisor-note">${t('advisor')} ${hint ? '−' : '+'}</button>
       <p id="advisor-note" ${hint ? '' : 'hidden'}><strong>${t('advisorTitle')}</strong>${text(caseFile.advisor)}</p>
     </div>` : ''}
@@ -219,8 +242,10 @@ function recordHtml(record) {
 }
 
 function recordsHtml() {
+  const { incident } = currentCase();
   return `<section class="panel records" aria-labelledby="records-title">
     <div class="panel-heading"><h2 id="records-title" tabindex="-1">${t('records')}</h2><span class="record-count">${attempt.records.length} / 2</span></div>
+    ${incident ? `<div class="incident"><strong>${t('incident')}</strong><span>${text(incident.label)} · ${t(incident.sample)} · ${t('read')} <b>${incident.reading}</b></span></div>` : ''}
     ${attempt.records.length
       ? `<div class="record-list">${attempt.records.map(recordHtml).join('')}</div>`
       : `<p class="empty-records">${t('noRecords')}</p>`}
@@ -228,18 +253,23 @@ function recordsHtml() {
 }
 
 function verdictHtml(caseFile) {
-  const { records, answer, result, index } = attempt;
+  const { records, answer, result, index, review } = attempt;
   const solved = result === 'pass';
   const explanation = { pass: caseFile.takeaway, missing: caseFile.missing, wrong: caseFile.correction };
   const heading = { pass: 'solved', missing: 'missing', wrong: 'wrong' };
-  const canAnswer = records.length === 2 && !result;
+  const candidates = review ? candidatesFor(records) : [];
+  const canAnswer = !result && (records.length === 2 || review && records.length > 0 && candidates.length === 1);
+  const title = review && solved ? 'recheckDone' : solved && index === cases.length - 1 ? 'allDone' : heading[result];
 
   return `<section class="panel verdict" aria-labelledby="verdict-title">
     <div class="panel-heading"><h2 id="verdict-title" tabindex="-1">${t('verdict')}</h2></div>
     ${result ? `<div class="decision ${result}" role="status" tabindex="-1">
-      <h3>${t(solved && index === cases.length - 1 ? 'allDone' : heading[result])}</h3>
-      <p>${text(explanation[result])}</p>
+      <h3>${t(title)}</h3>
+      ${review ? `<p>${t(candidates.length > 1 ? 'inconclusive' : 'finding')}</p>
+        <ul>${caseFile.answers.filter(({ id }) => candidates.includes(id)).map(({ label }) => `<li>${text(label)}</li>`).join('')}</ul>`
+        : `<p>${text(explanation[result])}</p>`}
     </div>` : ''}
+    ${canAnswer && review && records.length === 1 ? `<p class="verdict-note">${t('enough')}</p>` : ''}
     ${canAnswer ? `<fieldset class="options answer-options" aria-label="${t('verdict')}">
       ${caseFile.answers.map((entry) => `<label class="option">
         <input type="radio" name="answer" value="${entry.id}" ${answer === entry.id ? 'checked' : ''}>
@@ -247,10 +277,10 @@ function verdictHtml(caseFile) {
       </label>`).join('')}
     </fieldset>
     <button type="button" class="button primary run-button" data-action="submit" ${answer ? '' : 'disabled'}>${t('submit')}</button>` : ''}
-    ${!result && !canAnswer ? `<p class="empty-records">${t('choose')}</p>` : ''}
-    ${solved && index + 1 < cases.length ? `<button type="button" class="button primary" data-action="open" data-value="${index + 1}">${t('next')} <span aria-hidden="true">↗</span></button>` : ''}
-    ${solved && index === cases.length - 1 ? `<button type="button" class="button primary" data-action="archive">${t('archiveBack')}</button>` : ''}
-    ${result && !solved ? `<button type="button" class="button primary" data-action="reset">${t('reset')}</button>` : ''}
+    ${!result && !canAnswer ? `<p class="empty-records">${t(review ? 'continueRecheck' : 'choose')}</p>` : ''}
+    ${solved && !review && index + 1 < cases.length ? `<button type="button" class="button primary" data-action="open" data-value="${index + 1}">${t('next')} <span aria-hidden="true">↗</span></button>` : ''}
+    ${solved && (review || index === cases.length - 1) ? `<button type="button" class="button primary" data-action="review-list">${t(review ? 'rechecks' : 'tryRechecks')}</button>` : ''}
+    ${result && !solved ? `<button type="button" class="button primary" data-action="${result === 'wrong' ? 'revise' : 'reset'}">${t(result === 'wrong' ? 'retryFinding' : 'reset')}</button>` : ''}
   </section>`;
 }
 
@@ -258,9 +288,9 @@ function caseHtml(caseFile) {
   return `<div class="lab-heading">
     <div class="lab-navigation">
       <button type="button" class="text-button" data-action="archive">← ${t('archive')}</button>
+      <p class="eyebrow">${attempt.review ? t('rechecks') : `${t('case')} ${caseNumber(attempt.index)} / ${caseNumber(cases.length - 1)}`}</p>
       <button type="button" class="text-button" data-action="reset">${t('reset')}</button>
     </div>
-    <p class="eyebrow">${t('case')} ${caseNumber(attempt.index)} / ${caseNumber(cases.length - 1)}</p>
     <h1 tabindex="-1">${text(caseFile.title)}</h1>
     <p>${text(caseFile.brief)} ${text(caseFile.mission)}</p>
   </div>
@@ -305,24 +335,24 @@ function applyPreferences() {
 
 function render({ focus, top = false, animate = false } = {}) {
   applyPreferences();
-  game.innerHTML = attempt ? caseHtml(cases[attempt.index]) : archiveHtml();
+  game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   redraw(animate);
   if (top) window.scrollTo(0, 0);
   if (focus) {
-    const scrollToResult = ['#records-title', '#verdict-title', '.decision'].includes(focus);
+    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title'].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
 }
 
-function openCase(index) {
-  if (index > completed || !cases[index]) return;
-  attempt = { index, records: [], selected: null, answer: null, result: null, hint: false };
+function openCase(index, review = false) {
+  if (review ? completed !== cases.length || !rechecks[index] : index > completed || !cases[index]) return;
+  attempt = { index, review, records: [], selected: null, answer: null, result: null, hint: false };
   render({ focus: 'h1', top: true });
 }
 
-function showArchive() {
+function showArchive(reviews = false) {
   attempt = null;
-  render({ focus: 'h1', top: true });
+  render({ focus: reviews ? '#rechecks-title' : 'h1', top: !reviews });
 }
 
 function openScope() {
@@ -337,7 +367,7 @@ function openScope() {
 
 function chooseTarget(caseFile, location) {
   const options = caseFile.experiments.filter((item) => item.impact === location && !attempt.records.includes(item));
-  if (attempt.records.length >= 2 || !options.length) return;
+  if (!canRun() || !options.length) return;
   const lastIndex = options.findIndex(({ id }) => id === attempt.selected);
   const selected = options[(lastIndex + 1) % options.length];
   attempt.selected = selected.id;
@@ -346,7 +376,7 @@ function chooseTarget(caseFile, location) {
 }
 
 function syncSelection() {
-  const selected = cases[attempt.index].experiments.find(({ id }) => id === attempt.selected);
+  const selected = currentCase().experiments.find(({ id }) => id === attempt.selected);
   for (const radio of game.querySelectorAll('input[name="experiment"]')) {
     radio.checked = radio.value === selected?.id;
   }
@@ -377,7 +407,7 @@ document.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
   const { action, value } = button.dataset;
-  const caseFile = attempt ? cases[attempt.index] : null;
+  const caseFile = attempt ? currentCase() : null;
   switch (action) {
     case 'language':
       lang = setLang(lang === 'zh' ? 'en' : 'zh');
@@ -398,11 +428,22 @@ document.addEventListener('click', (event) => {
     case 'open':
       openCase(Number(value));
       break;
+    case 'recheck':
+      openCase(Number(value), true);
+      break;
     case 'archive':
       showArchive();
       break;
+    case 'review-list':
+      showArchive(true);
+      break;
     case 'reset':
-      openCase(attempt.index);
+      openCase(attempt.index, attempt.review);
+      break;
+    case 'revise':
+      attempt.result = null;
+      attempt.answer = null;
+      render({ focus: '#verdict-title' });
       break;
     case 'scope':
       openScope();
@@ -417,21 +458,33 @@ document.addEventListener('click', (event) => {
       document.querySelector('#advisor-note').hidden = !attempt.hint;
       break;
     case 'run': {
+      if (!canRun()) break;
       const records = runExperiment(caseFile, attempt.records, attempt.selected);
       if (records === attempt.records) break;
       attempt.records = records;
       attempt.selected = null;
+      attempt.result = null;
+      attempt.answer = null;
       play(testAudio);
-      render({ focus: records.length === 2 ? '#verdict-title' : '#records-title', animate: true });
+      const decisionReady = records.length === 2 || attempt.review && candidatesFor(records).length === 1;
+      render({ focus: decisionReady ? '#verdict-title' : '#records-title', animate: true });
       break;
     }
     case 'submit': {
-      const result = judgeCase(caseFile, attempt.records, attempt.answer);
+      const judge = attempt.review ? judgeRecheck : judgeCase;
+      const result = judge(caseFile, attempt.records, attempt.answer);
       if (result === 'incomplete') break;
       attempt.result = result;
       if (result === 'pass') {
-        completed = Math.max(completed, attempt.index + 1);
-        save(settings.progress, completed);
+        if (attempt.review) {
+          if (candidatesFor(attempt.records).length === 1) {
+            reviewed.add(caseFile.id);
+            save(settings.rechecks, [...reviewed].join(','));
+          }
+        } else {
+          completed = Math.max(completed, attempt.index + 1);
+          save(settings.progress, completed);
+        }
         play(closeAudio);
       }
       render({ focus: '.decision' });

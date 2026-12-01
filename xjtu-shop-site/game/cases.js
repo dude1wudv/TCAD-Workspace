@@ -7,8 +7,8 @@ export const cases = [
       en: 'In this fictional teaching sample, a cell held 1. A particle hit nearby, and the cell read 0.',
     },
     mission: {
-      zh: '用两次实验查清这格为什么读出 0。每次先写入 1。',
-      en: 'Use two tests to find out why the cell read 0. Start each test by writing 1.',
+      zh: '用两次实验比较：加上这次命中，读数会变吗？每次先写入 1。',
+      en: 'Use two tests to see whether adding this hit changes the reading. Start each test by writing 1.',
     },
     experiments: [
       {
@@ -69,8 +69,8 @@ export const cases = [
       en: 'In this fictional teaching sample, the cell started at 1 and its signal dipped after a hit.',
     },
     mission: {
-      zh: '用两次实验判断规定时刻会读到什么。每次先写入 1。',
-      en: 'Use two tests to find out what the cell reads at the standard read time. Start each test by writing 1.',
+      zh: '用两次实验判断受扰后是否及时恢复。每次先写入 1。',
+      en: 'Use two tests to see whether the cell recovers by the standard read time. Start each test by writing 1.',
     },
     experiments: [
       {

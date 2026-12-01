@@ -81,7 +81,9 @@ small public schema used by the status page.
 Open `/game/` with `npm run dev` or `npm run preview` after building. Test
 results and the third case's research suggestions come from local teaching
 scenarios in `game/cases.js`. Completed cases and sound preference are stored
-in the player's browser.
+in the player's browser. Closing all three cases unlocks three blind samples.
+In a blind review, one decisive reading can be enough. A conclusion of
+insufficient evidence preserves the result and leaves the sample open.
 
 The three illustrations in `game/assets/` were generated with ImageGen. The
 cover shows an amber particle trail over a miniature DRAM die. The workbench
