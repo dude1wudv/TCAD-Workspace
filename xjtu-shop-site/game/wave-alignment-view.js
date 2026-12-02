@@ -31,7 +31,7 @@ const copy = {
     needPins: '把共用读线移到原读点即可钉住证据。',
     file: '归档结论', filedTitle: '对齐证据已归档',
     finding: '两次分别在回升前和回升后读取，因此读出了不同的值。',
-    scope: '结论限于这组教学记录和示意时间轴。', restart: '重新练习',
+    scope: '结论限于这组教学记录和示意时间轴。', restart: '重新练习', next: '进入重复试验',
     time: (value) => `时刻 ${value}`,
     range: (name, value) => `${name} ${value}`,
   },
@@ -55,7 +55,7 @@ const copy = {
     needPins: 'Move the read line to an original read point to pin evidence.',
     file: 'File finding', filedTitle: 'Alignment evidence filed',
     finding: 'One reading was taken before recovery and the other after recovery, which explains their different values.',
-    scope: 'This finding applies to these teaching records and this illustrative timeline.', restart: 'Start again',
+    scope: 'This finding applies to these teaching records and this illustrative timeline.', restart: 'Start again', next: 'Continue to repeat trials',
     time: (value) => `Time ${value}`,
     range: (name, value) => `${name} ${value}`,
   },
@@ -103,7 +103,10 @@ export function waveAlignmentHtml(state, lang) {
           <ul class="wave-alignment-pins">${pinListHtml(state.pins, c)}</ul>
         </div>
         ${state.filed ? `<p class="decision pass" id="wave-align-outcome" tabindex="-1" role="status"><strong>${c.filedTitle}</strong> ${c.finding} ${c.scope}</p>
-          <div class="wave-alignment-actions"><button class="button ghost" type="button" data-action="wave-restart">${c.restart}</button></div>`
+          <div class="wave-alignment-actions">
+            <button class="button primary" type="button" data-action="repeat-trials-open">${c.next} <span aria-hidden="true">↗</span></button>
+            <button class="button ghost" type="button" data-action="wave-restart">${c.restart}</button>
+          </div>`
           : `<div class="wave-alignment-actions"><button class="button primary" type="button" data-action="wave-file"${canFileWaveAlignment(state) ? '' : ' disabled'}>${c.file}</button></div>`}
       </section>
     </div>

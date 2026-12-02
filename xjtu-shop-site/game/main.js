@@ -14,6 +14,8 @@ import { readTimePracticeEntryHtml, readTimePracticeHtml } from './read-time-pra
 import { canRunReadingSchedule, decodeReadingSchedule, encodeReadingSchedule, evaluateReadingSchedule, scheduleChoices, scheduleTimes } from './reading-schedule.js';
 import { readingScheduleEntryHtml, readingScheduleHtml, scheduleCountText } from './reading-schedule-view.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
+import { checkRepeatTrials, createRepeatTrials, repeatTrialConditions, repeatTrialRows } from './repeat-trials.js';
+import { repeatTrialsEntryHtml, repeatTrialsHtml, syncRepeatTrialRecords } from './repeat-trials-view.js';
 import { reviewNotebookHtml, reviewNotebookMessage } from './review-notebook.js';
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
@@ -151,6 +153,7 @@ const settings = {
   readTimePractice: 'flip-archive-read-time-practice-v1',
   readingSchedule: 'flip-archive-reading-schedule-v1',
   waveAlignment: 'flip-archive-wave-alignment-v1',
+  repeatTrials: 'flip-archive-repeat-trials-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -221,6 +224,8 @@ let scheduleRecord = decodeReadingSchedule(stored(settings.readingSchedule));
 let scheduleAttempt = null;
 let waveFiled = stored(settings.waveAlignment) === '1';
 let waveAttempt = null;
+let repeatTrialsFiled = stored(settings.repeatTrials) === '1';
+let repeatTrialsAttempt = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let observer;
@@ -238,6 +243,7 @@ const currentCase = () => attempt.finalTest ?? (attempt.review ? rechecks : case
 const readComparisonIndex = cases.findIndex(({ id }) => id === 'early-read');
 const scheduleUnlocked = () => completed > readComparisonIndex && practiceCompleted === readTimeRounds.length;
 const waveUnlocked = () => scheduleUnlocked() && scheduleRecord !== null;
+const repeatTrialsUnlocked = () => waveUnlocked() && waveFiled;
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -386,6 +392,7 @@ function archiveHtml() {
     ...(practiceUnlocked && { practice: practiceCompleted === readTimeRounds.length ? 'complete' : 'ready' }),
     ...(scheduleUnlocked() && { schedule: scheduleRecord ? 'complete' : 'ready' }),
     ...(waveUnlocked() && { waveAlignment: waveFiled ? 'complete' : 'ready' }),
+    ...(repeatTrialsUnlocked() && { repeatTrials: repeatTrialsFiled ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -436,6 +443,7 @@ function archiveHtml() {
     ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
     ${waveUnlocked() ? waveAlignmentEntryHtml(waveFiled, lang) : ''}
+    ${repeatTrialsUnlocked() ? repeatTrialsEntryHtml(repeatTrialsFiled, lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -782,7 +790,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (waveAttempt) game.innerHTML = waveAlignmentHtml(waveAttempt, lang);
+  if (repeatTrialsAttempt) game.innerHTML = repeatTrialsHtml(repeatTrialsAttempt, lang);
+  else if (waveAttempt) game.innerHTML = waveAlignmentHtml(waveAttempt, lang);
   else if (pairedReviewAttempt) game.innerHTML = pairedReviewHtml(pairedReviewAttempt, lang);
   else if (matrixAttempt) game.innerHTML = conditionGridHtml(matrixAttempt, lang);
   else if (conflictAttempt) game.innerHTML = conflictHtml(conflictAttempt, lang);
@@ -800,6 +809,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
       '#schedule-entry', '#schedule-board-title', '#schedule-outcome',
       '#wave-alignment-entry', '#wave-align-outcome',
+      '#repeat-trials-entry', '#repeat-trials-outcome', '[name="repeat-trials-condition"]', '[name="repeat-trials-record"][value="F"]',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -955,6 +965,44 @@ function fileWaveAlignment() {
   render({ focus: '#wave-align-outcome' });
 }
 
+function openRepeatTrials(restart = false) {
+  if (!repeatTrialsUnlocked()) return;
+  waveAttempt = null;
+  repeatTrialsAttempt = createRepeatTrials(repeatTrialsFiled && !restart);
+  render({ focus: 'h1', top: true });
+}
+
+function runRepeatTrial() {
+  const state = repeatTrialsAttempt;
+  if (!state || state.trial || !state.condition) return;
+  state.trial = state.condition;
+  state.result = null;
+  play(testAudio);
+  render({ focus: '[name="repeat-trials-record"][value="F"]' });
+}
+
+function resetRepeatTrial() {
+  const state = repeatTrialsAttempt;
+  if (state?.trial !== 'far') return;
+  state.selected.delete('F');
+  state.condition = null;
+  state.trial = null;
+  state.result = null;
+  render({ focus: '[name="repeat-trials-condition"]' });
+}
+
+function fileRepeatTrials() {
+  const state = repeatTrialsAttempt;
+  if (!state?.selected.size || state.result?.kind === 'filed') return;
+  state.result = checkRepeatTrials(state);
+  if (state.result.kind === 'filed') {
+    repeatTrialsFiled = true;
+    save(settings.repeatTrials, '1');
+    play(closeAudio);
+  }
+  render({ focus: '#repeat-trials-outcome' });
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1083,6 +1131,7 @@ function showArchive(reviews = false) {
   practiceAttempt = null;
   scheduleAttempt = null;
   waveAttempt = null;
+  repeatTrialsAttempt = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1214,6 +1263,17 @@ game.addEventListener('change', (event) => {
   } else if (name === 'handoff-evidence') {
     game.querySelector('#handoff-note').textContent = '';
     game.querySelector('[data-action="seal-handoff"]').disabled = false;
+  } else if (name === 'repeat-trials-condition' && repeatTrialsAttempt && !repeatTrialsAttempt.trial) {
+    if (!repeatTrialConditions.includes(value)) return;
+    repeatTrialsAttempt.condition = value;
+    game.querySelector('[data-action="repeat-trials-run"]').disabled = false;
+  } else if (name === 'repeat-trials-record' && repeatTrialsAttempt && repeatTrialsAttempt.result?.kind !== 'filed') {
+    const state = repeatTrialsAttempt;
+    if (!repeatTrialRows(state.trial).some(({ id }) => id === value)) return;
+    if (event.target.checked) state.selected.add(value);
+    else state.selected.delete(value);
+    state.result = null;
+    syncRepeatTrialRecords(game, state, lang);
   } else if (name === 'weekly-condition') {
     weeklyAttempt.selected = value;
     updateWeeklyDraft();
@@ -1277,7 +1337,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1493,6 +1553,25 @@ document.addEventListener('click', (event) => {
       break;
     case 'wave-restart':
       openWaveAlignment(true);
+      break;
+    case 'repeat-trials-open':
+      openRepeatTrials();
+      break;
+    case 'repeat-trials-back':
+      repeatTrialsAttempt = null;
+      render({ focus: '#repeat-trials-entry' });
+      break;
+    case 'repeat-trials-run':
+      runRepeatTrial();
+      break;
+    case 'repeat-trials-rerun':
+      resetRepeatTrial();
+      break;
+    case 'repeat-trials-file':
+      fileRepeatTrials();
+      break;
+    case 'repeat-trials-restart':
+      openRepeatTrials(true);
       break;
     case 'scope':
       openScope();
