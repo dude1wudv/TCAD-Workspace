@@ -1,9 +1,9 @@
-import { columnTitleNextLabel } from './column-title-view.js';
+import { columnTitleFiledActionHtml, columnTitleNavigationHtml } from './column-title-view.js';
 import { getThreeColumnPuzzle, threeColumnOrders, threeColumnReadings } from './three-column.js';
 
 const copy = {
   zh: {
-    title: '找回列标题', back: '盲样复核', matrix: '条件矩阵', sample: '样本', records: '封存记录',
+    title: '找回列标题', matrix: '条件矩阵', sample: '样本', records: '封存记录',
     instructions: '三条记录共用一套列顺序。点选后可以改选，确认开封才用掉一次。',
     budget: (remaining) => `剩余 ${remaining} / 2 次查阅`, reveal: '查阅选中的记录', opened: '已查阅',
     evidence: '已查阅记录', positions: ['左列', '中列', '右列'],
@@ -19,10 +19,9 @@ const copy = {
     swapped: (from, to) => `${from}和${to}交换了标题。`,
     incorrect: '列顺序与读数不符', revise: '请核对两条已查阅的记录，再调整标题。',
     filed: '列标题已归档', result: '两条记录共同确定了三列标题。',
-    saved: '回看最近归档',
   },
   en: {
-    title: 'Restore column titles', back: 'Blind review', matrix: 'Condition matrix', sample: 'Sample', records: 'Sealed records',
+    title: 'Restore column titles', matrix: 'Condition matrix', sample: 'Sample', records: 'Sealed records',
     instructions: 'All three records share a column order. You can change your selection before opening a record. Only opening it uses a turn.',
     budget: (remaining) => `${remaining} / 2 opens left`, reveal: 'Open selected record', opened: 'Opened',
     evidence: 'Opened records', positions: ['Left column', 'Middle column', 'Right column'],
@@ -38,7 +37,6 @@ const copy = {
     swapped: (from, to) => `The ${from.toLowerCase()} and ${to.toLowerCase()} swapped titles.`,
     incorrect: 'The order conflicts with the readings', revise: 'Compare both opened records with the matrix, then adjust the titles.',
     filed: 'Column titles filed', result: 'Together, the two records identify all three column titles.',
-    saved: 'View latest filing',
   },
 };
 
@@ -117,10 +115,7 @@ export function threeColumnHtml(state, save, lang) {
 
   return `<div class="column-title three-column" data-column-title-puzzle="${puzzleId}">
     <div class="lab-heading">
-      <div class="lab-navigation">
-        <button class="text-button" type="button" data-action="column-title-back">← ${c.back}</button>
-        ${!filed && save.completed.length ? `<button class="text-button" type="button" data-action="column-title-saved">${c.saved}</button>` : ''}
-      </div>
+      ${columnTitleNavigationHtml(state, save, lang)}
       <h1 tabindex="-1">${c.title}</h1>
       <p class="column-title-puzzle-title">${title[lang]}</p>
     </div>
@@ -136,7 +131,7 @@ export function threeColumnHtml(state, save, lang) {
         </div>`}
         ${opened.length ? evidenceHtml(puzzleId, openedRecords, filed ? answer.map((index) => headings[index]) : c.positions, candidates, filed, c, lang) : ''}
         ${filed ? `<div class="decision pass" id="column-title-outcome" tabindex="-1"><h3>${c.filed}</h3><p>${c.result}</p></div>
-          <button class="button primary" type="button" data-action="column-title-next">${columnTitleNextLabel(save, puzzleId, lang)}</button>`
+          ${columnTitleFiledActionHtml(state, save, puzzleId, lang)}`
           : remaining ? recordsHtml(records, state, remaining, c, lang)
             : candidates === 1 ? threeColumnOrderHtml(labels, state, c, 'three-column-clue')
               : ambiguousHtml(records, openedRecords, c, lang)}

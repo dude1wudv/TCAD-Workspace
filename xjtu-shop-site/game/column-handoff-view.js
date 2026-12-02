@@ -1,9 +1,8 @@
 import { columnHandoffEvidence, columnHandoffPuzzle, columnHandoffVerdicts } from './column-handoff.js';
-import { columnTitleNextLabel } from './column-title-view.js';
+import { columnTitleFiledActionHtml, columnTitleNavigationHtml } from './column-title-view.js';
 
 const copy = {
   zh: {
-    back: '盲样复核', saved: '回看最近归档',
     intro: '你接手了一份独立的旧档。核对记录，选出更正结论和依据。',
     archive: '教学旧档',
     context: '同一样本、同一强度，初始位值均为 0。读时从测试后起算。',
@@ -29,7 +28,6 @@ const copy = {
     reason: '原始读时登记确认，远处读到 0 的实际时刻是 3。近处在时刻 2 读到 1，翻转记录仍有效。同一读点下的近远对照仍待补齐。',
   },
   en: {
-    back: 'Blind review', saved: 'View latest filing',
     intro: 'You’ve taken over a separate archive file. Review the records and choose a correction and its source.',
     archive: 'Training archive',
     context: 'Both tests used the same sample and strike strength. Each started with a bit value of 0. Read times are measured from the end of each test.',
@@ -102,10 +100,7 @@ export function columnHandoffHtml(state, save, lang) {
   const { id, title } = columnHandoffPuzzle;
   return `<div class="column-title column-handoff" data-column-title-puzzle="${id}">
     <div class="lab-heading">
-      <div class="lab-navigation">
-        <button class="text-button" type="button" data-action="column-title-back">← ${c.back}</button>
-        ${!state.filed && save.completed.length ? `<button class="text-button" type="button" data-action="column-title-saved">${c.saved}</button>` : ''}
-      </div>
+      ${columnTitleNavigationHtml(state, save, lang)}
       <h1 tabindex="-1">${title[lang]}</h1>
       ${state.filed ? '' : `<p>${c.intro}</p>`}
     </div>
@@ -121,7 +116,7 @@ export function columnHandoffHtml(state, save, lang) {
           <p id="column-handoff-filed-source"><strong>${c.filedSource}</strong> ${c.evidence[state.evidenceId][0]}</p>
           <p class="record-outcome" id="column-handoff-reason">${c.reason}</p>
         </section>
-        <button class="button primary" type="button" data-action="column-title-next">${columnTitleNextLabel(save, id, lang)}</button>` : filingHtml(state, c)}
+        ${columnTitleFiledActionHtml(state, save, id, lang)}` : filingHtml(state, c)}
       </div>
     </div>
   </div>`;

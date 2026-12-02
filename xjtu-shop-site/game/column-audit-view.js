@@ -1,10 +1,10 @@
 import { columnAuditOrders, columnAuditOriginal, columnAuditPuzzle } from './column-audit.js';
-import { columnTitleNextLabel } from './column-title-view.js';
+import { columnTitleFiledActionHtml, columnTitleNavigationHtml } from './column-title-view.js';
 import { threeColumnOrderHtml } from './three-column-view.js';
 
 const copy = {
   zh: {
-    title: '找回列标题', back: '盲样复核', saved: '回看最近归档',
+    title: '找回列标题',
     matrix: '参考矩阵', sample: '样本', copies: '抄件', trusted: '已核实',
     rules: (trusted, first, second) => `${trusted}的抄件已核实。${first}和${second}的抄件恰有一份抄错，三份记录共用同一列序。`,
     instructions: '点选后可以改选，确认查阅才用掉唯一的一次机会。',
@@ -22,7 +22,7 @@ const copy = {
     inferred: (opened, conflict) => `原件证实${opened}的抄件一致。按两份待复核抄件恰有一份出错的前提，推得${conflict}的抄件有误。`,
   },
   en: {
-    title: 'Restore column titles', back: 'Blind review', saved: 'View latest filing',
+    title: 'Restore column titles',
     matrix: 'Reference matrix', sample: 'Sample', copies: 'Transcripts', trusted: 'Verified',
     rules: (trusted, first, second) => `${trusted}’s transcript is verified. Exactly one of the transcripts for ${first} and ${second} contains an error. All three records share the same column order.`,
     instructions: 'You can change your selection. Only opening the original uses your one chance.',
@@ -100,10 +100,7 @@ export function columnAuditHtml(state, save, lang) {
 
   return `<div class="column-title three-column column-audit" data-column-title-puzzle="${id}">
     <div class="lab-heading">
-      <div class="lab-navigation">
-        <button class="text-button" type="button" data-action="column-title-back">← ${c.back}</button>
-        ${!filed && save.completed.length ? `<button class="text-button" type="button" data-action="column-title-saved">${c.saved}</button>` : ''}
-      </div>
+      ${columnTitleNavigationHtml(state, save, lang)}
       <h1 tabindex="-1">${c.title}</h1>
       <p class="column-title-puzzle-title">${title[lang]}</p>
     </div>
@@ -116,7 +113,7 @@ export function columnAuditHtml(state, save, lang) {
         ${copiesHtml(state, conflict, c, lang)}
         ${record ? originalHtml(record, original, filed ? answer.map((index) => headings[index]) : c.positions, c, lang) : ''}
         ${filed ? `<div class="decision pass" id="column-title-outcome" tabindex="-1"><h3>${c.filed}</h3><p>${conflict.id === selected ? c.observed(record.title[lang]) : c.inferred(record.title[lang], conflict.title[lang])}</p></div>
-          <button class="button primary" type="button" data-action="column-title-next">${columnTitleNextLabel(save, id, lang)}</button>`
+          ${columnTitleFiledActionHtml(state, save, id, lang)}`
           : !opened ? `<button class="button primary" type="button" data-action="column-title-reveal" aria-describedby="column-audit-budget"${selected === null ? ' disabled' : ''}>${c.reveal}</button>`
             : orders.length === 1 ? threeColumnOrderHtml(labels, state, c)
               : `<div class="decision" id="column-title-feedback" tabindex="-1"><h3>${c.ambiguous}</h3><p>${c.retryHint(record.title[lang], labels[orders[0][0]])}</p></div>

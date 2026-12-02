@@ -1,9 +1,9 @@
-import { columnTitleNextLabel } from './column-title-view.js';
+import { columnTitleFiledActionHtml, columnTitleNavigationHtml } from './column-title-view.js';
 import { partialFilingExpected, partialFilingOrders, partialFilingPuzzle } from './partial-filing.js';
 
 const copy = {
   zh: {
-    title: '找回列标题', back: '盲样复核', saved: '回看最近归档',
+    title: '找回列标题',
     matrix: '参考矩阵', sample: '样本', fragments: '残片', missing: '缺字',
     rules: '没有原件可查。两个残片共用同一列序，三个标题各对应一列。只填写证据能唯一确定的标题，其余列请选择「待核」。',
     legend: '「缺字」表示读数看不清。0 是可读的读数。',
@@ -17,7 +17,7 @@ const copy = {
     sides: (first, second) => `「${first}」和「${second}」在左右互换后仍符合两份残片，所以左右列都待核。`,
   },
   en: {
-    title: 'Restore column titles', back: 'Blind review', saved: 'View latest filing',
+    title: 'Restore column titles',
     matrix: 'Reference matrix', sample: 'Sample', fragments: 'Fragments', missing: 'Missing',
     rules: 'No originals are available. Both fragments share the same column order, and each title belongs to one column. File a title only if the evidence uniquely identifies it. Choose “Pending review” for the other columns.',
     legend: '“Missing” marks an unreadable cell. A 0 is a readable value.',
@@ -96,10 +96,7 @@ export function partialFilingHtml(state, save, lang) {
 
   return `<div class="column-title three-column partial-filing" data-column-title-puzzle="${id}">
     <div class="lab-heading">
-      <div class="lab-navigation">
-        <button class="text-button" type="button" data-action="column-title-back">← ${c.back}</button>
-        ${!state.filed && save.completed.length ? `<button class="text-button" type="button" data-action="column-title-saved">${c.saved}</button>` : ''}
-      </div>
+      ${columnTitleNavigationHtml(state, save, lang)}
       <h1 tabindex="-1" aria-describedby="partial-filing-title">${c.title}</h1>
       <p class="column-title-puzzle-title" id="partial-filing-title">${title[lang]}</p>
     </div>
@@ -116,7 +113,7 @@ export function partialFilingHtml(state, save, lang) {
           <p class="partial-filing-legend">${c.legend}</p>
         </div>
         ${state.filed ? `${outcomeHtml(visibleFragments, labels, c, lang)}
-          <button class="button primary" type="button" data-action="column-title-next">${columnTitleNextLabel(save, id, lang)}</button>`
+          ${columnTitleFiledActionHtml(state, save, id, lang)}`
           : orderHtml(state, labels, c)}
       </section>
     </div>

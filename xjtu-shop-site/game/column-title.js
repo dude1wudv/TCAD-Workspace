@@ -20,6 +20,19 @@ export function nextColumnTitlePuzzle(completed, currentId) {
     ?? columnTitleSequence[(current + 1) % columnTitleSequence.length];
 }
 
+export function columnTitleCatalogRows({ completed, draft }) {
+  const filed = new Set(completed.map(({ puzzleId }) => puzzleId));
+  const ready = draft ? null : columnTitleSequence.find(({ id }) => !filed.has(id));
+  return columnTitleSequence.map(({ id, title }) => {
+    const hasFiling = filed.has(id);
+    let status = 'locked';
+    if (draft?.puzzleId === id) status = 'draft';
+    else if (hasFiling) status = 'filed';
+    else if (ready?.id === id) status = 'ready';
+    return { id, title, status, hasFiling };
+  });
+}
+
 export function columnTitleEvidence(puzzleId, recordId) {
   const puzzle = columnTitlePuzzles.find(({ id }) => id === puzzleId);
   const record = puzzle?.records.find(({ id }) => id === recordId);

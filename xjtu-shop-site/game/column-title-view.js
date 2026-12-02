@@ -3,7 +3,7 @@ import { columnTitleEvidence, columnTitlePuzzles, columnTitleSequence, nextColum
 const orders = ['forward', 'reverse'];
 const copy = {
   zh: {
-    title: '找回列标题', back: '盲样复核',
+    title: '找回列标题', back: '盲样复核', catalog: '卷宗目录', backToCatalog: '返回卷宗目录',
     ready: '支线 · 查一条记录，找回左右列标题', draft: '有草稿 · 继续核对', complete: '已归档 · 回看最近一份',
     advanced: (number, title) => `第 ${number} 份待完成 · ${title}`,
     matrix: '条件矩阵', sample: '样本', sealed: '封存记录',
@@ -19,7 +19,7 @@ const copy = {
     next: '下一份', first: '回到第一份', saved: '回看最近归档', resume: '回到草稿',
   },
   en: {
-    title: 'Restore column titles', back: 'Blind review',
+    title: 'Restore column titles', back: 'Blind review', catalog: 'Case catalog', backToCatalog: 'Back to case catalog',
     ready: 'Side activity · Read one record to recover its column titles', draft: 'Draft · Continue matching', complete: 'Filed · View the latest record',
     advanced: (number, title) => `Puzzle ${number} available · ${title}`,
     matrix: 'Condition matrix', sample: 'Sample', sealed: 'Sealed records',
@@ -42,6 +42,22 @@ export function columnTitleNextLabel(save, currentId, lang) {
   const next = nextColumnTitlePuzzle(save.completed, currentId);
   if (columnTitleSequence.indexOf(next) >= columnTitlePuzzles.length && !save.completed.some(({ puzzleId }) => puzzleId === next.id)) return next.title[lang];
   return next.id === columnTitlePuzzles[0].id ? c.first : c.next;
+}
+
+export function columnTitleNavigationHtml({ catalogReturn, filed }, save, lang) {
+  const c = copy[lang];
+  const shortcuts = catalogReturn ? '' : `
+        ${!filed && save.completed.length ? `<button class="text-button" type="button" data-action="column-title-saved">${c.saved}</button>` : ''}
+        <button class="text-button" type="button" data-action="column-catalog">${c.catalog}</button>`;
+  return `<div class="lab-navigation">
+        <button class="text-button" type="button" data-action="column-title-back">← ${catalogReturn ? c.catalog : c.back}</button>${shortcuts}
+      </div>`;
+}
+
+export function columnTitleFiledActionHtml({ catalogReturn }, save, currentId, lang) {
+  const action = catalogReturn ? 'column-title-back' : 'column-title-next';
+  const label = catalogReturn ? copy[lang].backToCatalog : columnTitleNextLabel(save, currentId, lang);
+  return `<button class="button primary" type="button" data-action="${action}">${label}</button>`;
 }
 
 export function columnTitleEntryHtml(progress, save, lang) {
@@ -110,10 +126,7 @@ export function columnTitleHtml(state, save, lang) {
 
   return `<div class="column-title" data-column-title-puzzle="${puzzleId}">
     <div class="lab-heading">
-      <div class="lab-navigation">
-        <button class="text-button" type="button" data-action="column-title-back">← ${c.back}</button>
-        ${!filed && save.completed.length ? `<button class="text-button" type="button" data-action="column-title-saved">${c.saved}</button>` : ''}
-      </div>
+      ${columnTitleNavigationHtml(state, save, lang)}
       <h1 tabindex="-1">${c.title}</h1>
       <p class="column-title-puzzle-title">${puzzle.title[lang]}</p>
     </div>
@@ -122,7 +135,7 @@ export function columnTitleHtml(state, save, lang) {
       ${evidence ? `<section class="panel column-title-workbench" aria-labelledby="column-title-evidence-title">
         ${readingHtml(evidence, sample, filed, c)}
         ${filed ? `<div class="decision pass" id="column-title-outcome" tabindex="-1"><h3>${c.filed}</h3><p>${c.result(sample, evidence.readings, filedColumns)}</p></div>
-          <button class="button primary" type="button" data-action="column-title-next">${columnTitleNextLabel(save, puzzleId, lang)}</button>`
+          ${columnTitleFiledActionHtml(state, save, puzzleId, lang)}`
           : evidence.decisive ? orderHtml(headings, state, c)
             : `<button class="button primary" type="button" data-action="column-title-retry">${c.retry}</button>`}
       </section>` : sealedHtml(puzzle.records, selected, c, lang)}

@@ -14,9 +14,10 @@ import { conflictFindings, conflictTests, evaluateConflictTest } from './conflic
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { columnAuditOrders, columnAuditOriginal, columnAuditPuzzle, newColumnAuditDraft } from './column-audit.js';
 import { columnAuditHtml } from './column-audit-view.js';
+import { columnCatalogEntryHtml, columnCatalogHtml } from './column-catalog-view.js';
 import { columnHandoffEvidence, columnHandoffPuzzle, columnHandoffVerdicts, newColumnHandoffDraft, validColumnHandoffFiling } from './column-handoff.js';
 import { columnHandoffHtml } from './column-handoff-view.js';
-import { columnTitleEvidence, columnTitlePuzzles, decodeColumnTitle, nextColumnTitlePuzzle } from './column-title.js';
+import { columnTitleCatalogRows, columnTitleEvidence, columnTitlePuzzles, decodeColumnTitle, nextColumnTitlePuzzle } from './column-title.js';
 import { columnTitleEntryHtml, columnTitleHtml } from './column-title-view.js';
 import { getThreeColumnPuzzle, newThreeColumnDraft, threeColumnOrders, threeColumnReadings } from './three-column.js';
 import { threeColumnHtml } from './three-column-view.js';
@@ -304,6 +305,7 @@ const missingPageSave = decodeMissingPage(stored(settings.missingPage));
 let missingPageSession = null;
 const columnTitleSave = decodeColumnTitle(stored(settings.columnTitle));
 let columnTitleSession = null;
+let columnCatalogOpen = false;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
@@ -586,7 +588,7 @@ function archiveHtml() {
         <span class="file-arrow" aria-hidden="true">↗</span>
       </button>`).join('')}</div>
     ${missingPageEntryHtml(missingPageProgress(), lang)}
-    ${columnTitleUnlocked() ? columnTitleEntryHtml(columnTitleProgress(), columnTitleSave, lang) : ''}
+    ${columnTitleUnlocked() ? columnTitleEntryHtml(columnTitleProgress(), columnTitleSave, lang) + columnCatalogEntryHtml(lang) : ''}
     <button class="file final-entry" id="final-entry" type="button" data-action="final-test" aria-describedby="final-record-summary">
       <span class="file-copy"><strong>${t(finalDraft ? 'finalResume' : 'finalTest')}</strong><small ${finalDraft ? 'class="file-draft"' : ''}>${finalDraft ? finalDraftMessage(finalDraft.predictions) : t('finalEntry')}</small></span>
       <span class="file-arrow" aria-hidden="true">↗</span>
@@ -927,7 +929,9 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (columnTitleSession?.puzzleId === columnHandoffPuzzle.id) {
+  if (columnCatalogOpen) {
+    game.innerHTML = columnCatalogHtml(columnTitleCatalogRows(columnTitleSave), lang);
+  } else if (columnTitleSession?.puzzleId === columnHandoffPuzzle.id) {
     game.innerHTML = columnHandoffHtml(columnTitleSession, columnTitleSave, lang);
   } else if (columnTitleSession?.puzzleId === partialFilingPuzzle.id) {
     game.innerHTML = partialFilingHtml(columnTitleSession, columnTitleSave, lang);
@@ -984,12 +988,13 @@ function render({ focus, top = false, animate = false } = {}) {
       '#probe-calibration-entry', '#probe-calibration-evidence', '#probe-calibration-outcome',
       '#chip-defense-entry', '#chip-defense-results', '#chip-defense-outcome',
       '#missing-page-entry', '#missing-page-feedback', '#missing-page-outcome',
-      '#column-title-entry', '#column-title-evidence', '#column-title-feedback', '#column-title-outcome',
+      '#column-title-entry', '#column-catalog-entry', '#column-title-evidence', '#column-title-feedback', '#column-title-outcome',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
     ].includes(focus);
-    document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
+    const catalogRowAction = focus.startsWith('[data-action="column-catalog-open"]') || focus.startsWith('[data-action="column-catalog-filed"]');
+    document.querySelector(focus)?.focus({ preventScroll: !scrollToResult && !catalogRowAction });
   }
 }
 
@@ -1728,40 +1733,67 @@ function newColumnTitleDraft(puzzleId) {
   return { puzzleId, selected: null, opened: false, order: null };
 }
 
-function showColumnTitle(draft, filed = false) {
+function showColumnTitle(draft, filed = false, catalogReturn = false) {
   missingPageSession = null;
-  columnTitleSession = { ...draft, checked: false, filed, swap: null };
+  columnCatalogOpen = false;
+  columnTitleSession = { ...draft, checked: false, filed, catalogReturn, swap: null };
   render({ focus: filed ? '#column-title-outcome' : 'h1', top: !filed });
 }
 
-function showSavedColumnTitle() {
-  const saved = columnTitleSave.completed.at(-1);
+function showSavedColumnTitle(saved = columnTitleSave.completed.at(-1), catalogReturn = false) {
   if (!saved) return;
   if (saved.puzzleId === columnHandoffPuzzle.id) {
-    showColumnTitle(saved, true);
+    showColumnTitle(saved, true, catalogReturn);
     return;
   }
   if (saved.puzzleId === partialFilingPuzzle.id) {
-    showColumnTitle({ ...newPartialFilingDraft(), order: saved.order }, true);
+    showColumnTitle({ ...newPartialFilingDraft(), order: saved.order }, true, catalogReturn);
     return;
   }
   if (saved.puzzleId === columnAuditPuzzle.id) {
-    showColumnTitle({ ...newColumnAuditDraft(), selected: saved.recordId, opened: true, order: columnAuditPuzzle.answer }, true);
+    showColumnTitle({ ...newColumnAuditDraft(), selected: saved.recordId, opened: true, order: columnAuditPuzzle.answer }, true, catalogReturn);
     return;
   }
   const threeColumn = getThreeColumnPuzzle(saved.puzzleId);
   if (threeColumn) {
-    showColumnTitle({ ...newThreeColumnDraft(threeColumn.id), opened: saved.recordIds, order: threeColumn.answer }, true);
+    showColumnTitle({ ...newThreeColumnDraft(threeColumn.id), opened: saved.recordIds, order: threeColumn.answer }, true, catalogReturn);
     return;
   }
   const puzzle = columnTitlePuzzles.find(({ id }) => id === saved.puzzleId);
-  showColumnTitle({ puzzleId: puzzle.id, selected: saved.recordId, opened: true, order: puzzle.order }, true);
+  showColumnTitle({ puzzleId: puzzle.id, selected: saved.recordId, opened: true, order: puzzle.order }, true, catalogReturn);
 }
 
 function openColumnTitle() {
   if (!columnTitleUnlocked()) return;
   if (columnTitleSave.completed.length && !columnTitleSave.draft) showSavedColumnTitle();
   else showColumnTitle(columnTitleSave.draft ?? newColumnTitleDraft(columnTitlePuzzles[0].id));
+}
+
+function openColumnCatalog(puzzleId) {
+  if (!columnTitleUnlocked()) return;
+  const fromSavedCopy = columnTitleSession?.filed && columnTitleSave.draft?.puzzleId === puzzleId;
+  const action = fromSavedCopy ? 'column-catalog-filed' : 'column-catalog-open';
+  missingPageSession = null;
+  columnTitleSession = null;
+  columnCatalogOpen = true;
+  render({
+    focus: puzzleId ? `[data-action="${action}"][data-value="${puzzleId}"]` : 'h1',
+    top: !puzzleId,
+  });
+}
+
+function openColumnCatalogPuzzle(puzzleId, reviewFiling = false) {
+  if (!columnCatalogOpen) return;
+  const row = columnTitleCatalogRows(columnTitleSave).find(({ id }) => id === puzzleId);
+  if (!row || row.status === 'locked') return;
+  if (reviewFiling || row.status === 'filed') {
+    if (!row.hasFiling) return;
+    showSavedColumnTitle(columnTitleSave.completed.find((saved) => saved.puzzleId === puzzleId), true);
+  } else {
+    const draft = row.status === 'draft' ? columnTitleSave.draft : newColumnTitleDraft(puzzleId);
+    showColumnTitle(draft, false, true);
+    if (row.status === 'ready') saveColumnTitle();
+  }
 }
 
 function saveColumnTitle() {
@@ -1892,12 +1924,12 @@ function retryColumnTitle() {
   } else if (state.puzzleId === columnAuditPuzzle.id) {
     if (columnAuditOrders(state.selected).length === 1) return;
   } else if (columnTitleEvidence(state.puzzleId, state.selected).decisive) return;
-  showColumnTitle(newColumnTitleDraft(state.puzzleId));
+  showColumnTitle(newColumnTitleDraft(state.puzzleId), false, state.catalogReturn);
   saveColumnTitle();
 }
 
 function nextColumnTitle() {
-  if (!columnTitleSession?.filed) return;
+  if (!columnTitleSession?.filed || columnTitleSession.catalogReturn) return;
   if (columnTitleSave.draft) {
     showColumnTitle(columnTitleSave.draft);
     return;
@@ -2048,6 +2080,7 @@ function showArchive(reviews = false) {
   chipDefenseSession = null;
   missingPageSession = null;
   columnTitleSession = null;
+  columnCatalogOpen = false;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -2292,7 +2325,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2731,9 +2764,23 @@ document.addEventListener('click', (event) => {
     case 'column-title-open':
       openColumnTitle();
       break;
+    case 'column-catalog':
+      openColumnCatalog();
+      break;
+    case 'column-catalog-back':
+      columnCatalogOpen = false;
+      render({ focus: '#column-catalog-entry' });
+      break;
+    case 'column-catalog-open':
+    case 'column-catalog-filed':
+      openColumnCatalogPuzzle(value, action === 'column-catalog-filed');
+      break;
     case 'column-title-back':
-      columnTitleSession = null;
-      render({ focus: '#column-title-entry' });
+      if (columnTitleSession?.catalogReturn) openColumnCatalog(columnTitleSession.puzzleId);
+      else {
+        columnTitleSession = null;
+        render({ focus: '#column-title-entry' });
+      }
       break;
     case 'column-title-record':
       selectColumnTitleRecord(value);
