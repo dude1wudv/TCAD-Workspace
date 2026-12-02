@@ -3,6 +3,7 @@ import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { createArchiveHearing, reviewArchiveHearing } from './archive-hearing.js';
 import { archiveHearingEntryHtml, archiveHearingHtml, syncHearingPreview } from './archive-hearing-view.js';
 import { archiveIndexHtml, decodeArchiveDraftOrder, nextArchiveStage, secondaryArchiveDrafts, updateArchiveDraftOrder } from './archive-index.js';
+import { caseComparisonHtml, syncCaseComparison } from './case-comparison-view.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
 import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
@@ -771,6 +772,7 @@ function experimentHtml(caseFile) {
     ${finalTest ? `${predictionsHtml(finalTest)}
     <p id="final-draft-status" role="status">${selected ? finalDraftMessage(attempt.predictions) : ''}</p>` : ''}
     ${review && records.length === 1 ? reviewPredictionHtml(attempt, lang) : ''}
+    ${caseFile === handoffCase ? caseComparisonHtml(handoffBaseline, caseFile.experiments.find(({ id }) => id === selected), lang) : ''}
     <button type="button" class="button primary run-button" data-action="run" ${readyToRun() ? '' : 'disabled'}>${t(finalTest ? 'finalRun' : 'run')}</button>`}
     ${caseFile.advisor && runnable ? `<div class="advisor">
       <button class="text-button" type="button" data-action="advisor" aria-expanded="${hint}" aria-controls="advisor-note">${t('advisor')} ${hint ? '−' : '+'}</button>
@@ -1011,7 +1013,7 @@ function applyPreferences() {
   footer.innerHTML = `<span>${t('teaching')}</span><span>${t('audio')}</span>`;
 }
 
-function render({ focus, top = false, animate = false } = {}) {
+function render({ focus, top = false, animate = false, scrollFocusToStart = false } = {}) {
   applyPreferences();
   const visibleCover = game.querySelector('.cover');
   if (visibleCover) coverDraftsExpanded = Boolean(visibleCover.querySelector('.cover-draft-list')?.open);
@@ -1128,7 +1130,9 @@ function render({ focus, top = false, animate = false } = {}) {
     ].includes(focus);
     const catalogRowAction = focus.startsWith('[data-action="column-catalog-open"]') || focus.startsWith('[data-action="column-catalog-filed"]');
     const crossCheckSourceAction = focus.startsWith('[data-action="column-cross-check-review"]');
-    document.querySelector(focus)?.focus({ preventScroll: !scrollToResult && !catalogRowAction && !crossCheckSourceAction });
+    const target = document.querySelector(focus);
+    target?.focus({ preventScroll: scrollFocusToStart || (!scrollToResult && !catalogRowAction && !crossCheckSourceAction) });
+    if (scrollFocusToStart) target?.scrollIntoView({ block: 'start' });
   }
 }
 
@@ -2552,6 +2556,8 @@ function syncSelection() {
     reviewPrediction.disabled = !selected;
     reviewPrediction.value = attempt.reviewPrediction ?? '';
   }
+  const comparison = game.querySelector('.case-comparison');
+  if (comparison) syncCaseComparison(comparison, handoffBaseline, selected, lang);
   game.querySelector('[data-action="run"]').disabled = !readyToRun();
 }
 
@@ -3330,7 +3336,9 @@ document.addEventListener('click', (event) => {
       if (attempt.finalTest) focus = '.decision';
       else if (attempt.reviewPrediction) focus = '#review-prediction-feedback';
       else if (records.length === 2) focus = '#verdict-title';
-      render({ focus, animate: true });
+      const scrollFocusToStart = !attempt.review && !attempt.finalTest && records.length === 1
+        && matchMedia('(max-width: 720px)').matches;
+      render({ focus, animate: true, scrollFocusToStart });
       break;
     }
     case 'submit': {

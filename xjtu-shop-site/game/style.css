@@ -308,6 +308,14 @@ a.archive-stage:hover { background: var(--surface); }
 .option-copy, .hearing-option-copy { min-width: 0; display: grid; gap: 1px; }
 :is(.option-copy, .hearing-option-copy) small { color: var(--muted); font-size: .76rem; }
 .option-reading, .hearing-option > b { margin-inline-start: auto; font: 700 .87rem var(--mono); }
+.case-comparison { margin-block-start: 12px; font-size: .84rem; }
+.case-comparison table { inline-size: 100%; border-collapse: collapse; }
+.case-comparison caption { padding-block-end: 4px; text-align: start; font-weight: 650; }
+.case-comparison th, .case-comparison td { padding: 4px 8px; border-block-end: 1px solid var(--line); text-align: start; }
+.case-comparison thead { background: var(--quiet); color: var(--muted); font-size: .78rem; }
+.case-comparison tbody th { font-weight: 500; }
+.case-comparison [data-changed] { color: var(--accent); font-weight: 700; }
+.case-comparison [role="status"] { margin-block-start: 8px; color: var(--muted); }
 .run-button { width: 100%; margin-top: 11px; }
 #final-draft-status { color: var(--muted); font-size: .8rem; }
 #final-draft-status:not(:empty) { margin-top: 10px; }
@@ -1157,6 +1165,7 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
   .workbench { grid-area: board; }
   .controls { grid-area: controls; }
   .records { grid-area: records; }
+  #records-title { scroll-margin-block-start: 16px; }
   .verdict { grid-area: verdict; }
   .lab-heading { padding-block: 9px 15px; }
   .lab-heading h1 { margin-top: 0; }
