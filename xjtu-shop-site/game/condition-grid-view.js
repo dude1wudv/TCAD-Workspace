@@ -26,6 +26,7 @@ const copy = {
     unchanged: '读数相同',
     restart: '重新练习',
     pairedReview: '进入配对复核',
+    hitMix: '试做落点配额',
   },
   en: {
     title: 'Condition grid',
@@ -52,6 +53,7 @@ const copy = {
     unchanged: 'Same reading',
     restart: 'Start again',
     pairedReview: 'Open paired review',
+    hitMix: 'Try hit allocation',
   },
 };
 
@@ -128,6 +130,7 @@ function testResultHtml(prediction, axis, lang) {
     <div id="matrix-comparison" role="status">${conditionComparisonHtml(axis, lang)}</div>
     <div class="condition-actions">
       <button class="button primary" type="button" data-action="pair-open">${c.pairedReview}</button>
+      <button class="button ghost" id="hit-mix-from-matrix" type="button" data-action="hit-mix-open" data-value="matrix">${c.hitMix}</button>
       <button class="button ghost" type="button" data-action="matrix-restart">${c.restart}</button>
     </div>`;
 }

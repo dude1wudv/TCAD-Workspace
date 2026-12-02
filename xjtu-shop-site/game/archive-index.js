@@ -28,6 +28,7 @@ const groups = [
     id: 'verification', zh: '复核与交接', en: 'Verification and handoff', stages: [
       { key: 'handoff', href: '#handoff-title', action: 'handoff', gate: 'allCases', zh: '结案交接', en: 'Case handoff' },
       { key: 'matrix', href: '#condition-entry', action: 'matrix-open', gate: 'allCases', zh: '条件对照表', en: 'Condition grid' },
+      { key: 'hitMix', href: '#hit-mix-entry', action: 'hit-mix-open', after: 'matrix', optional: true, zh: '落点配额', en: 'Hit allocation' },
       { key: 'pairedReview', href: '#paired-review-entry', action: 'pair-open', after: 'matrix', zh: '配对复核', en: 'Paired review' },
       { key: 'conflict', href: '#conflict-entry', action: 'conflict-open', gate: 'allCases', zh: '复测冲突', en: 'Conflicting readings' },
       { key: 'preservation', href: '#preservation-entry', action: 'preservation-open', gate: 'allCases', optional: true, zh: '封存现场', en: 'Preserve the scene' },

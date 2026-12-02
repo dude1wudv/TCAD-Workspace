@@ -12,6 +12,8 @@ import { canFileChipDefense, chipDefenseCells, chipDefenseEdge, chipDefenseMapId
 import { chipDefenseEntryHtml, chipDefenseHtml } from './chip-defense-view.js';
 import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
+import { canFileHitMix, createHitMixDraft, decodeHitMix, hitMixAnswers, hitMixCapacity, hitMixReady, hitMixSlot, hitMixStrengths } from './hit-mix.js';
+import { hitMixEntryHtml, hitMixHtml } from './hit-mix-view.js';
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { canFilePreservation, decodePreservation, filedPreservationDraft, gateIds, newPreservationDraft } from './preservation.js';
@@ -224,6 +226,7 @@ const settings = {
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
   conditionGrid: 'flip-archive-condition-grid-v1',
+  hitMix: 'flip-archive-hit-mix-v1',
   pairedReview: 'flip-archive-paired-review-v1',
   conflictFiled: 'flip-archive-conflict-filed-v1',
   preservation: 'flip-archive-preservation-v1',
@@ -283,6 +286,8 @@ let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefer
 let sound = stored(settings.sound) === 'on';
 let attempt = null;
 let matrixAttempt = null;
+let hitMixSave = decodeHitMix(stored(settings.hitMix));
+let hitMixSession = null;
 let pairedReviewAttempt = null;
 let conflictAttempt = null;
 let practiceAttempt = null;
@@ -540,7 +545,10 @@ function archiveHtml() {
       missingPage: missingPageProgress(),
       ...(columnTitleUnlocked() && { columnTitle: columnTitleProgress() }),
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
-      ...(matrixSavedPrediction !== null && { pairedReview: pairedReviewRecord ? 'complete' : 'ready' }),
+      ...(matrixSavedPrediction !== null && {
+        hitMix: hitMixProgress(),
+        pairedReview: pairedReviewRecord ? 'complete' : 'ready',
+      }),
       conflict: conflictFiled ? 'complete' : 'ready',
       preservation: preservationProgress(),
       rechecks: reviewed.size === rechecks.length ? 'complete' : 'ready',
@@ -659,6 +667,7 @@ function handoffHtml() {
       <div class="handoff-actions"><button class="button primary" type="button" data-action="seal-handoff" disabled>${t('handoffCheck')}</button></div>`}
     </div>
     ${conditionGridEntryHtml(matrixSavedPrediction !== null, lang)}
+    ${matrixSavedPrediction !== null ? hitMixEntryHtml(hitMixProgress(), lang) : ''}
     ${matrixSavedPrediction !== null ? pairedReviewEntryHtml(Boolean(pairedReviewRecord), lang) : ''}
     ${conflictEntryHtml(conflictFiled, lang)}
     ${preservationEntryHtml(preservationProgress(), lang)}
@@ -1017,6 +1026,12 @@ function render({ focus, top = false, animate = false } = {}) {
   else if (repeatTrialsAttempt) game.innerHTML = repeatTrialsHtml(repeatTrialsAttempt, lang);
   else if (waveAttempt) game.innerHTML = waveAlignmentHtml(waveAttempt, lang);
   else if (pairedReviewAttempt) game.innerHTML = pairedReviewHtml(pairedReviewAttempt, lang);
+  else if (hitMixSession) {
+    const { filed, notice } = hitMixSession;
+    const draft = filed ? { ...createHitMixDraft(), records: hitMixSave.filed }
+      : hitMixSave.draft ?? createHitMixDraft();
+    game.innerHTML = hitMixHtml({ draft, filed, notice }, lang);
+  }
   else if (matrixAttempt) game.innerHTML = conditionGridHtml(matrixAttempt, lang);
   else if (conflictAttempt) game.innerHTML = conflictHtml(conflictAttempt, lang);
   else if (preservationMode) {
@@ -1061,6 +1076,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#preservation-entry', '#preservation-result', '#preservation-outcome',
       '#condition-entry', '#matrix-outcome',
+      '#hit-mix-entry', '#hit-mix-from-matrix', '#hit-mix-feedback', '#hit-mix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
     ].includes(focus);
     const catalogRowAction = focus.startsWith('[data-action="column-catalog-open"]') || focus.startsWith('[data-action="column-catalog-filed"]');
@@ -2166,6 +2182,65 @@ function compareMatrix(axis) {
   game.querySelector('#matrix-comparison').innerHTML = conditionComparisonHtml(axis, lang);
 }
 
+function hitMixProgress() {
+  return hitMixSave.draft ? 'draft' : hitMixSave.filed ? 'complete' : 'ready';
+}
+
+function openHitMix(fromMatrix) {
+  if (completed !== cases.length || matrixSavedPrediction === null) return;
+  hitMixSession = { fromMatrix, filed: hitMixProgress() === 'complete', notice: null };
+  render({ focus: 'h1', top: true });
+}
+
+function saveHitMix(draft, filed = hitMixSave.filed) {
+  hitMixSave = { draft, filed };
+  save(settings.hitMix, JSON.stringify(hitMixSave));
+}
+
+function shiftHitMix(value) {
+  if (!hitMixSession || hitMixSession.filed) return;
+  const [strength, location] = value.split(':');
+  const index = hitMixStrengths.indexOf(strength);
+  if (index < 0 || !['near', 'far'].includes(location)) return;
+  const draft = hitMixSave.draft ?? createHitMixDraft();
+  const count = draft.near[index] + (location === 'near' ? 1 : -1);
+  if (count < 0 || count > hitMixCapacity) return;
+  const near = [...draft.near];
+  near[index] = count;
+  saveHitMix({ ...draft, near });
+  hitMixSession.notice = null;
+  const active = count === 0 ? 'near' : count === hitMixCapacity ? 'far' : location;
+  render({ focus: `[data-action="hit-mix-shift"][data-value="${strength}:${active}"]` });
+}
+
+function recordHitMix() {
+  if (!hitMixSession || hitMixSession.filed) return;
+  const draft = hitMixSave.draft ?? createHitMixDraft();
+  const slot = hitMixSlot(draft.near);
+  if (!slot) hitMixSession.notice = 'coverage';
+  else if (Object.hasOwn(draft.records, slot)) hitMixSession.notice = 'duplicate';
+  else {
+    saveHitMix({ ...draft, records: { ...draft.records, [slot]: draft.near } });
+    hitMixSession.notice = 'saved';
+  }
+  render({ focus: '#hit-mix-feedback' });
+}
+
+function fileHitMix() {
+  const draft = hitMixSave.draft;
+  if (!hitMixSession || hitMixSession.filed || !draft?.answer || !hitMixReady(draft.records)) return;
+  if (!canFileHitMix(draft)) {
+    hitMixSession.notice = draft.answer;
+    render({ focus: '#hit-mix-feedback' });
+    return;
+  }
+  saveHitMix(null, draft.records);
+  hitMixSession.filed = true;
+  hitMixSession.notice = null;
+  play(closeAudio);
+  render({ focus: '#hit-mix-outcome' });
+}
+
 function openPairedReview(restart = false) {
   if (completed !== cases.length || matrixSavedPrediction === null) return;
   const test = restart ? null : pairedReviewRecord;
@@ -2298,6 +2373,7 @@ function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
   attempt = null;
   matrixAttempt = null;
+  hitMixSession = null;
   pairedReviewAttempt = null;
   conflictAttempt = null;
   preservationMode = null;
@@ -2533,6 +2609,12 @@ game.addEventListener('change', (event) => {
   } else if (name === 'matrix-prediction' && matrixAttempt && ['0', '1'].includes(value)) {
     matrixAttempt.prediction = Number(value);
     game.querySelector('[data-action="matrix-run"]').disabled = false;
+  } else if (name === 'hit-mix-answer' && hitMixSession && !hitMixSession.filed && hitMixAnswers.includes(value)) {
+    const draft = hitMixSave.draft;
+    if (!draft || !hitMixReady(draft.records)) return;
+    saveHitMix({ ...draft, answer: value });
+    hitMixSession.notice = null;
+    render({ focus: 'input[name="hit-mix-answer"]:checked' });
   } else if (name === 'pair-choice' && pairedReviewAttempt && pairCandidates.some(({ id }) => id === value)) {
     const correcting = pairedReviewAttempt.pairChecked;
     pairedReviewAttempt.pair = value;
@@ -2574,7 +2656,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2671,6 +2753,30 @@ document.addEventListener('click', (event) => {
       break;
     case 'matrix-restart':
       openMatrix(true);
+      break;
+    case 'hit-mix-open':
+      openHitMix(value === 'matrix');
+      break;
+    case 'hit-mix-back': {
+      const fromMatrix = hitMixSession?.fromMatrix;
+      hitMixSession = null;
+      render({ focus: fromMatrix ? '#hit-mix-from-matrix' : '#hit-mix-entry' });
+      break;
+    }
+    case 'hit-mix-shift':
+      shiftHitMix(value);
+      break;
+    case 'hit-mix-record':
+      recordHitMix();
+      break;
+    case 'hit-mix-file':
+      fileHitMix();
+      break;
+    case 'hit-mix-restart':
+      if (hitMixSession?.filed) {
+        hitMixSession.filed = false;
+        render({ focus: 'h1', top: true });
+      }
       break;
     case 'pair-open':
       openPairedReview();
