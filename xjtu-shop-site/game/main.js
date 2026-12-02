@@ -15,6 +15,8 @@ import { createHoldout, holdoutRecordIds, reviewHoldout } from './holdout.js';
 import { holdoutEntryHtml, holdoutHtml } from './holdout-view.js';
 import { createModelShift, decodeModelShift, modelShiftDispositions, modelShiftTickets, reviewModelShift } from './model-shift.js';
 import { modelShiftEntryHtml, modelShiftHtml } from './model-shift-view.js';
+import { decodePairedProbe, evaluatePairedProbe, initialPairedCharge, pairedProbeCharges, pairedProbeScenes } from './paired-probe.js';
+import { pairedProbeEntryHtml, pairedProbeHtml, syncPairedProbePreview } from './paired-probe-view.js';
 import { isLocationPair, pairCandidates, pairFindingFor, pairFindings } from './paired-review.js';
 import { pairedReviewEntryHtml, pairedReviewHtml } from './paired-review-view.js';
 import { canFileReadContrast, canRunReadContrast, decodeReadContrast, evaluateReadContrast } from './read-contrast.js';
@@ -174,6 +176,10 @@ const settings = {
   holdout: 'flip-archive-holdout-v1',
   chargeWindow: 'flip-archive-charge-window-v1',
   spotReview: 'flip-archive-spot-review-v1',
+  pairedProbe: {
+    near: 'flip-archive-paired-probe-near-v1',
+    far: 'flip-archive-paired-probe-far-v1',
+  },
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -258,6 +264,9 @@ let chargeWindowSaved = decodeChargeWindow(stored(settings.chargeWindow));
 let chargeWindowAttempt = null;
 let spotReviewSaved = decodeSpotReview(stored(settings.spotReview));
 let spotReviewAttempt = null;
+const pairedProbeRecords = Object.fromEntries(pairedProbeScenes.map((scene) =>
+  [scene, decodePairedProbe(scene, stored(settings.pairedProbe[scene]))]));
+let pairedProbeSession = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
@@ -273,6 +282,7 @@ const t = (key) => copy[lang][key];
 const text = (value) => value[lang];
 const caseNumber = (index) => String(index + 1).padStart(2, '0');
 const currentCase = () => attempt.finalTest ?? (attempt.review ? rechecks : cases)[attempt.index];
+const currentPairedProbe = () => pairedProbeSession.attempts[pairedProbeSession.scene];
 const readComparisonIndex = cases.findIndex(({ id }) => id === 'early-read');
 const scheduleUnlocked = () => completed > readComparisonIndex && practiceCompleted === readTimeRounds.length;
 const waveUnlocked = () => scheduleUnlocked() && scheduleRecord !== null;
@@ -283,6 +293,7 @@ const modelShiftUnlocked = () => archiveHearingUnlocked() && archiveHearingFiled
 const holdoutUnlocked = () => modelShiftUnlocked() && modelShiftSaved !== null;
 const chargeWindowUnlocked = () => holdoutUnlocked() && holdoutFiled;
 const spotReviewUnlocked = () => chargeWindowUnlocked() && chargeWindowSaved !== null;
+const pairedProbeUnlocked = () => spotReviewUnlocked() && spotReviewSaved !== null;
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -438,6 +449,7 @@ function archiveHtml() {
     ...(holdoutUnlocked() && { holdout: holdoutFiled ? 'complete' : 'ready' }),
     ...(chargeWindowUnlocked() && { chargeWindow: chargeWindowSaved ? 'complete' : 'ready' }),
     ...(spotReviewUnlocked() && { spotReview: spotReviewSaved ? 'complete' : 'ready' }),
+    ...(pairedProbeUnlocked() && { pairedProbe: pairedProbeScenes.every((scene) => pairedProbeRecords[scene] !== null) ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -503,6 +515,7 @@ function archiveHtml() {
     ${holdoutUnlocked() ? holdoutEntryHtml(holdoutFiled, lang) : ''}
     ${chargeWindowUnlocked() ? chargeWindowEntryHtml(chargeWindowSaved, lang) : ''}
     ${spotReviewUnlocked() ? spotReviewEntryHtml(spotReviewSaved, lang) : ''}
+    ${pairedProbeUnlocked() ? pairedProbeEntryHtml(pairedProbeRecords, lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -853,7 +866,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (spotReviewAttempt) game.innerHTML = spotReviewHtml(spotReviewAttempt, lang);
+  if (pairedProbeSession) game.innerHTML = pairedProbeHtml(currentPairedProbe(), pairedProbeRecords, lang);
+  else if (spotReviewAttempt) game.innerHTML = spotReviewHtml(spotReviewAttempt, lang);
   else if (chargeWindowAttempt) game.innerHTML = chargeWindowHtml({ ...chargeWindowAttempt, best: chargeWindowSaved }, lang);
   else if (holdoutAttempt) game.innerHTML = holdoutHtml(holdoutAttempt, lang);
   else if (modelShiftAttempt) game.innerHTML = modelShiftHtml(modelShiftAttempt, lang);
@@ -886,6 +900,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#holdout-entry', '#holdout-error', '#holdout-outcome',
       '#charge-window-entry', '#charge-window-outcome',
       '#spot-review-entry', '#spot-review-error', '#spot-review-outcome', '#spot-review-observed-A', '#spot-review-observed-B',
+      '#paired-probe-entry', '#paired-probe-outcome',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1258,6 +1273,57 @@ function fileSpotReview() {
   render({ focus: '#spot-review-outcome' });
 }
 
+function createPairedProbeAttempt(scene, saved = null) {
+  return {
+    scene,
+    charge: saved ?? initialPairedCharge,
+    result: saved === null ? null : evaluatePairedProbe(scene, saved),
+  };
+}
+
+function openPairedProbe() {
+  if (!pairedProbeUnlocked()) return;
+  const scene = pairedProbeScenes.find((id) => pairedProbeRecords[id] === null) ?? pairedProbeScenes[0];
+  const attempts = Object.fromEntries(pairedProbeScenes.map((id) => [id, createPairedProbeAttempt(id, pairedProbeRecords[id])]));
+  pairedProbeSession = { scene, attempts };
+  render({ focus: 'h1', top: true });
+}
+
+function switchPairedProbe(scene) {
+  if (!pairedProbeSession || !pairedProbeScenes.includes(scene) || pairedProbeSession.scene === scene) return;
+  pairedProbeSession.scene = scene;
+  render({ focus: `[data-action="paired-probe-switch"][data-value="${scene}"]` });
+}
+
+function movePairedProbe(charge) {
+  if (!pairedProbeSession || !pairedProbeCharges.includes(charge)) return;
+  const state = currentPairedProbe();
+  if (state.result) return;
+  state.charge = charge;
+  syncPairedProbePreview(game, state.scene, charge, lang);
+}
+
+function readPairedProbe() {
+  if (!pairedProbeSession) return;
+  const state = currentPairedProbe();
+  if (state.result) return;
+  const result = evaluatePairedProbe(state.scene, state.charge);
+  state.result = result;
+  if (result.distinguishes && pairedProbeRecords[state.scene] === null) {
+    pairedProbeRecords[state.scene] = result.charge;
+    save(settings.pairedProbe[state.scene], result.charge);
+  }
+  play(result.distinguishes ? closeAudio : testAudio);
+  render({ focus: '#paired-probe-outcome' });
+}
+
+function restartPairedProbe() {
+  if (!pairedProbeSession) return;
+  const { scene, attempts } = pairedProbeSession;
+  attempts[scene] = createPairedProbeAttempt(scene);
+  render({ focus: '#paired-probe-charge' });
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1393,6 +1459,7 @@ function showArchive(reviews = false) {
   holdoutAttempt = null;
   chargeWindowAttempt = null;
   spotReviewAttempt = null;
+  pairedProbeSession = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1498,6 +1565,7 @@ game.addEventListener('input', (event) => {
   const { name, value } = event.target;
   if (name === 'wave-offset') moveWaveOffset(Number(value));
   if (name === 'wave-probe') moveWaveProbe(Number(value));
+  if (name === 'paired-probe-charge') movePairedProbe(Number(value));
 });
 
 game.addEventListener('change', (event) => {
@@ -1626,7 +1694,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1951,6 +2019,22 @@ document.addEventListener('click', (event) => {
       break;
     case 'spot-review-restart':
       openSpotReview(true);
+      break;
+    case 'paired-probe-open':
+      openPairedProbe();
+      break;
+    case 'paired-probe-back':
+      pairedProbeSession = null;
+      render({ focus: '#paired-probe-entry' });
+      break;
+    case 'paired-probe-switch':
+      switchPairedProbe(value);
+      break;
+    case 'paired-probe-read':
+      readPairedProbe();
+      break;
+    case 'paired-probe-restart':
+      restartPairedProbe();
       break;
     case 'scope':
       openScope();
