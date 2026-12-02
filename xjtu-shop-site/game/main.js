@@ -5,7 +5,7 @@ import { decodeDraft, encodeDraft } from './draft.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
 import { getWeeklyChallenge, getWeeklyHypotheses, getWeeklyResult } from './weekly.js';
-import { weeklyEntryHtml, weeklyHtml } from './weekly-view.js';
+import { weeklyEntryHtml, weeklyHistoryHtml, weeklyHtml } from './weekly-view.js';
 import cover from './assets/cover.webp';
 import bench from './assets/bench.webp';
 import section from './assets/section.webp';
@@ -175,6 +175,7 @@ let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefer
 let sound = stored(settings.sound) === 'on';
 let attempt = null;
 let weeklyAttempt = null;
+let weeklyHistoryOpen = false;
 let observer;
 const testAudio = new Audio(experimentSound);
 const closeAudio = new Audio(closedSound);
@@ -207,6 +208,33 @@ function readWeeklyRecord(challenge) {
   const readings = getWeeklyResult(challenge, selected);
   const matches = readings && getWeeklyHypotheses(challenge, readings);
   return matches ? { selected, readings, matches, outcome: 'filed' } : null;
+}
+
+function readPastWeeklyRecord(week, currentWeek) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || week >= currentWeek) return null;
+  const date = new Date(`${week}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime())) return null;
+  const challenge = getWeeklyChallenge(date);
+  if (challenge.week !== week) return null;
+  const record = readWeeklyRecord(challenge);
+  return record ? { challenge, historical: true, ...record } : null;
+}
+
+function readWeeklyHistory(currentWeek) {
+  const prefix = `${settings.weekly}:`;
+  const weeks = new Set();
+  const collect = (key) => {
+    if (key.startsWith(prefix)) weeks.add(key.slice(prefix.length));
+  };
+  try {
+    Object.keys(localStorage).forEach(collect);
+  } catch {
+    // In-memory records are available when storage is blocked.
+  }
+  unsavedWeekly.forEach((_, key) => collect(key));
+  return Array.from(weeks).sort().reverse()
+    .map((week) => readPastWeeklyRecord(week, currentWeek))
+    .filter(Boolean);
 }
 
 function readFinalDraft() {
@@ -341,7 +369,8 @@ function archiveHtml() {
       <span class="file-arrow" aria-hidden="true">↗</span>
     </button>
     ${finalRecordsHtml()}
-    ${weekly ? weeklyEntryHtml(weekly, Boolean(readWeeklyRecord(weekly)), lang) : ''}
+    ${weekly ? weeklyEntryHtml(weekly, Boolean(readWeeklyRecord(weekly)), lang)
+      + weeklyHistoryHtml(readWeeklyHistory(weekly.week), weeklyHistoryOpen, lang) : ''}
   </section>` : ''}`;
 }
 
@@ -649,12 +678,14 @@ function applyPreferences() {
 
 function render({ focus, top = false, animate = false } = {}) {
   applyPreferences();
+  const visibleHistory = game.querySelector('.weekly-history');
+  if (visibleHistory) weeklyHistoryOpen = visibleHistory.open;
   if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   redraw(animate);
   if (top) window.scrollTo(0, 0);
   if (focus) {
-    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title', '#handoff-title', '#handoff-note', '#final-predict-title', '#weekly-outcome', '#weekly-conditions-title'].includes(focus);
+    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title', '#handoff-title', '#handoff-note', '#final-predict-title', '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary'].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
 }
@@ -695,16 +726,20 @@ function openFinalTest() {
 }
 
 function showArchive(reviews = false) {
+  const returningToHistory = reviews && weeklyAttempt?.historical;
   attempt = null;
   weeklyAttempt = null;
-  render({ focus: reviews ? '#rechecks-title' : 'h1', top: !reviews });
+  const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
+  render({ focus, top: !reviews });
 }
 
-function openWeekly() {
+function openWeekly(week) {
   if (!weeklyUnlocked()) return;
   const challenge = getWeeklyChallenge();
+  const session = week ? readPastWeeklyRecord(week, challenge.week) : { challenge, ...readWeeklyRecord(challenge) };
+  if (!session) return;
   attempt = null;
-  weeklyAttempt = { challenge, ...readWeeklyRecord(challenge) };
+  weeklyAttempt = session;
   render({ focus: 'h1', top: true });
 }
 
@@ -844,6 +879,9 @@ document.addEventListener('click', (event) => {
       break;
     case 'weekly-open':
       openWeekly();
+      break;
+    case 'weekly-past':
+      openWeekly(value);
       break;
     case 'weekly-run':
       runWeekly();
