@@ -323,6 +323,7 @@ a.archive-stage:hover { background: var(--surface); }
 .lab-heading h1 { width: fit-content; max-inline-size: 100%; margin: 4px 0 8px; font-size: clamp(2rem, 4.05vw, 3.35rem); font-weight: 610; line-height: 1.12; overflow-wrap: anywhere; }
 .lab-heading > p:last-child { max-width: 72ch; color: var(--muted); }
 .lab { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.lab-procedure { min-inline-size: 0; display: grid; gap: 16px; }
 .panel { min-width: 0; padding: 16px; border: 1px solid var(--line); color: var(--ink); background: var(--surface); border-radius: var(--radius-panel); }
 .panel-heading { min-height: 44px; margin-bottom: 8px; flex-wrap: wrap; row-gap: 4px; }
 .board { width: 100%; aspect-ratio: 1280 / 853; position: relative; overflow: hidden; border-radius: var(--radius-control); background: var(--visual-base); }
@@ -1204,7 +1205,8 @@ dialog::backdrop { background: var(--scrim); }
   .rechecks .files { grid-template-columns: 1fr; }
   .final-records { padding-inline: 9px; }
   #weekly-history-summary { padding-inline: 9px; }
-  .lab { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .lab { grid-template-columns: minmax(0, 1fr); }
+  .lab, .lab-procedure { gap: 10px; }
   .weekly-grid, .read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout, .model-shift-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .weekly-replay-content, .hearing-review { grid-template-columns: minmax(0, 1fr); }
   #weekly-replay-result:not(:empty) { margin-block-start: 8px; }

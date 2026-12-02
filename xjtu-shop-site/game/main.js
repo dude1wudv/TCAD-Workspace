@@ -961,9 +961,11 @@ function caseHtml(caseFile) {
   </div>
   <div class="lab">
     ${workbenchHtml(caseFile, latestHit())}
-    ${experimentHtml(caseFile)}
-    ${recordsHtml()}
-    ${finalTest ? finalFeedbackHtml(finalTest) : verdictHtml(caseFile)}
+    <div class="lab-procedure">
+      ${experimentHtml(caseFile)}
+      ${recordsHtml()}
+      ${finalTest ? finalFeedbackHtml(finalTest) : verdictHtml(caseFile)}
+    </div>
   </div>`;
 }
 
