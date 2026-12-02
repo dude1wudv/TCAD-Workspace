@@ -152,6 +152,15 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .record-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .incident { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; margin-bottom: 9px; border-inline-start: 2px solid var(--accent); background: var(--quiet); color: var(--muted); font-size: .77rem; }
 .incident strong { color: var(--ink); }
+.reading-comparison { width: 100%; margin-bottom: 13px; border-collapse: collapse; font-size: .84rem; }
+.reading-comparison caption { padding-bottom: 5px; text-align: start; font-weight: 650; }
+.reading-comparison tr { border-block-end: 1px solid var(--line); }
+.reading-comparison th, .reading-comparison td { padding: 6px 9px; text-align: start; }
+.reading-comparison thead { background: var(--quiet); color: var(--muted); font-size: .75rem; }
+.reading-comparison tbody th { font-weight: 400; }
+.reading-comparison small { display: block; color: var(--accent); }
+.reading-comparison tr > :last-child { text-align: end; white-space: nowrap; }
+.reading-comparison td { font: 650 .97rem var(--mono); }
 .decision ul { margin: 8px 0 0; padding-inline-start: 19px; color: var(--ink); font-size: .87rem; }
 .verdict-note { margin-bottom: 10px; color: var(--muted); font-size: .82rem; }
 .record { padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; }

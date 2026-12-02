@@ -36,6 +36,8 @@ const copy = {
     tryRechecks: '打开盲样复核', verified: '已复核', retryFinding: '重新判断',
     incident: '已有事故记录', recheckDone: '复核完成', chooseTest: '先做一次实验。',
     decideReview: '你可以提交当前判断，也可以用掉剩余的一次实验。',
+    comparison: '按时读数对照', condition: '实验条件', baseline: '事故记录',
+    continueReview: '继续实验（剩 1 次）',
     finding: '符合当前读数的解释', inconclusive: '这些读数仍符合以下解释',
     insufficient: '目前证据不足', insufficientFinal: '本轮证据不足',
     teaching: '虚构教学样本 · 波形与芯片画面为示意',
@@ -67,6 +69,8 @@ const copy = {
     tryRechecks: 'Review blind samples', verified: 'Reviewed', retryFinding: 'Revise finding',
     incident: 'Original incident record', recheckDone: 'Review complete', chooseTest: 'Start by running one test.',
     decideReview: 'Submit your current finding or use your remaining test.',
+    comparison: 'On-time readings', condition: 'Test condition', baseline: 'Incident',
+    continueReview: 'Continue testing (1 left)',
     finding: 'Explanation that fits these readings', inconclusive: 'These readings still fit multiple explanations',
     insufficient: 'More evidence needed', insufficientFinal: 'Inconclusive review',
     teaching: 'Fictional teaching samples · Illustrative chip and waveforms',
@@ -214,7 +218,7 @@ function experimentHtml(caseFile) {
 
   return `<section class="panel controls" aria-labelledby="controls-title">
     <div class="panel-heading">
-      <h2 id="controls-title">${t('controls')}</h2>
+      <h2 id="controls-title" tabindex="-1">${t('controls')}</h2>
       <span class="budget">${t('left')} <strong>${2 - records.length}</strong> ${t('tests')}</span>
     </div>
     ${!runnable ? `<p class="empty-records">${t(result === 'pass' ? 'sealed' : 'finished')}</p>` : `<fieldset class="options" aria-label="${t('controls')}">
@@ -256,6 +260,17 @@ function recordsHtml() {
   </section>`;
 }
 
+function comparisonHtml(incident, records) {
+  return `<table class="reading-comparison">
+    <caption>${t('comparison')}</caption>
+    <thead><tr><th scope="col">${t('condition')}</th><th scope="col">${t('read')}</th></tr></thead>
+    <tbody>${[incident, ...records].map((record, index) => `<tr>
+      <th scope="row">${index === 0 ? `<small>${t('baseline')}</small>` : ''}${text(record.label)}</th>
+      <td>${record.reading}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
 function verdictHtml(caseFile) {
   const { records, answer, result, index, review } = attempt;
   const solved = result === 'pass';
@@ -272,6 +287,7 @@ function verdictHtml(caseFile) {
 
   return `<section class="panel verdict" aria-labelledby="verdict-title">
     <div class="panel-heading"><h2 id="verdict-title" tabindex="-1">${t('verdict')}</h2></div>
+    ${review && records.length ? comparisonHtml(caseFile.incident, records) : ''}
     ${result ? `<div class="decision ${result}" role="status" tabindex="-1">
       <h3>${t(title)}</h3>
       ${review ? `<p>${t(candidates.length > 1 ? 'inconclusive' : 'finding')}</p>
@@ -289,6 +305,7 @@ function verdictHtml(caseFile) {
     ${!result && !canAnswer ? `<p class="empty-records">${t(review ? 'chooseTest' : 'choose')}</p>` : ''}
     ${solved && !review && index + 1 < cases.length ? `<button type="button" class="button primary" data-action="open" data-value="${index + 1}">${t('next')} <span aria-hidden="true">↗</span></button>` : ''}
     ${solved && (review || index === cases.length - 1) ? `<button type="button" class="button primary" data-action="review-list">${t(review ? 'rechecks' : 'tryRechecks')}</button>` : ''}
+    ${canContinue ? `<button type="button" class="button primary" data-action="continue-review">${t('continueReview')}</button>` : ''}
     ${inconclusive && !canContinue ? `<button type="button" class="button primary" data-action="review-list">${t('rechecks')}</button>` : ''}
     ${result === 'missing' || result === 'wrong' ? `<button type="button" class="button primary" data-action="${result === 'wrong' ? 'revise' : 'reset'}">${t(result === 'wrong' ? 'retryFinding' : 'reset')}</button>` : ''}
   </section>`;
@@ -454,6 +471,9 @@ document.addEventListener('click', (event) => {
       attempt.result = null;
       attempt.answer = null;
       render({ focus: '#verdict-title' });
+      break;
+    case 'continue-review':
+      game.querySelector('#controls-title').focus();
       break;
     case 'scope':
       openScope();
