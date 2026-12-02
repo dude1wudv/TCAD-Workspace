@@ -38,6 +38,11 @@ const copy = {
     verdict: '提交判断', choose: '做完两次实验后，用记录选出你的结论。',
     submit: '提交结论', missing: '还缺一组对照', wrong: '再看两条读数', solved: '结案',
     next: '调查下一案', allDone: '三案全部结案',
+    handoff: '结案交接', openHandoff: '整理结案交接',
+    handoffQuestion: '哪次对照的读数与事故不同？',
+    handoffCheck: '核对交接', handoffFiled: '交接已归档',
+    handoffRetry: '这次仍读出 0。再找一找哪次对照读出了不同的值。',
+    handoffNext: '复核首份样本',
     rechecks: '盲样复核', recheckIntro: '三份样本出现了同样的翻转。每份最多测两次，判断哪些解释符合读数。',
     tryRechecks: '打开盲样复核', verified: '已复核', retryFinding: '重新判断',
     incident: '已有事故记录', recheckDone: '复核完成', chooseTest: '先做一次实验。',
@@ -87,6 +92,11 @@ const copy = {
     verdict: 'Make a finding', choose: 'Run both tests and use their records to choose your conclusion.',
     submit: 'Submit finding', missing: 'One comparison is missing', wrong: 'Check both readings', solved: 'Case closed',
     next: 'Investigate next case', allDone: 'All three cases closed',
+    handoff: 'Case handoff', openHandoff: 'Prepare the case handoff',
+    handoffQuestion: 'Which test gave a different reading from the original incident?',
+    handoffCheck: 'Check the handoff', handoffFiled: 'Handoff filed',
+    handoffRetry: 'This test still reads 0. Look for the test with a different reading.',
+    handoffNext: 'Review the first sample',
     rechecks: 'Blind sample review', recheckIntro: 'Three samples show the same flip. Use up to two tests per sample to see which explanations fit.',
     tryRechecks: 'Review blind samples', verified: 'Reviewed', retryFinding: 'Revise finding',
     incident: 'Original incident record', recheckDone: 'Review complete', chooseTest: 'Start by running one test.',
@@ -116,6 +126,7 @@ const settings = {
   progress: 'flip-archive-progress-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
+  handoff: 'flip-archive-case-handoff-v1',
   draft: 'flip-archive-draft-v1',
   sound: 'flip-archive-sound-v1',
 };
@@ -146,6 +157,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const preferredTheme = stored(settings.theme) || stored('xjtu-status-theme');
 const savedProgress = Number(stored(settings.progress));
 let completed = Number.isInteger(savedProgress) && savedProgress >= 0 && savedProgress <= cases.length ? savedProgress : 0;
+let handoffFiled = stored(settings.handoff) === '1';
 const reviewed = new Set((stored(settings.rechecks) || '').split(',').filter((id) => rechecks.some((sample) => sample.id === id)));
 const finalRecords = new Set();
 const unsavedDrafts = new Map();
@@ -167,6 +179,9 @@ const text = (value) => value[lang];
 const caseNumber = (index) => String(index + 1).padStart(2, '0');
 const currentCase = () => attempt.finalTest ?? (attempt.review ? rechecks : cases)[attempt.index];
 const readComparisonIndex = cases.findIndex(({ id }) => id === 'early-read');
+const handoffCase = cases.find(({ id }) => id === 'two-chances');
+const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
+const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
 const activeReadMarker = () => attempt.readMarker ?? 'early';
 const canRun = () => attempt.records.length < 2 && attempt.result !== 'pass';
 const readyToRun = () => attempt.selected && !attempt.predictions?.includes(null);
@@ -251,6 +266,7 @@ function archiveHtml() {
       </button>`).join('')}</div>
     ${completed > readComparisonIndex ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>` : ''}
   </section>
+  ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
     <div class="section-title"><h2 id="rechecks-title" tabindex="-1">${t('rechecks')}</h2><span>${reviewed.size} / ${rechecks.length} ${t('verified')}</span></div>
     <p>${t('recheckIntro')}</p>
@@ -265,6 +281,30 @@ function archiveHtml() {
     </button>
     ${finalRecordsHtml()}
   </section>` : ''}`;
+}
+
+function handoffHtml() {
+  const reading = (experiment) => `<strong class="option-reading">${t('read')} ${experiment.reading}</strong>`;
+  return `<section class="archive handoff" aria-labelledby="handoff-title">
+    <div class="section-title"><h2 id="handoff-title" tabindex="-1">${t('handoff')}</h2><span>${text(handoffCase.title)}</span></div>
+    <div class="panel handoff-sheet">
+      <p class="handoff-baseline"><span>${t('baseline')} · ${text(handoffBaseline.label)}</span>${reading(handoffBaseline)}</p>
+      ${handoffFiled ? `<ul class="handoff-evidence">
+        ${handoffEvidence.map((experiment) => `<li><span>${text(experiment.label)}</span>${reading(experiment)}</li>`).join('')}
+      </ul>
+      <p class="handoff-note" id="handoff-note" role="status" tabindex="-1"><strong>${t('handoffFiled')}</strong> ${text(handoffCase.takeaway)}</p>
+      <div class="handoff-actions"><button class="button primary" type="button" data-action="recheck" data-value="0">${t('handoffNext')} <span aria-hidden="true">↗</span></button></div>`
+    : `<fieldset class="options handoff-options">
+        <legend>${t('handoffQuestion')}</legend>
+        ${handoffEvidence.map((experiment) => `<label class="option">
+          <input type="radio" name="handoff-evidence" value="${experiment.id}">
+          <span class="option-copy">${text(experiment.label)}</span>${reading(experiment)}
+        </label>`).join('')}
+      </fieldset>
+      <p class="handoff-note" id="handoff-note" role="status"></p>
+      <div class="handoff-actions"><button class="button primary" type="button" data-action="seal-handoff" disabled>${t('handoffCheck')}</button></div>`}
+    </div>
+  </section>`;
 }
 
 function finalRecordsHtml() {
@@ -479,7 +519,11 @@ function verdictHtml(caseFile) {
     ${!result && !canAnswer ? `<p class="empty-records">${t(review ? 'chooseTest' : 'choose')}</p>` : ''}
     ${solved && caseFile === cases[readComparisonIndex] ? readComparisonHtml(records) : ''}
     ${solved && !review && index + 1 < cases.length ? `<button type="button" class="button primary" data-action="open" data-value="${index + 1}">${t('next')} <span aria-hidden="true">↗</span></button>` : ''}
-    ${solved && (review || index === cases.length - 1) ? `<button type="button" class="button primary" data-action="review-list">${t(review ? 'rechecks' : 'tryRechecks')}</button>` : ''}
+    ${solved && !review && index === cases.length - 1 ? `<div class="handoff-actions">
+      <button type="button" class="button primary" data-action="handoff">${t('openHandoff')} <span aria-hidden="true">↗</span></button>
+      <button type="button" class="button ghost" data-action="review-list">${t('tryRechecks')}</button>
+    </div>` : ''}
+    ${solved && review ? `<button type="button" class="button primary" data-action="review-list">${t('rechecks')}</button>` : ''}
     ${canContinue ? `<button type="button" class="button primary" data-action="continue-review">${t('continueReview')}</button>` : ''}
     ${inconclusive && !canContinue ? `<button type="button" class="button primary" data-action="review-list">${t('rechecks')}</button>` : ''}
     ${result === 'missing' || result === 'wrong' ? `<button type="button" class="button primary" data-action="${result === 'wrong' ? 'revise' : 'reset'}">${t(result === 'wrong' ? 'retryFinding' : 'reset')}</button>` : ''}
@@ -546,7 +590,7 @@ function render({ focus, top = false, animate = false } = {}) {
   redraw(animate);
   if (top) window.scrollTo(0, 0);
   if (focus) {
-    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title'].includes(focus);
+    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title', '#handoff-title', '#handoff-note'].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
 }
@@ -639,6 +683,9 @@ game.addEventListener('change', (event) => {
     attempt.answer = value;
     updateDraft();
     game.querySelector('[data-action="submit"]').disabled = false;
+  } else if (name === 'handoff-evidence') {
+    game.querySelector('#handoff-note').textContent = '';
+    game.querySelector('[data-action="seal-handoff"]').disabled = false;
   }
 });
 
@@ -685,6 +732,25 @@ document.addEventListener('click', (event) => {
     case 'review-list':
       showArchive(true);
       break;
+    case 'handoff':
+      if (completed === cases.length) {
+        attempt = null;
+        render({ focus: '#handoff-title' });
+      }
+      break;
+    case 'seal-handoff': {
+      const choice = game.querySelector('input[name="handoff-evidence"]:checked');
+      if (!choice || handoffFiled || completed !== cases.length) break;
+      const evidence = handoffEvidence.find(({ id }) => id === choice.value);
+      if (!evidence || evidence.reading === handoffBaseline.reading) {
+        game.querySelector('#handoff-note').textContent = t('handoffRetry');
+        break;
+      }
+      handoffFiled = true;
+      save(settings.handoff, '1');
+      render({ focus: '#handoff-note' });
+      break;
+    }
     case 'reset':
       openCase(attempt.index, attempt.review, true);
       break;
