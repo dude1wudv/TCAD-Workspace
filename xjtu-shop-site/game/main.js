@@ -21,6 +21,8 @@ import { decodePairedProbe, evaluatePairedProbe, initialPairedCharge, pairedProb
 import { pairedProbeEntryHtml, pairedProbeHtml, syncPairedProbePreview } from './paired-probe-view.js';
 import { isLocationPair, pairCandidates, pairFindingFor, pairFindings } from './paired-review.js';
 import { pairedReviewEntryHtml, pairedReviewHtml } from './paired-review-view.js';
+import { createProbeCalibration, decodeProbeCalibration, probeCalibrationMaxOffset, probeCalibrationStatus } from './probe-calibration.js';
+import { probeCalibrationEntryHtml, probeCalibrationHtml } from './probe-calibration-view.js';
 import { canFileReadContrast, canRunReadContrast, decodeReadContrast, evaluateReadContrast } from './read-contrast.js';
 import { readContrastEntryHtml, readContrastHtml } from './read-contrast-view.js';
 import { evaluateReadTime, readTimeChoices, readTimeRounds } from './read-time-practice.js';
@@ -186,6 +188,7 @@ const settings = {
     compare: 'flip-archive-order-trial-compare-v1',
     exhaust: 'flip-archive-order-trial-exhaust-v1',
   },
+  probeCalibration: 'flip-archive-probe-calibration-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -276,6 +279,8 @@ let pairedProbeSession = null;
 const orderTrialRecords = Object.fromEntries(orderTrialCases.map((caseId) =>
   [caseId, decodeOrderTrial(caseId, stored(settings.orderTrial[caseId]))]));
 let orderTrialSession = null;
+let probeCalibrationSave = decodeProbeCalibration(stored(settings.probeCalibration));
+let probeCalibrationMode = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
@@ -306,6 +311,9 @@ const spotReviewUnlocked = () => chargeWindowUnlocked() && chargeWindowSaved !==
 const pairedProbeUnlocked = () => spotReviewUnlocked() && spotReviewSaved !== null;
 const pairedProbeComplete = () => pairedProbeScenes.every((scene) => pairedProbeRecords[scene] !== null);
 const orderTrialUnlocked = () => pairedProbeUnlocked() && pairedProbeComplete();
+const orderTrialComplete = () => orderTrialCases.every((caseId) => orderTrialRecords[caseId] !== null);
+const probeCalibrationUnlocked = () => orderTrialUnlocked() && orderTrialComplete();
+const probeCalibrationProgress = () => probeCalibrationSave.filed ? 'complete' : probeCalibrationSave.draft ? 'draft' : 'ready';
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -462,7 +470,8 @@ function archiveHtml() {
     ...(chargeWindowUnlocked() && { chargeWindow: chargeWindowSaved ? 'complete' : 'ready' }),
     ...(spotReviewUnlocked() && { spotReview: spotReviewSaved ? 'complete' : 'ready' }),
     ...(pairedProbeUnlocked() && { pairedProbe: pairedProbeComplete() ? 'complete' : 'ready' }),
-    ...(orderTrialUnlocked() && { orderTrial: orderTrialCases.every((caseId) => orderTrialRecords[caseId] !== null) ? 'complete' : 'ready' }),
+    ...(orderTrialUnlocked() && { orderTrial: orderTrialComplete() ? 'complete' : 'ready' }),
+    ...(probeCalibrationUnlocked() && { probeCalibration: probeCalibrationProgress() }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -530,6 +539,7 @@ function archiveHtml() {
     ${spotReviewUnlocked() ? spotReviewEntryHtml(spotReviewSaved, lang) : ''}
     ${pairedProbeUnlocked() ? pairedProbeEntryHtml(pairedProbeRecords, lang) : ''}
     ${orderTrialUnlocked() ? orderTrialEntryHtml(orderTrialRecords, lang) : ''}
+    ${probeCalibrationUnlocked() ? probeCalibrationEntryHtml(probeCalibrationProgress(), lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -880,7 +890,11 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (orderTrialSession) game.innerHTML = orderTrialHtml(currentOrderTrial(), orderTrialRecords, lang);
+  if (probeCalibrationMode) {
+    const { draft, filed } = probeCalibrationSave;
+    const activeDraft = probeCalibrationMode === 'work' ? draft ?? createProbeCalibration() : draft;
+    game.innerHTML = probeCalibrationHtml({ draft: activeDraft, filed }, probeCalibrationMode, lang);
+  } else if (orderTrialSession) game.innerHTML = orderTrialHtml(currentOrderTrial(), orderTrialRecords, lang);
   else if (pairedProbeSession) game.innerHTML = pairedProbeHtml(currentPairedProbe(), pairedProbeRecords, lang);
   else if (spotReviewAttempt) game.innerHTML = spotReviewHtml(spotReviewAttempt, lang);
   else if (chargeWindowAttempt) game.innerHTML = chargeWindowHtml({ ...chargeWindowAttempt, best: chargeWindowSaved }, lang);
@@ -917,6 +931,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#spot-review-entry', '#spot-review-error', '#spot-review-outcome', '#spot-review-observed-A', '#spot-review-observed-B',
       '#paired-probe-entry', '#paired-probe-outcome',
       '#order-trial-entry', '#order-trial-result', '#order-trial-evidence', '#order-trial-outcome',
+      '#probe-calibration-entry', '#probe-calibration-evidence', '#probe-calibration-outcome',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1405,6 +1420,65 @@ function resetOrderTrial(showSaved = false) {
   render({ focus: showSaved ? '#order-trial-outcome' : '[data-action="order-trial-run"]' });
 }
 
+function persistProbeCalibration(draft, filed = probeCalibrationSave.filed) {
+  probeCalibrationSave = { draft, filed };
+  save(settings.probeCalibration, JSON.stringify(probeCalibrationSave));
+}
+
+function openProbeCalibration() {
+  if (!probeCalibrationUnlocked()) return;
+  probeCalibrationMode = probeCalibrationSave.filed && !probeCalibrationSave.draft ? 'filed' : 'work';
+  render({ focus: 'h1', top: true });
+}
+
+function adjustProbeCalibration(value) {
+  if (probeCalibrationMode !== 'work' || !/^[AB]:-?1$/.test(value)) return;
+  const draft = probeCalibrationSave.draft ?? createProbeCalibration();
+  const [probe, delta] = value.split(':');
+  const index = probe === 'A' ? 0 : 1;
+  const offset = draft.offsets[index] + Number(delta);
+  if (Math.abs(offset) > probeCalibrationMaxOffset) return;
+  const offsets = [...draft.offsets];
+  offsets[index] = offset;
+  persistProbeCalibration({ ...draft, offsets });
+  render({ focus: `[data-action="probe-calibration-adjust"][data-value="${value}"]` });
+}
+
+function swapCalibrationProbes() {
+  if (probeCalibrationMode !== 'work') return;
+  const draft = probeCalibrationSave.draft ?? createProbeCalibration();
+  persistProbeCalibration({ ...draft, swapped: !draft.swapped });
+  render({ focus: '[data-action="probe-calibration-swap"]' });
+}
+
+function captureCalibrationReading() {
+  if (probeCalibrationMode !== 'work') return;
+  const draft = probeCalibrationSave.draft ?? createProbeCalibration();
+  const readings = [...draft.readings];
+  readings[Number(draft.swapped)] = [...draft.offsets];
+  persistProbeCalibration({ ...draft, readings });
+  play(testAudio);
+  render({ focus: '#probe-calibration-evidence' });
+}
+
+function fileProbeCalibration() {
+  const { draft, filed } = probeCalibrationSave;
+  if (probeCalibrationMode !== 'work' || !draft || !probeCalibrationStatus(draft).canFile) return;
+  persistProbeCalibration(null, filed ?? draft);
+  probeCalibrationMode = 'filed';
+  play(closeAudio);
+  render({ focus: '#probe-calibration-outcome' });
+}
+
+function showProbeCalibration(mode) {
+  if (!probeCalibrationMode || !probeCalibrationSave.filed) return;
+  const { draft } = probeCalibrationSave;
+  if (mode === 'work' && !draft) persistProbeCalibration(createProbeCalibration());
+  probeCalibrationMode = mode;
+  if (mode === 'filed') render({ focus: '#probe-calibration-outcome' });
+  else render({ focus: 'h1', top: true });
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1542,6 +1616,7 @@ function showArchive(reviews = false) {
   spotReviewAttempt = null;
   pairedProbeSession = null;
   orderTrialSession = null;
+  probeCalibrationMode = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1776,7 +1851,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2145,6 +2220,31 @@ document.addEventListener('click', (event) => {
       break;
     case 'order-trial-saved':
       resetOrderTrial(true);
+      break;
+    case 'probe-calibration-open':
+      openProbeCalibration();
+      break;
+    case 'probe-calibration-back':
+      probeCalibrationMode = null;
+      render({ focus: '#probe-calibration-entry' });
+      break;
+    case 'probe-calibration-adjust':
+      adjustProbeCalibration(value);
+      break;
+    case 'probe-calibration-swap':
+      swapCalibrationProbes();
+      break;
+    case 'probe-calibration-capture':
+      captureCalibrationReading();
+      break;
+    case 'probe-calibration-file':
+      fileProbeCalibration();
+      break;
+    case 'probe-calibration-restart':
+      showProbeCalibration('work');
+      break;
+    case 'probe-calibration-saved':
+      showProbeCalibration('filed');
       break;
     case 'scope':
       openScope();

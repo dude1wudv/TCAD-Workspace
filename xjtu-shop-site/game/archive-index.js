@@ -18,6 +18,7 @@ const groups = [
       { key: 'spotReview', href: '#spot-review-entry', action: 'spot-review-open', after: 'chargeWindow', zh: '双点复核', en: 'Two-site review' },
       { key: 'pairedProbe', href: '#paired-probe-entry', action: 'paired-probe-open', after: 'spotReview', zh: '一线两探针', en: 'One scale, two probes' },
       { key: 'orderTrial', href: '#order-trial-entry', action: 'order-trial-open', after: 'pairedProbe', zh: '换序试验', en: 'Order of events' },
+      { key: 'probeCalibration', href: '#probe-calibration-entry', action: 'probe-calibration-open', after: 'orderTrial', zh: '探针互校', en: 'Probe cross-check' },
     ],
   },
   {
@@ -58,7 +59,7 @@ const copy = {
 export function nextArchiveStage(progress, draftSection) {
   if (draftSection) return stageByKey[draftSection];
   if (progress.cases !== 'complete') return stageByKey.cases;
-  return ['weekly', 'final'].map((key) => stageByKey[key]).find(({ key }) => progress[key] === 'draft')
+  return ['weekly', 'final', 'probeCalibration'].map((key) => stageByKey[key]).find(({ key }) => progress[key] === 'draft')
     ?? stages.find(({ key }) => progress[key] === 'ready');
 }
 
