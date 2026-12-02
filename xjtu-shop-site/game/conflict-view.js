@@ -77,7 +77,7 @@ const copy = {
 
 export function conflictEntryHtml(filed, lang) {
   const c = copy[lang];
-  return `<button class="file conflict-entry" type="button" data-action="conflict-open">
+  return `<button class="file conflict-entry" id="conflict-entry" type="button" data-action="conflict-open">
     <span class="file-copy"><strong>${c.title}</strong><small${filed ? ' class="file-draft"' : ''}>${filed ? c.archived : c.entry}</small></span>
     <span class="file-arrow" aria-hidden="true">↗</span>
   </button>`;

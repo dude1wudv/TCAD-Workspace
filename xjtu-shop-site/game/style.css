@@ -98,7 +98,55 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .cover .ghost:hover { background: #48301e; }
 .cover :focus-visible { outline-color: #f9ca89; }
 
+.archive-index {
+  display: flex;
+  align-items: start;
+  gap: 4px 14px;
+  margin-block-start: 12px;
+  padding: 4px 10px;
+  border-block: 1px solid var(--line);
+  background: var(--quiet);
+  overflow-wrap: anywhere;
+}
+.archive-index-label { padding-block: 12px; color: var(--muted); font-size: .8rem; font-weight: 650; }
+.archive-index-list {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.archive-index-list > li { min-inline-size: 0; max-inline-size: 100%; }
+.archive-index a[data-archive-jump] {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 2px 6px;
+  min-block-size: 44px;
+  padding: 5px 7px;
+  border-radius: 4px;
+  font-size: .87rem;
+  text-decoration: none;
+}
+.archive-index a[data-archive-jump]:hover { background: var(--surface); text-decoration: underline; }
+.archive-index a:has(.archive-index-next) { font-weight: 650; }
+.archive-index-next {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: .73rem;
+  font-weight: 650;
+}
+:is(#archive-title, #read-practice-entry, #handoff-title, #conflict-entry, #rechecks-title, #final-entry, #weekly-entry) {
+  scroll-margin-block-start: 16px;
+}
 .archive { margin-block: 33px 6px; }
+.archive-index + .archive { margin-block-start: 16px; }
 .section-title, .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .section-title { margin-bottom: 12px; }
 .section-title h2, .panel h2, dialog h2 { font-family: var(--serif); font-size: clamp(1.25rem, 1.8vw, 1.7rem); }
@@ -614,6 +662,12 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
 }
 
 @media (max-width: 480px) {
+  .archive-index { display: block; }
+  .archive-index-label { display: block; padding: 3px 7px; }
+  .archive-index-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .archive-index-list > li { display: grid; }
+  .archive-index a[data-archive-jump] { column-gap: 4px; padding-inline: 6px; }
+  .archive-index-next { padding-inline: 3px; }
   .handoff-actions .button { inline-size: 100%; text-align: center; }
   .weekly-history-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 3px; }
   .weekly-history-row .file-copy { grid-column: 1; }

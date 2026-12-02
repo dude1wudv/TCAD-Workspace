@@ -51,7 +51,7 @@ const copy = {
 
 export function readTimePracticeEntryHtml(completed, lang) {
   const c = copy[lang];
-  return `<button class="file read-practice-entry" type="button" data-action="practice-open">
+  return `<button class="file read-practice-entry" id="read-practice-entry" type="button" data-action="practice-open">
     <span class="file-copy"><strong>${c.title}</strong><small>${c.entry}</small></span>
     ${completed > 0 ? `<span class="record-count">${c.completed} ${completed}/${readTimeRounds.length}</span>` : ''}
     <span class="file-arrow" aria-hidden="true">↗</span>

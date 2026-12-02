@@ -1,5 +1,6 @@
 import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
+import { archiveIndexHtml } from './archive-index.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
@@ -350,8 +351,22 @@ function mastheadHtml() {
 
 function archiveHtml() {
   const allDone = completed === cases.length;
+  const practiceUnlocked = completed > readComparisonIndex;
   const finalDraft = allDone ? readFinalDraft() : null;
+  const recordedFinals = allDone ? finalTestBaselines.filter(({ id }) => hasFinalRecord(id)) : [];
   const weekly = weeklyUnlocked() ? getWeeklyChallenge() : null;
+  const weeklySession = weekly ? readCurrentWeekly(weekly) : null;
+  const indexProgress = {
+    cases: allDone ? 'complete' : 'ready',
+    ...(practiceUnlocked && { practice: practiceCompleted === readTimeRounds.length ? 'complete' : 'ready' }),
+    ...(allDone && {
+      handoff: handoffFiled ? 'complete' : 'ready',
+      conflict: conflictFiled ? 'complete' : 'ready',
+      rechecks: reviewed.size === rechecks.length ? 'complete' : 'ready',
+      final: finalDraft ? 'draft' : recordedFinals.length === finalTestBaselines.length ? 'complete' : 'ready',
+    }),
+    ...(weekly && { weekly: weeklySession?.matches ? 'complete' : weeklySession?.selected ? 'draft' : 'ready' }),
+  };
   const caseDrafts = cases.map((entry, index) => index <= completed ? readDraft(entry, false) : null);
   const reviewDrafts = allDone ? rechecks.map((entry) => readDraft(entry, true)) : [];
   const activeDraft = [
@@ -379,15 +394,16 @@ function archiveHtml() {
       </div>
     </div>
   </section>
+  ${archiveIndexHtml(indexProgress, lang)}
   <section class="archive" aria-labelledby="archive-title">
-    <div class="section-title"><h2 id="archive-title">${t('archive')}</h2><span>${completed} / ${cases.length} ${t('closedCount')}</span></div>
+    <div class="section-title"><h2 id="archive-title" tabindex="-1">${t('archive')}</h2><span>${completed} / ${cases.length} ${t('closedCount')}</span></div>
     <div class="files">${cases.map((entry, index) => `
       <button class="file" type="button" data-action="open" data-value="${index}" ${index > completed ? 'disabled' : ''}>
         <span class="file-number">${caseNumber(index)}</span>
         <span class="file-copy"><small ${caseDrafts[index] ? 'class="file-draft"' : ''}>${t(caseDrafts[index] ? 'draftReady' : index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
         <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
       </button>`).join('')}</div>
-    ${completed > readComparisonIndex ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
+    ${practiceUnlocked ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
     ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
@@ -399,12 +415,12 @@ function archiveHtml() {
         <span class="file-copy"><small ${reviewDrafts[index] ? 'class="file-draft"' : ''}>${t(reviewDrafts[index] ? 'draftReady' : reviewed.has(sample.id) ? 'verified' : 'ready')}</small><strong>${text(sample.title)}</strong></span>
         <span class="file-arrow" aria-hidden="true">↗</span>
       </button>`).join('')}</div>
-    <button class="file final-entry" type="button" data-action="final-test" aria-describedby="final-record-summary">
+    <button class="file final-entry" id="final-entry" type="button" data-action="final-test" aria-describedby="final-record-summary">
       <span class="file-copy"><strong>${t(finalDraft ? 'finalResume' : 'finalTest')}</strong><small ${finalDraft ? 'class="file-draft"' : ''}>${finalDraft ? finalDraftMessage(finalDraft.predictions) : t('finalEntry')}</small></span>
       <span class="file-arrow" aria-hidden="true">↗</span>
     </button>
-    ${finalRecordsHtml()}
-    ${weekly ? weeklyEntryHtml(weekly, readCurrentWeekly(weekly), lang)
+    ${finalRecordsHtml(recordedFinals)}
+    ${weekly ? weeklyEntryHtml(weekly, weeklySession, lang)
       + weeklyHistoryHtml(readWeeklyHistory(weekly.week), weeklyHistoryOpen, lang) : ''}
   </section>` : ''}`;
 }
@@ -434,8 +450,8 @@ function handoffHtml() {
   </section>`;
 }
 
-function finalRecordsHtml() {
-  const recorded = new Set(finalTestBaselines.filter(({ id }) => hasFinalRecord(id)).map(({ id }) => id));
+function finalRecordsHtml(recordedFinals) {
+  const recorded = new Set(recordedFinals.map(({ id }) => id));
   return `<div class="final-records" id="final-records">
     <h3 id="final-record-summary">${t('finalRecords')} <span>${recorded.size} / ${finalTestBaselines.length}</span></h3>
     <ul>${finalTestBaselines.map(({ id, label, reading }) => `<li>
@@ -1006,8 +1022,18 @@ game.addEventListener('change', (event) => {
 });
 
 document.addEventListener('click', (event) => {
+  const unmodified = !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+  const jump = event.target.closest('[data-archive-jump]');
+  if (jump && unmodified) {
+    const destination = document.getElementById(jump.hash.slice(1));
+    if (!destination) return;
+    event.preventDefault();
+    destination.focus({ preventScroll: true });
+    destination.scrollIntoView({ block: 'start' });
+    return;
+  }
   const returning = event.target.closest('[data-return]');
-  if (returning && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt)) {
     event.preventDefault();
     showArchive();
     return;

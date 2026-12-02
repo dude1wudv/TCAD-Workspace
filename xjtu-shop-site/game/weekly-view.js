@@ -49,7 +49,7 @@ export function weeklyEntryHtml({ week }, session, lang) {
     const draftStatuses = { equal: c.draftEqual, compare: c.draftMatch, wrong: c.draftMatch };
     status = draftStatuses[outcome] ?? c.draftSelected;
   }
-  return `<button class="file weekly-entry" type="button" data-action="weekly-open">
+  return `<button class="file weekly-entry" id="weekly-entry" type="button" data-action="weekly-open">
     <span class="file-copy"><strong>${hasDraft ? c.resume : c.title}</strong><small${filed || hasDraft ? ' class="file-draft"' : ''}>${status}</small></span>
     <time class="weekly-date" datetime="${week}">${week}</time><span class="file-arrow" aria-hidden="true">↗</span>
   </button>`;
