@@ -2072,3 +2072,11 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
 }
 .column-audit [data-conflict="true"] { background: var(--accent-soft); color: var(--accent); }
 .column-audit-original > p { margin-block-start: 8px; }
+
+.partial-filing :is(.partial-filing-missing, .partial-filing-legend) { color: var(--muted); font-size: .75rem; }
+.partial-filing .partial-filing-legend { margin-block-start: 6px; }
+.partial-filing .column-title-readings { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: .84rem; }
+
+@media (max-width: 380px) {
+  .partial-filing:lang(en) .three-column-slots label { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

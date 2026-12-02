@@ -23,6 +23,8 @@ import { createHoldout, holdoutRecordIds, reviewHoldout } from './holdout.js';
 import { holdoutEntryHtml, holdoutHtml } from './holdout-view.js';
 import { decodeMissingPage, missingPageConflicts, missingPagePuzzles, missingPageReference } from './missing-page.js';
 import { missingPageEntryHtml, missingPageHtml } from './missing-page-view.js';
+import { newPartialFilingDraft, partialFilingPuzzle, validPartialFilingOrder } from './partial-filing.js';
+import { partialFilingHtml } from './partial-filing-view.js';
 import { createModelShift, decodeModelShift, modelShiftDispositions, modelShiftTickets, reviewModelShift } from './model-shift.js';
 import { modelShiftEntryHtml, modelShiftHtml } from './model-shift-view.js';
 import { decodeOrderTrial, orderTrialCases, orderTrialGoalReached, runOrderTrial } from './order-trial.js';
@@ -923,7 +925,9 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (columnTitleSession?.puzzleId === columnAuditPuzzle.id) {
+  if (columnTitleSession?.puzzleId === partialFilingPuzzle.id) {
+    game.innerHTML = partialFilingHtml(columnTitleSession, columnTitleSave, lang);
+  } else if (columnTitleSession?.puzzleId === columnAuditPuzzle.id) {
     game.innerHTML = columnAuditHtml(columnTitleSession, columnTitleSave, lang);
   } else if (columnTitleSession) {
     game.innerHTML = getThreeColumnPuzzle(columnTitleSession.puzzleId)
@@ -1713,6 +1717,7 @@ function nextMissingPage() {
 }
 
 function newColumnTitleDraft(puzzleId) {
+  if (puzzleId === partialFilingPuzzle.id) return newPartialFilingDraft();
   if (puzzleId === columnAuditPuzzle.id) return newColumnAuditDraft();
   if (getThreeColumnPuzzle(puzzleId)) return newThreeColumnDraft(puzzleId);
   return { puzzleId, selected: null, opened: false, order: null };
@@ -1727,6 +1732,10 @@ function showColumnTitle(draft, filed = false) {
 function showSavedColumnTitle() {
   const saved = columnTitleSave.completed.at(-1);
   if (!saved) return;
+  if (saved.puzzleId === partialFilingPuzzle.id) {
+    showColumnTitle({ ...newPartialFilingDraft(), order: saved.order }, true);
+    return;
+  }
   if (saved.puzzleId === columnAuditPuzzle.id) {
     showColumnTitle({ ...newColumnAuditDraft(), selected: saved.recordId, opened: true, order: columnAuditPuzzle.answer }, true);
     return;
@@ -1799,11 +1808,13 @@ function columnOrderCandidates({ puzzleId, opened, selected }) {
 
 function selectThreeColumn(slot, value) {
   const state = columnTitleSession;
-  if (!state || state.filed || columnOrderCandidates(state).length !== 1 ||
-      ![0, 1, 2].includes(slot) || !['', '0', '1', '2'].includes(value)) return;
-  const column = value === '' ? null : Number(value);
+  if (!state || state.filed || ![0, 1, 2].includes(slot)) return;
+  const partial = state.puzzleId === partialFilingPuzzle.id;
+  if (!partial && columnOrderCandidates(state).length !== 1) return;
+  if (!['', '0', '1', '2'].includes(value) && !(partial && value === 'pending')) return;
+  const column = ['', 'pending'].includes(value) ? value || null : Number(value);
   const order = [...state.order];
-  const from = column === null ? -1 : order.indexOf(column);
+  const from = typeof column === 'number' ? order.indexOf(column) : -1;
   const swapped = from !== -1 && from !== slot;
   if (swapped) order[from] = order[slot];
   order[slot] = column;
@@ -1820,7 +1831,11 @@ function submitColumnTitle() {
   const { puzzleId, order } = state;
   let filing;
   let matches;
-  if (Array.isArray(order)) {
+  if (puzzleId === partialFilingPuzzle.id) {
+    if (order.includes(null)) return;
+    matches = validPartialFilingOrder(order);
+    filing = { puzzleId, order };
+  } else if (Array.isArray(order)) {
     const candidates = columnOrderCandidates(state);
     if (candidates.length !== 1 || order.includes(null)) return;
     matches = order.every((column, index) => column === candidates[0][index]);
@@ -1846,7 +1861,7 @@ function submitColumnTitle() {
 
 function retryColumnTitle() {
   const state = columnTitleSession;
-  if (!state?.opened || state.filed) return;
+  if (!state?.opened || state.filed || state.puzzleId === partialFilingPuzzle.id) return;
   if (getThreeColumnPuzzle(state.puzzleId)) {
     if (state.opened.length !== 2 || threeColumnOrders(state.puzzleId, state.opened).length === 1) return;
   } else if (state.puzzleId === columnAuditPuzzle.id) {
