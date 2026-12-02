@@ -47,6 +47,10 @@ const groups = [
 
 const stages = groups.flatMap((group) => group.stages);
 const stageByKey = Object.fromEntries(stages.map((stage) => [stage.key, stage]));
+const archiveDraftIds = new Set([
+  'sourceAudit', 'alertReview', 'probeCalibration', 'hitMix', 'preservation',
+  'missingPage', 'columnTitle', 'final', 'weekly', 'chipDefense:shared', 'chipDefense:coverage',
+]);
 
 const copy = {
   zh: {
@@ -70,14 +74,39 @@ export function nextArchiveStage(progress, draftSection) {
     ?? stages.find(({ key, optional }) => !optional && progress[key] === 'ready');
 }
 
-export function secondaryArchiveDraft(progress, primaryAction, resumeValues = {}) {
-  return stages.find(({ key, action }) => {
-    if (!action || action === primaryAction || key === 'rechecks' || !Object.hasOwn(progress, key)) return false;
-    if (!Object.hasOwn(resumeValues, key)) return progress[key] === 'draft';
+export function decodeArchiveDraftOrder(raw) {
+  let value;
+  try {
+    value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id) => archiveDraftIds.has(id)))];
+}
 
+export function updateArchiveDraftOrder(order, id, active) {
+  if (!archiveDraftIds.has(id)) return order;
+  if (!active) return order.includes(id) ? order.filter((entry) => entry !== id) : order;
+  if (order[0] === id) return order;
+  return [id, ...order.filter((entry) => entry !== id)];
+}
+
+export function secondaryArchiveDrafts(progress, primaryAction, resumeValues = {}, draftOrder = []) {
+  const drafts = stages.flatMap((stage) => {
+    const { key, action } = stage;
+    if (!action || action === primaryAction || key === 'rechecks' || !Object.hasOwn(progress, key)) return [];
+    if (key === 'chipDefense') {
+      return (resumeValues.chipDefense ?? []).map((value) => ({ ...stage, id: `chipDefense:${value}`, value }));
+    }
     const value = resumeValues[key];
-    return typeof value === 'string' && value.length > 0;
+    const available = Object.hasOwn(resumeValues, key) ? Boolean(value) : progress[key] === 'draft';
+    return available ? [{ ...stage, id: key, value: value ?? '' }] : [];
   });
+
+  const ranks = new Map(draftOrder.map((id, position) => [id, position]));
+  const rank = ({ id }) => ranks.get(id) ?? draftOrder.length;
+  return drafts.sort((a, b) => rank(a) - rank(b));
 }
 
 function stageHtml(stage, status, next, lang, c) {

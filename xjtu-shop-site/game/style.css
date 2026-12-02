@@ -104,6 +104,41 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
   overflow-wrap: anywhere;
 }
 .cover .cover-resume-draft { max-inline-size: 100%; overflow-wrap: anywhere; text-align: start; }
+.cover-draft-list {
+  margin-block-start: 14px;
+  border: 1px solid #9d8062;
+  border-radius: 5px;
+  background: rgb(43 31 22 / 78%);
+  overflow: hidden;
+}
+.cover-draft-list > summary {
+  min-block-size: 44px;
+  padding: 10px 12px;
+  color: #fff0de;
+  font-size: .87rem;
+  font-weight: 650;
+  line-height: 1.35;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.cover-draft-list > summary::marker { color: #f0c992; }
+.cover-draft-list > summary:focus-visible { outline-offset: -4px; }
+.cover-draft-list[open] > summary { border-block-end: 1px solid #9d8062; background: #3a281b; }
+.cover-draft-list > ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 7px;
+  list-style: none;
+}
+.cover-draft-list > ul > li { min-inline-size: 0; }
+.cover .button.ghost.cover-draft-option {
+  inline-size: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .cover :focus-visible { outline-color: #f9ca89; }
 
 .archive-index {

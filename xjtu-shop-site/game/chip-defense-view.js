@@ -47,6 +47,10 @@ const gridSize = 4;
 const segmentLabel = (edge) => edge.replace(':', ' ↔ ');
 const routeLabel = (cells) => cells.join(' → ');
 
+export function chipDefenseMapLabel(mapId, lang) {
+  return copy[lang][mapId];
+}
+
 export function chipDefenseEntryHtml(progress, lang) {
   const c = copy[lang];
   return `<button class="file chip-defense-entry" id="chip-defense-entry" type="button" data-action="chip-defense-open">

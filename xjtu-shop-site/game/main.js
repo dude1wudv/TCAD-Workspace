@@ -2,14 +2,14 @@ import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { createArchiveHearing, reviewArchiveHearing } from './archive-hearing.js';
 import { archiveHearingEntryHtml, archiveHearingHtml, syncHearingPreview } from './archive-hearing-view.js';
-import { archiveIndexHtml, nextArchiveStage, secondaryArchiveDraft } from './archive-index.js';
+import { archiveIndexHtml, decodeArchiveDraftOrder, nextArchiveStage, secondaryArchiveDrafts, updateArchiveDraftOrder } from './archive-index.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
 import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
 import { chargeChoices, decodeChargeWindow, evaluateChargeWindow } from './charge-window.js';
 import { chargeWindowEntryHtml, chargeWindowHtml } from './charge-window-view.js';
 import { canFileChipDefense, chipDefenseCells, chipDefenseEdge, chipDefenseMapIds, chipDefenseMaps, chipDefenseSize, decodeChipDefense } from './chip-defense.js';
-import { chipDefenseEntryHtml, chipDefenseHtml } from './chip-defense-view.js';
+import { chipDefenseEntryHtml, chipDefenseHtml, chipDefenseMapLabel } from './chip-defense-view.js';
 import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
 import { canFileHitMix, createHitMixDraft, decodeHitMix, hitMixAnswers, hitMixCapacity, hitMixReady, hitMixSlot, hitMixStrengths } from './hit-mix.js';
@@ -84,6 +84,7 @@ const copy = {
     category: 'DRAM 实验推理', story: '一格内存从 1 变成了 0。你有两次实验机会，找出它为什么翻转。',
     start: '调查第一案', resume: '继续调查', resumeReview: '继续复核',
     routes: '查看档案路线', openActivity: (title) => `进入${title}`, resumeActivity: (title) => `继续${title}`,
+    otherDrafts: (count) => `其他草稿（${count}）`,
     draftReady: '有未完记录', testsRun: '已做实验',
     learn: '认识存储格', archive: '案件档案', closedCount: '已结案', closed: '已结案',
     locked: '待解锁', ready: '可调查', case: '案件',
@@ -142,6 +143,7 @@ const copy = {
     category: 'A DRAM MYSTERY', story: 'One memory cell went from 1 to 0. You have two tests to find out why.',
     start: 'Investigate case one', resume: 'Resume investigation', resumeReview: 'Resume review',
     routes: 'View archive routes', openActivity: (title) => `Open ${title}`, resumeActivity: (title) => `Resume ${title}`,
+    otherDrafts: (count) => `Other drafts (${count})`,
     draftReady: 'In progress', testsRun: 'Tests run',
     learn: 'Meet the memory cell', archive: 'Case files', closedCount: 'closed', closed: 'Closed',
     locked: 'Locked', ready: 'Ready', case: 'Case',
@@ -231,6 +233,7 @@ const settings = {
   conflictFiled: 'flip-archive-conflict-filed-v1',
   preservation: 'flip-archive-preservation-v1',
   finalDraft: 'flip-archive-final-draft-v1',
+  archiveDraftOrder: 'flip-archive-resume-order-v1',
   weekly: 'flip-archive-weekly-v1',
   weeklyDraft: 'flip-archive-weekly-draft-v1',
   draft: 'flip-archive-draft-v1',
@@ -253,6 +256,18 @@ function save(key, value) {
     // Private browsing may disable storage. The current session still works.
     return false;
   }
+}
+
+let unsavedArchiveDraftOrder;
+
+function readArchiveDraftOrder() {
+  return unsavedArchiveDraftOrder ?? decodeArchiveDraftOrder(stored(settings.archiveDraftOrder));
+}
+
+function rememberArchiveDraft(id, active) {
+  const order = readArchiveDraftOrder();
+  const updated = updateArchiveDraftOrder(order, id, active);
+  if (updated !== order) unsavedArchiveDraftOrder = save(settings.archiveDraftOrder, JSON.stringify(updated)) ? undefined : updated;
 }
 
 function savedPracticeProgress() {
@@ -336,6 +351,8 @@ let crossCheckBeforeReview = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
+let coverDraftsExpanded = false;
+let coverDraftReturn = null;
 let observer;
 const testAudio = new Audio(experimentSound);
 const closeAudio = new Audio(closedSound);
@@ -367,8 +384,12 @@ const orderTrialComplete = () => orderTrialCases.every((caseId) => orderTrialRec
 const probeCalibrationUnlocked = () => orderTrialUnlocked() && orderTrialComplete();
 const probeCalibrationProgress = () => probeCalibrationSave.filed ? 'complete' : probeCalibrationSave.draft ? 'draft' : 'ready';
 const chipDefenseUnlocked = () => completed >= 2;
-const chipDefenseDraftMap = () => chipDefenseMapIds.find((id) => chipDefenseSave.drafts[id] !== null &&
-  (id !== 'coverage' || chipDefenseSave.filed.shared !== null));
+const canResumeChipDefenseMap = (id) => chipDefenseMapIds.includes(id) && chipDefenseSave.drafts[id] !== null &&
+  (id !== 'coverage' || chipDefenseSave.filed.shared !== null);
+function chipDefenseDraftMap(order) {
+  const recentMaps = order.map((entry) => entry.split(':')[1]);
+  return recentMaps.find(canResumeChipDefenseMap) ?? chipDefenseMapIds.find(canResumeChipDefenseMap);
+}
 const preservationProgress = () => preservationSave.draft ? 'draft' : preservationSave.filed ? 'complete' : 'ready';
 const chipDefenseProgress = () => {
   if (chipDefenseMapIds.every((id) => chipDefenseSave.filed[id] !== null)) return 'complete';
@@ -407,6 +428,7 @@ function updateWeeklyDraft() {
   if (weeklyAttempt.challenge.week !== getWeeklyChallenge().week) return;
   const raw = weeklyAttempt.selected && !weeklyAttempt.matches ? encodeWeeklyDraft(weeklyAttempt) : '';
   unsavedWeeklyDraft = save(settings.weeklyDraft, raw) ? undefined : raw;
+  rememberArchiveDraft('weekly', Boolean(raw));
 }
 
 function readPastWeeklyRecord(week, currentWeek) {
@@ -455,6 +477,7 @@ function readFinalDraft() {
 
 function writeFinalDraft(raw = '') {
   unsavedFinalDraft = save(settings.finalDraft, raw) ? undefined : raw;
+  rememberArchiveDraft('final', Boolean(raw));
 }
 
 function updateFinalDraft() {
@@ -569,11 +592,19 @@ function archiveHtml() {
   const nextReview = activity?.key === 'rechecks' ? rechecks.findIndex(({ id }) => !reviewed.has(id)) : -1;
   const activityAction = nextReview >= 0 ? 'recheck' : activity?.action;
   const primaryAction = activeDraft?.action ?? activityAction ?? (allDone ? 'review-list' : 'open');
+  const draftOrder = readArchiveDraftOrder();
   const resumeValues = {
-    chipDefense: chipDefenseDraftMap(),
+    chipDefense: chipDefenseMapIds.filter(canResumeChipDefenseMap),
     probeCalibration: probeCalibrationSave.draft ? 'draft' : null,
   };
-  const resumeStage = secondaryArchiveDraft(indexProgress, primaryAction, resumeValues);
+  const [resumeStage, ...otherDrafts] = secondaryArchiveDrafts(indexProgress, primaryAction, resumeValues, draftOrder);
+  const resumeLabel = (stage) => {
+    const name = t('resumeActivity')(text(stage));
+    return stage.key === 'chipDefense' && resumeValues.chipDefense.length > 1
+      ? `${name} · ${chipDefenseMapLabel(stage.value, lang)}` : name;
+  };
+  const resumeButton = (stage, className, arrow = '') => `<button class="button ghost ${className}" type="button"
+    data-action="${stage.action}" data-value="${stage.value}" data-draft-id="${stage.id}" data-draft-entry="${stage.href}">${resumeLabel(stage)}${arrow}</button>`;
   const primaryIndex = activeDraft?.index ?? (nextReview >= 0 ? nextReview : completed);
   const heading = activeDraft ? (primaryAction === 'recheck' ? 'resumeReview' : 'resume')
     : allDone ? 'tryRechecks' : completed ? 'resume' : 'start';
@@ -591,10 +622,14 @@ function archiveHtml() {
           ${destination ? `<p class="cover-destination" id="cover-destination"><strong>${text(destination)}</strong>
             ${activeDraft ? `<span>${t('testsRun')} ${activeDraft.draft.records.length} / 2</span>` : ''}</p>` : ''}
         </div>
-        ${resumeStage ? `<button class="button ghost cover-resume-draft" type="button" data-action="${resumeStage.action}" data-value="${resumeValues[resumeStage.key] ?? ''}">${t('resumeActivity')(text(resumeStage))} <span aria-hidden="true">↗</span></button>` : ''}
+        ${resumeStage ? resumeButton(resumeStage, 'cover-resume-draft', ' <span aria-hidden="true">↗</span>') : ''}
         <button class="button ghost" type="button" data-action="scope">${t('learn')}</button>
         <a class="button ghost cover-route-link" href="#archive-index-label" data-archive-jump>${t('routes')}</a>
       </div>
+      ${otherDrafts.length ? `<details class="cover-draft-list"${coverDraftsExpanded ? ' open' : ''}>
+        <summary>${t('otherDrafts')(otherDrafts.length)}</summary>
+        <ul>${otherDrafts.map((stage) => `<li>${resumeButton(stage, 'cover-draft-option')}</li>`).join('')}</ul>
+      </details>` : ''}
     </div>
   </section>
   ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded)}
@@ -978,6 +1013,8 @@ function applyPreferences() {
 
 function render({ focus, top = false, animate = false } = {}) {
   applyPreferences();
+  const visibleCover = game.querySelector('.cover');
+  if (visibleCover) coverDraftsExpanded = Boolean(visibleCover.querySelector('.cover-draft-list')?.open);
   const visibleRoutes = game.querySelector('.archive-index');
   if (visibleRoutes) {
     archiveFutureExpanded = new Set(Array.from(visibleRoutes.querySelectorAll('details[open]'), ({ dataset }) => dataset.archiveFuture));
@@ -1048,6 +1085,16 @@ function render({ focus, top = false, animate = false } = {}) {
   }
   redraw(animate);
   if (top) window.scrollTo(0, 0);
+  if (coverDraftReturn && game.querySelector('.cover')) {
+    const { id, entry, fromList } = coverDraftReturn;
+    const resumeButton = game.querySelector(`[data-draft-id="${id}"]`);
+    const focusTarget = resumeButton ? (fromList ? resumeButton : null) : game.querySelector(entry);
+    coverDraftReturn = null;
+    if (focusTarget) {
+      focusTarget.focus();
+      return;
+    }
+  }
   if (focus) {
     const scrollToResult = [
       '#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title',
@@ -1110,6 +1157,7 @@ function openSourceAudit(fromComparison) {
 function saveSourceAudit(draft, filed = sourceAuditSave.filed) {
   sourceAuditSave = { draft, filed };
   save(settings.sourceAudit, JSON.stringify(sourceAuditSave));
+  rememberArchiveDraft('sourceAudit', Boolean(draft));
 }
 
 function toggleSourceAuditMaterial(material) {
@@ -1458,6 +1506,7 @@ function changeAlertReview(input) {
   state.error = null;
   alertReviewDraft = { threshold: state.threshold, selected: [...state.selected] };
   save(settings.alertReviewDraft, JSON.stringify(alertReviewDraft));
+  rememberArchiveDraft('alertReview', true);
   if (changingThreshold) {
     render({ focus: `[name="alert-threshold"][value="${value}"]` });
     return;
@@ -1481,6 +1530,7 @@ function fileAlertReview() {
   alertReviewFiled = true;
   alertReviewDraft = null;
   if (save(settings.alertReview, '1')) save(settings.alertReviewDraft, '');
+  rememberArchiveDraft('alertReview', false);
   play(closeAudio);
   render({ focus: '#alert-review-outcome' });
 }
@@ -1657,6 +1707,7 @@ function resetOrderTrial(showSaved = false) {
 function persistProbeCalibration(draft, filed = probeCalibrationSave.filed) {
   probeCalibrationSave = { draft, filed };
   save(settings.probeCalibration, JSON.stringify(probeCalibrationSave));
+  rememberArchiveDraft('probeCalibration', Boolean(draft));
 }
 
 function openProbeCalibration() {
@@ -1731,8 +1782,8 @@ function createChipDefenseSession(mapId, mode = 'resume') {
 
 function openChipDefense(resumeMap) {
   if (!chipDefenseUnlocked()) return;
-  const draftMap = chipDefenseDraftMap();
-  const mapId = (resumeMap === draftMap ? draftMap : null)
+  const draftMap = chipDefenseDraftMap(readArchiveDraftOrder());
+  const mapId = (canResumeChipDefenseMap(resumeMap) ? resumeMap : null)
     ?? chipDefenseMapIds.find((id) => chipDefenseSave.filed[id] === null) ?? draftMap ?? chipDefenseMapIds[0];
   chipDefenseSession = createChipDefenseSession(mapId);
   render({ focus: 'h1', top: true });
@@ -1751,6 +1802,7 @@ function saveChipDefenseDraft() {
   const { mapId, edges, reviewed } = chipDefenseSession;
   chipDefenseSave.drafts[mapId] = { edges, reviewed };
   save(settings.chipDefense, JSON.stringify(chipDefenseSave));
+  rememberArchiveDraft(`chipDefense:${mapId}`, true);
 }
 
 function selectChipDefenseCell(cell) {
@@ -1817,6 +1869,7 @@ function fileChipDefense() {
   chipDefenseSave.filed[state.mapId] ??= state.edges;
   chipDefenseSave.drafts[state.mapId] = null;
   save(settings.chipDefense, JSON.stringify(chipDefenseSave));
+  rememberArchiveDraft(`chipDefense:${state.mapId}`, false);
   state.filed = true;
   state.first = null;
   state.warning = null;
@@ -1854,6 +1907,7 @@ function openMissingPage() {
 function saveMissingPageDraft(draft) {
   missingPageSave.draft = draft;
   save(settings.missingPage, JSON.stringify(missingPageSave));
+  rememberArchiveDraft('missingPage', Boolean(draft));
 }
 
 function assignMissingPage(row, value) {
@@ -1983,6 +2037,7 @@ function saveColumnTitle() {
   if (puzzleId === columnCrossCheckPuzzle.id) draft = { puzzleId, reviewed, receiptId, verdictId };
   columnTitleSave.draft = filed ? null : draft;
   save(settings.columnTitle, JSON.stringify(columnTitleSave));
+  rememberArchiveDraft('columnTitle', !filed);
 }
 
 function reviewColumnCrossCheckVolume(puzzleId) {
@@ -2195,6 +2250,7 @@ function openHitMix(fromMatrix) {
 function saveHitMix(draft, filed = hitMixSave.filed) {
   hitMixSave = { draft, filed };
   save(settings.hitMix, JSON.stringify(hitMixSave));
+  rememberArchiveDraft('hitMix', Boolean(draft));
 }
 
 function shiftHitMix(value) {
@@ -2343,6 +2399,7 @@ function openPreservation(restart = false) {
 function savePreservation(draft, filed = preservationSave.filed) {
   preservationSave = { filed, draft };
   save(settings.preservation, JSON.stringify(preservationSave));
+  rememberArchiveDraft('preservation', Boolean(draft));
 }
 
 function togglePreservationGate(gate) {
@@ -2664,6 +2721,13 @@ document.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
   const { action, value } = button.dataset;
+  if (button.dataset.draftId) {
+    coverDraftReturn = {
+      id: button.dataset.draftId,
+      entry: button.dataset.draftEntry,
+      fromList: button.classList.contains('cover-draft-option'),
+    };
+  }
   const caseFile = attempt ? currentCase() : null;
   switch (action) {
     case 'language':
