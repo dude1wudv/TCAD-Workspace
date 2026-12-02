@@ -93,8 +93,8 @@ h1, h2, h3, p { margin: 0; }
 h1, h2 { text-wrap: balance; }
 img { display: block; max-width: 100%; }
 .shell { width: min(100% - 64px, 1240px); margin-inline: auto; }
-.skip-link { position: fixed; top: 8px; left: 8px; transform: translateY(calc(-100% - 10px)); padding: 9px 14px; background: var(--surface); z-index: 5; }
-.skip-link:focus { transform: none; }
+.skip-link { position: fixed; top: 8px; left: 8px; clip-path: inset(50%); padding: 9px 14px; background: var(--surface); z-index: 5; }
+.skip-link:focus { clip-path: none; }
 
 .masthead { border-bottom: 1px solid var(--line); }
 .masthead-inner { min-height: 68px; display: flex; align-items: center; gap: 26px; }
@@ -615,7 +615,19 @@ a.archive-stage:hover { background: var(--surface); }
   padding-block: 10px;
   font-size: .84rem;
 }
-.weekly-replay-content > p { grid-column: 1 / -1; margin-block-end: 8px; color: var(--muted); }
+.weekly-replay-intro {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-block-end: 12px;
+  color: var(--muted);
+}
+.weekly-practice-models { margin: 0; padding-inline-start: 20px; }
+.weekly-practice-models > li + li { margin-block-start: 8px; }
+.weekly-stage dl.weekly-samples, .weekly-sample dd { margin: 0; }
 .weekly-replay-content legend { margin-block-end: 6px; padding: 0; font-weight: 650; }
 .weekly-replay-outcome { color: var(--muted); }
 .weekly-replay-outcome:not(:empty) { margin-block-end: 4px; }

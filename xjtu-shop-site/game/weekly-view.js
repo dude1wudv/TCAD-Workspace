@@ -1,4 +1,5 @@
 import { weeklyReplayHtml } from './weekly-replay.js';
+import { weeklyPracticeHtml } from './weekly-practice-view.js';
 
 const copy = {
   zh: {
@@ -76,6 +77,7 @@ export function weeklyHistoryHtml(records, expanded, lang) {
 }
 
 export function weeklyHtml(session, lang) {
+  if (session.practice) return weeklyPracticeHtml(session, lang);
   const { challenge, selected, readings, assignment, outcome, matches, historical } = session;
   const c = copy[lang];
   const canMatch = outcome === 'compare' || outcome === 'wrong';

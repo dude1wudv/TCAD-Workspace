@@ -5,6 +5,7 @@ const copy = {
     summary: '复盘实验条件',
     intro: '试试其他条件，看看哪些也能区分这两份样本。',
     choose: '选择要复盘的条件',
+    practice: '先猜再测',
     used: '归档时使用',
     equal: '这组读数相同。',
     different: '这组读数不同。',
@@ -14,6 +15,7 @@ const copy = {
     summary: 'Review test conditions',
     intro: 'Try other conditions and see which ones can tell the two samples apart.',
     choose: 'Choose a test condition to review',
+    practice: 'Predict, then test',
     used: 'Used in the archive',
     equal: 'These readings are the same.',
     different: 'These readings are different.',
@@ -27,7 +29,10 @@ export function weeklyReplayHtml(session, lang) {
   return `<details id="weekly-replay" class="weekly-replay"${replayOpen ? ' open' : ''}>
     <summary>${c.summary}</summary>
     <div class="weekly-replay-content">
-      <p>${c.intro}</p>
+      <div class="weekly-replay-intro">
+        <p>${c.intro}</p>
+        <button class="button ghost" type="button" data-action="weekly-practice-open">${c.practice}</button>
+      </div>
       <fieldset class="options">
         <legend>${c.choose}</legend>
         ${challenge.options.map(({ id, label }) => `<label class="option">

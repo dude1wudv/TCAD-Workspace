@@ -1166,6 +1166,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
       '#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title',
       '#handoff-title', '#handoff-note', '#final-predict-title', '#review-prediction-feedback',
       '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary',
+      '#weekly-practice-result', '#weekly-practice-heading', '[data-action="weekly-practice-open"]',
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
       '#source-audit-entry', '#source-audit-error', '#source-audit-outcome', '[data-action="source-audit-open"][data-value="comparison"]',
       '#schedule-entry', '#schedule-board-title', '#schedule-outcome',
@@ -2735,6 +2736,18 @@ game.addEventListener('change', (event) => {
   } else if (name === 'weekly-replay-condition' && weeklyAttempt?.matches) {
     weeklyAttempt.replayCondition = value;
     game.querySelector('#weekly-replay-result').innerHTML = weeklyReplayResultHtml(weeklyAttempt.challenge, value, lang);
+  } else if (name === 'weekly-practice-condition') {
+    const { practice } = weeklyAttempt;
+    practice.condition = value;
+    practice.prediction = null;
+    const predictions = game.querySelector('#weekly-practice-predictions');
+    predictions.disabled = false;
+    const checked = predictions.querySelector(':checked');
+    if (checked) checked.checked = false;
+    game.querySelector('[data-action="weekly-practice-run"]').disabled = true;
+  } else if (name === 'weekly-practice-prediction') {
+    weeklyAttempt.practice.prediction = value;
+    game.querySelector('[data-action="weekly-practice-run"]').disabled = false;
   } else if (name === 'read-practice-time' && practiceAttempt && readTimeChoices.includes(Number(value))) {
     practiceAttempt.selected = Number(value);
     game.querySelector('[data-action="practice-read"]').disabled = false;
@@ -2853,6 +2866,25 @@ document.addEventListener('click', (event) => {
       break;
     case 'weekly-check':
       checkWeekly();
+      break;
+    case 'weekly-practice-open':
+      weeklyAttempt.replayOpen = true;
+      weeklyAttempt.practice = {};
+      render({ focus: 'h1', top: true });
+      break;
+    case 'weekly-practice-run': {
+      const { challenge, practice } = weeklyAttempt;
+      practice.readings = getWeeklyResult(challenge, practice.condition);
+      render({ focus: '#weekly-practice-result' });
+      break;
+    }
+    case 'weekly-practice-retry':
+      weeklyAttempt.practice = {};
+      render({ focus: '#weekly-practice-heading' });
+      break;
+    case 'weekly-practice-back':
+      weeklyAttempt.practice = null;
+      render({ focus: '[data-action="weekly-practice-open"]' });
       break;
     case 'archive':
       showArchive();
