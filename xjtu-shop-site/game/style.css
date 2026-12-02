@@ -114,8 +114,13 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .rechecks > p { max-width: 62ch; margin: -2px 0 14px; color: var(--muted); font-size: .88rem; }
 .rechecks .files { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .final-entry { width: 100%; min-height: 68px; border-block-end: 1px solid var(--line); }
-.final-entry-budget { margin-inline-start: auto; color: var(--accent); font-size: .78rem; white-space: nowrap; }
-.final-entry .file-arrow { margin-inline-start: 0; }
+.final-records { padding: 12px 18px 0; }
+.final-records h3 { display: flex; justify-content: space-between; gap: 10px; font-size: .86rem; }
+.final-records h3 span { color: var(--muted); font: 500 .82rem var(--mono); white-space: nowrap; }
+.final-records ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 0 20px; padding: 0; margin: 6px 0 0; list-style: none; }
+.final-records li { display: flex; gap: 8px; justify-content: space-between; padding: 7px 0; border-block-end: 1px solid var(--line); font-size: .8rem; }
+.final-records li span + span { flex-shrink: 0; color: var(--muted); }
+.final-records li .recorded { color: var(--evidence); font-weight: 650; }
 .game-footer { display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-top: 32px; padding-block: 16px 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: .76rem; }
 
 .lab-heading { padding-block: 16px 19px; }
@@ -188,6 +193,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .decision.pass { border-color: var(--evidence); background: var(--evidence-bg); }
 .decision h3 { font-size: 1rem; margin-bottom: 4px; }
 .decision p { color: var(--ink); font-size: .87rem; }
+.decision .record-outcome { margin-top: 7px; font-size: .8rem; }
 
 dialog { width: min(670px, 100% - 30px); max-height: 90dvh; padding: 0; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--surface); }
 dialog::backdrop { background: rgb(26 22 17 / 70%); }
@@ -223,6 +229,7 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
   .file:last-child { border-block-end: 0; }
   .rechecks { margin-top: 24px; }
   .rechecks .files { grid-template-columns: 1fr; }
+  .final-records { padding-inline: 9px; }
   .lab { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'board' 'controls' 'records' 'verdict'; gap: 10px; }
   .lab-column { display: contents; }
   .workbench { grid-area: board; }

@@ -30,8 +30,8 @@ const answers = [
   { id: 'insufficient', label: { zh: '现有读数符合多种解释。', en: 'More than one explanation fits the readings.' } },
 ]
 
-export const rechecks = models.map(({ sampleId, title, readings }) => {
-  const experiments = Object.freeze(conditions.map((condition) => {
+function experimentsFor(readings) {
+  return Object.freeze(conditions.map((condition) => {
     const reading = readings[condition.id]
     return Object.freeze({
       ...condition,
@@ -41,7 +41,10 @@ export const rechecks = models.map(({ sampleId, title, readings }) => {
       wave: reading === 0 ? 'flip' : 'stable',
     })
   }))
+}
 
+export const rechecks = models.map(({ sampleId, title, readings }) => {
+  const experiments = experimentsFor(readings)
   return {
     id: sampleId,
     title,
@@ -81,26 +84,67 @@ export function judgeRecheck(sample, records, answerId) {
   return answerId === expected ? 'pass' : 'wrong'
 }
 
-export function createFinalTest(previousBaselineId) {
-  const baselineIds = ['near-low', 'far-high']
-  const previousIndex = baselineIds.indexOf(previousBaselineId)
-  const baselineIndex = previousIndex === -1 ? Math.floor(Math.random() * baselineIds.length) : 1 - previousIndex
-  const baselineId = baselineIds[baselineIndex]
-  const comparisonId = baselineIds[1 - baselineIndex]
-  const candidates = candidatesFor([{ id: baselineId, reading: 1 }])
+const farOrHighModel = {
+  id: 'far-or-high',
+  readings: { 'near-low': 1, 'far-high': 0, 'far-low': 0, 'near-high': 0 },
+}
+
+const finalTestModels = [...models, farOrHighModel]
+const finalTestAnswers = [...answers, {
+  id: farOrHighModel.id,
+  label: { zh: '只要落点在远处或命中强度高，就会读出 0。', en: 'Any faraway or high-strength hit gives a reading of 0.' },
+}]
+const farOrHighExperiments = experimentsFor(farOrHighModel.readings)
+
+const finalTestSetups = [
+  { id: 'near-low', baselineId: 'near-low', reading: 1, experimentIds: ['far-low', 'far-high'] },
+  { id: 'far-high', baselineId: 'far-high', reading: 1, experimentIds: ['far-low', 'near-low'] },
+  {
+    id: 'far-high-flip',
+    baselineId: 'far-high',
+    reading: 0,
+    experimentIds: ['near-low', 'far-low'],
+    additionalCandidate: farOrHighModel.id,
+  },
+]
+
+export const finalTestBaselines = finalTestSetups.map(({ id, baselineId, reading }) => ({
+  id,
+  label: conditions.find((condition) => condition.id === baselineId).label,
+  reading,
+}))
+
+export function createFinalTest(setupId) {
+  const setup = finalTestSetups.find(({ id }) => id === setupId)
+    ?? finalTestSetups[Math.floor(Math.random() * finalTestSetups.length)]
+  const candidates = candidatesFor([{ id: setup.baselineId, reading: setup.reading }])
+  if (setup.additionalCandidate) candidates.push(setup.additionalCandidate)
+
   const modelId = candidates[Math.floor(Math.random() * candidates.length)]
-  const { sampleId } = models.find(({ id }) => id === modelId)
-  const sample = rechecks.find(({ id }) => id === sampleId)
-  const experimentFor = (id) => sample.experiments.find((experiment) => experiment.id === id)
+  const { sampleId } = finalTestModels.find(({ id }) => id === modelId)
+  const experiments = sampleId ? rechecks.find(({ id }) => id === sampleId).experiments : farOrHighExperiments
+  const experimentFor = (id) => experiments.find((experiment) => experiment.id === id)
+  const options = setup.experimentIds.map(experimentFor)
+  if (Math.random() < 0.5) options.reverse()
 
   return {
-    incident: sample.incident,
-    baseline: experimentFor(baselineId),
-    experiments: ['far-low', comparisonId].map(experimentFor),
-    hypotheses: answers.filter(({ id }) => candidates.includes(id)),
+    setupId: setup.id,
+    incident: experimentFor('near-high'),
+    baseline: experimentFor(setup.baselineId),
+    experiments: options,
+    hypotheses: candidates.map((id) => finalTestAnswers.find((answer) => answer.id === id)),
   }
 }
 
 export function finalTestReadings(trial, experimentId) {
-  return trial.hypotheses.map(({ id }) => models.find((model) => model.id === id).readings[experimentId])
+  return trial.hypotheses.map(({ id }) => finalTestModels.find((model) => model.id === id).readings[experimentId])
+}
+
+export function evaluateFinalTest(trial, actual, predictions) {
+  const expected = finalTestReadings(trial, actual.id)
+  const separates = expected[0] !== expected[1]
+  const supported = separates ? trial.hypotheses[expected.indexOf(actual.reading)] : null
+  const accurate = expected.every((reading, index) => reading === predictions[index])
+
+  return { expected, separates, supported, accurate }
 }

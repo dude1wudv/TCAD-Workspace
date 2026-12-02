@@ -1,7 +1,7 @@
 import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
-import { candidatesFor, createFinalTest, finalTestReadings, judgeRecheck, rechecks } from './recheck.js';
+import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks } from './recheck.js';
 import { drawWave, points, showImpact } from './visual.js';
 import cover from './assets/cover.webp';
 import bench from './assets/bench.webp';
@@ -40,14 +40,17 @@ const copy = {
     continueReview: '继续实验（剩 1 次）',
     finding: '符合当前读数的解释', inconclusive: '这些读数仍符合以下解释',
     insufficient: '目前证据不足', insufficientFinal: '本轮证据不足',
-    finalTest: '最后一测', finalIntro: '两条已知读数符合两种解释。只剩一次机会，选一个条件，再预测两种解释会各自读出 0 还是 1。',
+    finalTest: '最后一测', finalIntro: '两种解释都符合已知读数。你只剩一次实验机会。选一个能区分它们的条件，再分别预测会读出 0 还是 1。',
     finalEntry: '只测一次，看看能否分清两种解释。',
-    finalBudget: '1 次实验', finalFinish: '最后一测已完成', finalRun: '执行最后一测',
+    finalFinish: '最后一测已完成', finalRun: '执行最后一测',
     finalPredict: '分别预测读数', finalFeedback: '核对预测', finalGuess: '你的预测', finalExpected: '按解释推算', hypothesis: '解释',
     finalSplit: '这一测分清了两种解释', finalTie: '这一测还分不清两种解释',
     finalTieNote: '两种解释对这个条件给出相同的读数。下次试试让它们给出不同读数的条件。',
     finalMatched: '两项预测都符合各自的解释。', finalMismatch: '有预测与对应的解释不符。',
     finalReplay: '再来一局',
+    finalRecords: '实验设计记录', finalRecorded: '已记录', finalPending: '待完成',
+    finalEarned: '已写入实验设计记录。', finalAlready: '这组对照已收录。',
+    finalGoal: '选出能分清两种解释的实验，并正确预测两项读数，即可收录这组对照。',
     teaching: '虚构教学样本 · 波形与芯片画面为示意',
     audio: '音效：Kenney',
   },
@@ -81,14 +84,17 @@ const copy = {
     continueReview: 'Continue testing (1 left)',
     finding: 'Explanation that fits these readings', inconclusive: 'These readings still fit multiple explanations',
     insufficient: 'More evidence needed', insufficientFinal: 'Inconclusive review',
-    finalTest: 'The final test', finalIntro: 'Two explanations fit the known readings. You have one test left. Pick a condition and predict whether each explanation gives a 0 or a 1.',
+    finalTest: 'The final test', finalIntro: 'Two explanations fit the known readings. You have one test left. Pick a condition that tells them apart, then predict a 0 or a 1 for each explanation.',
     finalEntry: 'Tell two explanations apart with a single test.',
-    finalBudget: '1 test', finalFinish: 'Final test complete', finalRun: 'Run the final test',
+    finalFinish: 'Final test complete', finalRun: 'Run the final test',
     finalPredict: 'Predict each reading', finalFeedback: 'Check your predictions', finalGuess: 'Your guess', finalExpected: 'Expected', hypothesis: 'Explanation',
     finalSplit: 'This test told the two explanations apart', finalTie: 'Both explanations still fit',
     finalTieNote: 'Both explanations predict the same reading here. Try a condition where they predict different readings.',
     finalMatched: 'Both predictions match their explanations.', finalMismatch: 'At least one prediction differs from its explanation.',
     finalReplay: 'Play another round',
+    finalRecords: 'Test design records', finalRecorded: 'Recorded', finalPending: 'Pending',
+    finalEarned: 'Added to your test design records.', finalAlready: 'You already have a record for this setup.',
+    finalGoal: 'Choose a test that tells the explanations apart and predict both readings correctly to record this setup.',
     teaching: 'Fictional teaching samples · Illustrative chip and waveforms',
     audio: 'Sound by Kenney',
   },
@@ -98,6 +104,7 @@ const settings = {
   theme: 'xjtu-theme',
   progress: 'flip-archive-progress-v1',
   rechecks: 'flip-archive-rechecks-v1',
+  finalRecord: 'flip-archive-final-record-v1',
   sound: 'flip-archive-sound-v1',
 };
 
@@ -126,6 +133,7 @@ const preferredTheme = stored(settings.theme) || stored('xjtu-status-theme');
 const savedProgress = Number(stored(settings.progress));
 let completed = Number.isInteger(savedProgress) && savedProgress >= 0 && savedProgress <= cases.length ? savedProgress : 0;
 const reviewed = new Set((stored(settings.rechecks) || '').split(',').filter((id) => rechecks.some((sample) => sample.id === id)));
+const finalRecords = new Set();
 let lang = getLang('zh');
 let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefers-color-scheme: dark)').matches)
   ? 'dark' : 'light';
@@ -146,6 +154,8 @@ const currentCase = () => attempt.finalTest ?? (attempt.review ? rechecks : case
 const canRun = () => attempt.records.length < 2 && attempt.result !== 'pass';
 const readyToRun = () => attempt.selected && !attempt.predictions?.includes(null);
 const latestHit = () => attempt.finalTest && attempt.records.length === 1 ? null : attempt.records.at(-1);
+const finalRecordKey = (id) => `${settings.finalRecord}-${id}`;
+const hasFinalRecord = (id) => finalRecords.has(id) || stored(finalRecordKey(id)) === '1';
 
 function play(audio) {
   if (!sound) return;
@@ -200,12 +210,23 @@ function archiveHtml() {
         <span class="file-copy"><small>${t(reviewed.has(sample.id) ? 'verified' : 'ready')}</small><strong>${text(sample.title)}</strong></span>
         <span class="file-arrow" aria-hidden="true">↗</span>
       </button>`).join('')}</div>
-    <button class="file final-entry" type="button" data-action="final-test">
+    <button class="file final-entry" type="button" data-action="final-test" aria-describedby="final-record-summary">
       <span class="file-copy"><strong>${t('finalTest')}</strong><small>${t('finalEntry')}</small></span>
-      <span class="final-entry-budget">${t('finalBudget')}</span>
       <span class="file-arrow" aria-hidden="true">↗</span>
     </button>
+    ${finalRecordsHtml()}
   </section>` : ''}`;
+}
+
+function finalRecordsHtml() {
+  const recorded = new Set(finalTestBaselines.filter(({ id }) => hasFinalRecord(id)).map(({ id }) => id));
+  return `<div class="final-records" id="final-records">
+    <h3 id="final-record-summary">${t('finalRecords')} <span>${recorded.size} / ${finalTestBaselines.length}</span></h3>
+    <ul>${finalTestBaselines.map(({ id, label, reading }) => `<li>
+      <span>${text(label)} · ${t('read')} <b>${reading}</b></span>
+      <span class="${recorded.has(id) ? 'recorded' : ''}">${t(recorded.has(id) ? 'finalRecorded' : 'finalPending')}</span>
+    </li>`).join('')}</ul>
+  </div>`;
 }
 
 function workbenchHtml(caseFile, last) {
@@ -311,14 +332,9 @@ function comparisonHtml(incident, records) {
 }
 
 function finalFeedbackHtml(trial) {
-  const { records, predictions } = attempt;
-  if (records.length < 2) return '';
-
-  const actual = records.at(-1);
-  const expected = finalTestReadings(trial, actual.id);
-  const separates = expected[0] !== expected[1];
-  const supported = trial.hypotheses[expected.indexOf(actual.reading)];
-  const accurate = expected.every((reading, index) => reading === predictions[index]);
+  const { records, predictions, finalFeedback, newFinalRecord } = attempt;
+  if (!finalFeedback) return '';
+  const { expected, separates, supported, accurate } = finalFeedback;
 
   return `<section class="panel verdict" aria-labelledby="verdict-title">
     <div class="panel-heading"><h2 id="verdict-title">${t('finalFeedback')}</h2></div>
@@ -326,6 +342,7 @@ function finalFeedbackHtml(trial) {
     <div class="decision ${separates && accurate ? 'pass' : ''}" role="status" tabindex="-1">
       <h3>${t(separates ? 'finalSplit' : 'finalTie')}</h3>
       <p>${separates ? text(supported.label) : t('finalTieNote')}</p>
+      <p class="record-outcome">${t(newFinalRecord ? 'finalEarned' : hasFinalRecord(trial.setupId) ? 'finalAlready' : 'finalGoal')}</p>
     </div>
     <p class="verdict-note">${t(accurate ? 'finalMatched' : 'finalMismatch')}</p>
     <table class="reading-comparison prediction-comparison" aria-label="${t('finalFeedback')}">
@@ -447,7 +464,13 @@ function openCase(index, review = false) {
 
 function openFinalTest() {
   if (completed !== cases.length) return;
-  const trial = createFinalTest(attempt?.finalTest?.baseline.id);
+  const previous = attempt?.finalTest?.setupId;
+  const nextIndex = finalTestBaselines.findIndex(({ id }) => id === previous) + 1;
+  const rotation = [...finalTestBaselines.slice(nextIndex), ...finalTestBaselines.slice(0, nextIndex)];
+  const pending = rotation.find(({ id }) => !hasFinalRecord(id));
+  const hasRecords = finalTestBaselines.some(({ id }) => hasFinalRecord(id));
+  const baseline = previous || hasRecords ? pending ?? rotation[0] : null;
+  const trial = createFinalTest(baseline?.id);
   attempt = { finalTest: trial, records: [trial.baseline], selected: null, predictions: [null, null] };
   render({ focus: 'h1', top: true });
 }
@@ -587,6 +610,16 @@ document.addEventListener('click', (event) => {
       attempt.result = null;
       attempt.answer = null;
       play(testAudio);
+      if (attempt.finalTest) {
+        const feedback = evaluateFinalTest(caseFile, records.at(-1), attempt.predictions);
+        attempt.finalFeedback = feedback;
+        const id = caseFile.setupId;
+        if (feedback.separates && feedback.accurate && !hasFinalRecord(id)) {
+          finalRecords.add(id);
+          save(finalRecordKey(id), '1');
+          attempt.newFinalRecord = true;
+        }
+      }
       const decisionReady = records.length === 2;
       render({ focus: attempt.finalTest ? '.decision' : decisionReady ? '#verdict-title' : '#records-title', animate: true });
       break;
