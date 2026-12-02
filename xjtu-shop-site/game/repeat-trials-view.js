@@ -17,7 +17,7 @@ const copy = {
     needTrial: '现有记录只有 3 条符合条件。补跑一次近端命中，再把新记录计入。',
     filed: '复测试验已归档',
     finding: ({ total, recovered, counted }) => `共 ${total} 条记录。近端命中且能在时刻 2 核查的 ${counted} 次试验中，${recovered} 次读到 1（${recovered}/${counted}）。`,
-    scope: '这个计数只适用于这一组教学试验和这个读点。',
+    scope: '这个计数只适用于这一组教学试验和这个读点。', next: '进入读时对照',
   },
   en: {
     title: 'Repeat trials', back: 'Archive', entry: 'Match the trial records and run one more.', entryFiled: 'Filed · Replay available',
@@ -35,7 +35,7 @@ const copy = {
     needTrial: 'Three existing records match. Run one more near-strike trial and include its record.',
     filed: 'Repeat trials filed',
     finding: ({ total, recovered, counted }) => `There are ${total} records. Of the ${counted} near-strike trials with a time 2 reading, ${recovered} read 1 (${recovered}/${counted}).`,
-    scope: 'This count describes this set of teaching trials at this read time.',
+    scope: 'This count describes this set of teaching trials at this read time.', next: 'Continue to read-time comparison',
   },
 };
 
@@ -102,7 +102,8 @@ export function repeatTrialsHtml(state, lang) {
         ${!filed ? `<p class="repeat-trials-count" id="repeat-trials-count" role="status">${c.count(repeatTrialReport(rows, state.selected))}</p>` : ''}
         ${trialOutcomeHtml(state.result, c)}
         <div class="repeat-trials-actions">
-          ${filed ? `<button class="button ghost" type="button" data-action="repeat-trials-restart">${c.restart}</button>`
+          ${filed ? `<button class="button primary" type="button" data-action="read-contrast-open">${c.next} <span aria-hidden="true">↗</span></button>
+            <button class="button ghost" type="button" data-action="repeat-trials-restart">${c.restart}</button>`
             : `<button class="button primary" type="button" data-action="repeat-trials-file"${state.selected.size ? '' : ' disabled'}>${c.file}</button>`}
         </div>
       </section>

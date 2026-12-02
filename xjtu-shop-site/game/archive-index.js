@@ -4,6 +4,7 @@ const sections = [
   { key: 'schedule', href: '#schedule-entry', zh: '读数排程', en: 'Reading schedule' },
   { key: 'waveAlignment', href: '#wave-alignment-entry', zh: '波形对齐台', en: 'Wave alignment' },
   { key: 'repeatTrials', href: '#repeat-trials-entry', zh: '重复试验', en: 'Repeat trials' },
+  { key: 'readContrast', href: '#read-contrast-entry', zh: '读时对照', en: 'Read-time comparison' },
   { key: 'handoff', href: '#handoff-title', zh: '结案交接', en: 'Case handoff' },
   { key: 'matrix', href: '#condition-entry', zh: '条件对照表', en: 'Condition grid' },
   { key: 'pairedReview', href: '#paired-review-entry', zh: '配对复核', en: 'Paired review' },

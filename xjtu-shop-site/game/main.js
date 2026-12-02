@@ -9,6 +9,8 @@ import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { isLocationPair, pairCandidates, pairFindingFor, pairFindings } from './paired-review.js';
 import { pairedReviewEntryHtml, pairedReviewHtml } from './paired-review-view.js';
+import { canFileReadContrast, canRunReadContrast, decodeReadContrast, evaluateReadContrast } from './read-contrast.js';
+import { readContrastEntryHtml, readContrastHtml } from './read-contrast-view.js';
 import { evaluateReadTime, readTimeChoices, readTimeRounds } from './read-time-practice.js';
 import { readTimePracticeEntryHtml, readTimePracticeHtml } from './read-time-practice-view.js';
 import { canRunReadingSchedule, decodeReadingSchedule, encodeReadingSchedule, evaluateReadingSchedule, scheduleChoices, scheduleTimes } from './reading-schedule.js';
@@ -154,6 +156,7 @@ const settings = {
   readingSchedule: 'flip-archive-reading-schedule-v1',
   waveAlignment: 'flip-archive-wave-alignment-v1',
   repeatTrials: 'flip-archive-repeat-trials-v1',
+  readContrast: 'flip-archive-read-contrast-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -226,6 +229,8 @@ let waveFiled = stored(settings.waveAlignment) === '1';
 let waveAttempt = null;
 let repeatTrialsFiled = stored(settings.repeatTrials) === '1';
 let repeatTrialsAttempt = null;
+let readContrastSaved = decodeReadContrast(stored(settings.readContrast));
+let readContrastAttempt = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let observer;
@@ -244,6 +249,7 @@ const readComparisonIndex = cases.findIndex(({ id }) => id === 'early-read');
 const scheduleUnlocked = () => completed > readComparisonIndex && practiceCompleted === readTimeRounds.length;
 const waveUnlocked = () => scheduleUnlocked() && scheduleRecord !== null;
 const repeatTrialsUnlocked = () => waveUnlocked() && waveFiled;
+const readContrastUnlocked = () => repeatTrialsUnlocked() && repeatTrialsFiled;
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -393,6 +399,7 @@ function archiveHtml() {
     ...(scheduleUnlocked() && { schedule: scheduleRecord ? 'complete' : 'ready' }),
     ...(waveUnlocked() && { waveAlignment: waveFiled ? 'complete' : 'ready' }),
     ...(repeatTrialsUnlocked() && { repeatTrials: repeatTrialsFiled ? 'complete' : 'ready' }),
+    ...(readContrastUnlocked() && { readContrast: readContrastSaved ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -444,6 +451,7 @@ function archiveHtml() {
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
     ${waveUnlocked() ? waveAlignmentEntryHtml(waveFiled, lang) : ''}
     ${repeatTrialsUnlocked() ? repeatTrialsEntryHtml(repeatTrialsFiled, lang) : ''}
+    ${readContrastUnlocked() ? readContrastEntryHtml(Boolean(readContrastSaved), lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -790,7 +798,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (repeatTrialsAttempt) game.innerHTML = repeatTrialsHtml(repeatTrialsAttempt, lang);
+  if (readContrastAttempt) game.innerHTML = readContrastHtml(readContrastAttempt, lang);
+  else if (repeatTrialsAttempt) game.innerHTML = repeatTrialsHtml(repeatTrialsAttempt, lang);
   else if (waveAttempt) game.innerHTML = waveAlignmentHtml(waveAttempt, lang);
   else if (pairedReviewAttempt) game.innerHTML = pairedReviewHtml(pairedReviewAttempt, lang);
   else if (matrixAttempt) game.innerHTML = conditionGridHtml(matrixAttempt, lang);
@@ -810,6 +819,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#schedule-entry', '#schedule-board-title', '#schedule-outcome',
       '#wave-alignment-entry', '#wave-align-outcome',
       '#repeat-trials-entry', '#repeat-trials-outcome', '[name="repeat-trials-condition"]', '[name="repeat-trials-record"][value="F"]',
+      '#read-contrast-entry', '#read-contrast-outcome', '#read-contrast-record-0', '#read-contrast-record-1', '[name="read-contrast-first"]',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1003,6 +1013,42 @@ function fileRepeatTrials() {
   render({ focus: '#repeat-trials-outcome' });
 }
 
+function openReadContrast(restart = false) {
+  if (!readContrastUnlocked()) return;
+  const records = restart ? null : readContrastSaved;
+  repeatTrialsAttempt = null;
+  readContrastAttempt = { plan: ['', ''], records: records ? [...records] : [], filed: Boolean(records) };
+  render({ focus: 'h1', top: true });
+}
+
+function runReadContrast() {
+  const state = readContrastAttempt;
+  if (!state || !canRunReadContrast(state)) return;
+  const record = evaluateReadContrast(state.plan);
+  if (!record) return;
+  state.records.push(record);
+  state.plan = ['', ''];
+  play(testAudio);
+  render({ focus: `#read-contrast-record-${state.records.length - 1}` });
+}
+
+function removeReadContrast(index) {
+  const state = readContrastAttempt;
+  if (!state || state.filed || !state.records[index]) return;
+  state.records.splice(index, 1);
+  render({ focus: '[name="read-contrast-first"]' });
+}
+
+function fileReadContrast() {
+  const state = readContrastAttempt;
+  if (!state || state.filed || !canFileReadContrast(state.records)) return;
+  state.filed = true;
+  readContrastSaved = [...state.records];
+  save(settings.readContrast, JSON.stringify(readContrastSaved.map(({ pair }) => pair)));
+  play(closeAudio);
+  render({ focus: '#read-contrast-outcome' });
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1132,6 +1178,7 @@ function showArchive(reviews = false) {
   scheduleAttempt = null;
   waveAttempt = null;
   repeatTrialsAttempt = null;
+  readContrastAttempt = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1274,6 +1321,10 @@ game.addEventListener('change', (event) => {
     else state.selected.delete(value);
     state.result = null;
     syncRepeatTrialRecords(game, state, lang);
+  } else if (name === 'read-contrast-first' || name === 'read-contrast-second') {
+    const state = readContrastAttempt;
+    state.plan[name === 'read-contrast-first' ? 0 : 1] = value;
+    game.querySelector('[data-action="read-contrast-run"]').disabled = !canRunReadContrast(state);
   } else if (name === 'weekly-condition') {
     weeklyAttempt.selected = value;
     updateWeeklyDraft();
@@ -1337,7 +1388,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1572,6 +1623,25 @@ document.addEventListener('click', (event) => {
       break;
     case 'repeat-trials-restart':
       openRepeatTrials(true);
+      break;
+    case 'read-contrast-open':
+      openReadContrast();
+      break;
+    case 'read-contrast-back':
+      readContrastAttempt = null;
+      render({ focus: '#read-contrast-entry' });
+      break;
+    case 'read-contrast-run':
+      runReadContrast();
+      break;
+    case 'read-contrast-remove':
+      removeReadContrast(Number(value));
+      break;
+    case 'read-contrast-file':
+      fileReadContrast();
+      break;
+    case 'read-contrast-restart':
+      openReadContrast(true);
       break;
     case 'scope':
       openScope();
