@@ -1,8 +1,12 @@
 import { judgeCase } from './cases.js'
 import { judgeRecheck } from './recheck.js'
 
+const reviewPredictions = ['narrows', 'same']
+
 export function encodeDraft(attempt, updated) {
-  const { records, selected, answer, result, hint, review, hypothesisNotes, notebookChecked } = attempt
+  const {
+    records, selected, answer, result, hint, review, hypothesisNotes, notebookChecked, reviewPrediction,
+  } = attempt
   return JSON.stringify({
     ids: records.map(({ id }) => id),
     selected,
@@ -13,6 +17,7 @@ export function encodeDraft(attempt, updated) {
     ...(review === true ? {
       hypothesisNotes: Array.isArray(hypothesisNotes) ? hypothesisNotes : undefined,
       notebookChecked: typeof notebookChecked === 'boolean' ? notebookChecked : undefined,
+      reviewPrediction: reviewPredictions.includes(reviewPrediction) ? reviewPrediction : null,
     } : {}),
   })
 }
@@ -52,6 +57,8 @@ export function decodeDraft(raw, caseFile, review) {
   const hypothesisNotes = [...new Set(savedNotes.filter((id) => typeof id === 'string' && modelIds.has(id)))]
   const notebookChecked = draft.notebookChecked === true && hypothesisNotes.length > 0
     && hypothesisNotes.length === savedNotes.length
+  const reviewPrediction = (records.length === 2 || selected !== null)
+    && reviewPredictions.includes(draft.reviewPrediction) ? draft.reviewPrediction : null
 
-  return { ...decoded, hypothesisNotes, notebookChecked }
+  return { ...decoded, hypothesisNotes, notebookChecked, reviewPrediction }
 }

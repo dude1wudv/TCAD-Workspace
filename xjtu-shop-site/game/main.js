@@ -4,6 +4,7 @@ import { cases, judgeCase, runExperiment } from './cases.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { reviewNotebookHtml, reviewNotebookMessage } from './review-notebook.js';
+import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
 import { getWeeklyChallenge, getWeeklyHypotheses, getWeeklyResult } from './weekly.js';
 import { weeklyEntryHtml, weeklyHistoryHtml, weeklyHtml } from './weekly-view.js';
@@ -438,7 +439,7 @@ function workbenchHtml(caseFile, last) {
 }
 
 function experimentHtml(caseFile) {
-  const { records, selected, hint, result, finalTest } = attempt;
+  const { records, selected, hint, result, finalTest, review } = attempt;
   const remaining = 2 - records.length;
   const runnable = canRun();
 
@@ -460,6 +461,7 @@ function experimentHtml(caseFile) {
     </fieldset>
     ${finalTest ? `${predictionsHtml(finalTest)}
     <p id="final-draft-status" role="status">${selected ? finalDraftMessage(attempt.predictions) : ''}</p>` : ''}
+    ${review && records.length === 1 ? reviewPredictionHtml(attempt, lang) : ''}
     <button type="button" class="button primary run-button" data-action="run" ${readyToRun() ? '' : 'disabled'}>${t(finalTest ? 'finalRun' : 'run')}</button>`}
     ${caseFile.advisor && runnable ? `<div class="advisor">
       <button class="text-button" type="button" data-action="advisor" aria-expanded="${hint}" aria-controls="advisor-note">${t('advisor')} ${hint ? '−' : '+'}</button>
@@ -595,6 +597,7 @@ function verdictHtml(caseFile) {
   return `<section class="panel verdict" aria-labelledby="verdict-title">
     <div class="panel-heading"><h2 id="verdict-title" tabindex="-1">${t('verdict')}</h2></div>
     ${review && records.length ? comparisonHtml(caseFile.incident, records) : ''}
+    ${review ? reviewPredictionFeedbackHtml(attempt, lang) : ''}
     ${review && canAnswer ? reviewNotebookHtml(caseFile, attempt, lang) : ''}
     ${result ? `<div class="decision ${result}" role="status" tabindex="-1">
       <h3>${t(title)}</h3>
@@ -689,7 +692,7 @@ function render({ focus, top = false, animate = false } = {}) {
   redraw(animate);
   if (top) window.scrollTo(0, 0);
   if (focus) {
-    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title', '#handoff-title', '#handoff-note', '#final-predict-title', '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary'].includes(focus);
+    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title', '#handoff-title', '#handoff-note', '#final-predict-title', '#review-prediction-feedback', '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary'].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
 }
@@ -795,7 +798,10 @@ function chooseTarget(caseFile, location) {
 }
 
 function selectExperiment(id) {
-  if (attempt.finalTest && id !== attempt.selected) attempt.predictions.fill(null);
+  if (id !== attempt.selected) {
+    if (attempt.finalTest) attempt.predictions.fill(null);
+    if (attempt.review) attempt.reviewPrediction = null;
+  }
   attempt.selected = id;
   updateDraft();
   updateFinalDraft();
@@ -817,6 +823,11 @@ function syncSelection() {
     }
     game.querySelector('#final-draft-status').textContent = finalDraftMessage(attempt.predictions);
   }
+  const reviewPrediction = game.querySelector('#review-prediction');
+  if (reviewPrediction) {
+    reviewPrediction.disabled = !selected;
+    reviewPrediction.value = attempt.reviewPrediction ?? '';
+  }
   game.querySelector('[data-action="run"]').disabled = !readyToRun();
 }
 
@@ -828,6 +839,9 @@ game.addEventListener('change', (event) => {
     attempt.predictions[dataset.prediction] = Number(value);
     updateFinalDraft();
     syncSelection();
+  } else if (event.target.id === 'review-prediction') {
+    attempt.reviewPrediction = value || null;
+    updateDraft();
   } else if (name === 'answer') {
     attempt.answer = value;
     updateDraft();
@@ -988,8 +1002,11 @@ document.addEventListener('click', (event) => {
         }
         writeFinalDraft();
       }
-      const decisionReady = records.length === 2;
-      render({ focus: attempt.finalTest ? '.decision' : decisionReady ? '#verdict-title' : '#records-title', animate: true });
+      let focus = '#records-title';
+      if (attempt.finalTest) focus = '.decision';
+      else if (attempt.reviewPrediction) focus = '#review-prediction-feedback';
+      else if (records.length === 2) focus = '#verdict-title';
+      render({ focus, animate: true });
       break;
     }
     case 'submit': {
