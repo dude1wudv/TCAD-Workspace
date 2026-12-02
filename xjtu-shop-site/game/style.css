@@ -2008,3 +2008,46 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
   .column-title-matrix tbody tr { height: 29px; }
   .column-title-break { display: revert; }
 }
+
+.three-column .column-title-matrix thead th:not(:first-child) { width: 24%; }
+.three-column-register {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+#three-column-budget { color: var(--accent); font: 650 .78rem var(--mono); }
+.three-column .column-title-records > .button { flex-direction: column; gap: 0; }
+.three-column .column-title-records > .button:disabled { color: var(--muted); }
+.three-column .column-title-records small { font-size: .7rem; }
+.three-column-evidence { padding-block: 8px; border-block: 1px solid var(--line); }
+.three-column-evidence table { background: var(--quiet); }
+#three-column-clue { margin-block-start: 8px; }
+#three-column-assignment { color: var(--accent); font-size: .84rem; }
+.three-column-slots { display: grid; gap: 6px; }
+.three-column-slots label {
+  display: grid;
+  grid-template-columns: 5.6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: .84rem;
+  font-weight: 650;
+}
+.three-column-slots select {
+  width: 100%;
+  max-width: 24rem;
+  min-height: 44px;
+  min-width: 0;
+  padding-inline: 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.three-column:lang(zh) .three-column-slots label { grid-template-columns: 3rem minmax(0, 1fr); }
+
+@media (max-width: 720px) {
+  .three-column .column-title-matrix thead th { font-size: .72rem; }
+}

@@ -14,6 +14,8 @@ import { conflictFindings, conflictTests, evaluateConflictTest } from './conflic
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { columnTitleEvidence, columnTitlePuzzles, decodeColumnTitle } from './column-title.js';
 import { columnTitleEntryHtml, columnTitleHtml } from './column-title-view.js';
+import { newThreeColumnDraft, threeColumnOrders, threeColumnPuzzle, threeColumnReadings } from './three-column.js';
+import { threeColumnHtml } from './three-column-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { createHoldout, holdoutRecordIds, reviewHoldout } from './holdout.js';
 import { holdoutEntryHtml, holdoutHtml } from './holdout-view.js';
@@ -295,6 +297,7 @@ let chipDefenseSession = null;
 const missingPageSave = decodeMissingPage(stored(settings.missingPage));
 let missingPageSession = null;
 const columnTitleSave = decodeColumnTitle(stored(settings.columnTitle));
+const columnTitleSequence = [...columnTitlePuzzles, threeColumnPuzzle];
 let columnTitleSession = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
@@ -578,7 +581,7 @@ function archiveHtml() {
         <span class="file-arrow" aria-hidden="true">↗</span>
       </button>`).join('')}</div>
     ${missingPageEntryHtml(missingPageProgress(), lang)}
-    ${columnTitleUnlocked() ? columnTitleEntryHtml(columnTitleProgress(), lang) : ''}
+    ${columnTitleUnlocked() ? columnTitleEntryHtml(columnTitleProgress(), columnTitleSave, lang) : ''}
     <button class="file final-entry" id="final-entry" type="button" data-action="final-test" aria-describedby="final-record-summary">
       <span class="file-copy"><strong>${t(finalDraft ? 'finalResume' : 'finalTest')}</strong><small ${finalDraft ? 'class="file-draft"' : ''}>${finalDraft ? finalDraftMessage(finalDraft.predictions) : t('finalEntry')}</small></span>
       <span class="file-arrow" aria-hidden="true">↗</span>
@@ -919,7 +922,11 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (columnTitleSession) game.innerHTML = columnTitleHtml(columnTitleSession, columnTitleSave, lang);
+  if (columnTitleSession) {
+    game.innerHTML = columnTitleSession.puzzleId === threeColumnPuzzle.id
+      ? threeColumnHtml(columnTitleSession, columnTitleSave, lang)
+      : columnTitleHtml(columnTitleSession, columnTitleSave, lang);
+  }
   else if (missingPageSession) game.innerHTML = missingPageHtml(missingPageSession, missingPageSave, lang);
   else if (chipDefenseSession) game.innerHTML = chipDefenseHtml(chipDefenseSession, chipDefenseSave, lang);
   else if (probeCalibrationMode) {
@@ -1703,18 +1710,23 @@ function nextMissingPage() {
 }
 
 function newColumnTitleDraft(puzzleId) {
+  if (puzzleId === threeColumnPuzzle.id) return newThreeColumnDraft();
   return { puzzleId, selected: null, opened: false, order: null };
 }
 
 function showColumnTitle(draft, filed = false) {
   missingPageSession = null;
-  columnTitleSession = { ...draft, checked: false, filed };
+  columnTitleSession = { ...draft, checked: false, filed, swap: null };
   render({ focus: filed ? '#column-title-outcome' : 'h1', top: !filed });
 }
 
 function showSavedColumnTitle() {
   const saved = columnTitleSave.completed.at(-1);
   if (!saved) return;
+  if (saved.puzzleId === threeColumnPuzzle.id) {
+    showColumnTitle({ ...newThreeColumnDraft(), opened: saved.recordIds, order: threeColumnPuzzle.answer }, true);
+    return;
+  }
   const puzzle = columnTitlePuzzles.find(({ id }) => id === saved.puzzleId);
   showColumnTitle({ puzzleId: puzzle.id, selected: saved.recordId, opened: true, order: puzzle.order }, true);
 }
@@ -1733,7 +1745,10 @@ function saveColumnTitle() {
 
 function selectColumnTitleRecord(recordId) {
   const state = columnTitleSession;
-  if (!state || state.opened || !columnTitleEvidence(state.puzzleId, recordId)) return;
+  if (!state || state.filed) return;
+  if (state.puzzleId === threeColumnPuzzle.id) {
+    if (state.opened.length === 2 || state.opened.includes(recordId) || !threeColumnReadings(recordId)) return;
+  } else if (state.opened || !columnTitleEvidence(state.puzzleId, recordId)) return;
   state.selected = recordId;
   saveColumnTitle();
   render({ focus: `[data-action="column-title-record"][data-value="${recordId}"]` });
@@ -1741,8 +1756,15 @@ function selectColumnTitleRecord(recordId) {
 
 function revealColumnTitle() {
   const state = columnTitleSession;
-  if (!state || state.opened || !state.selected) return;
-  state.opened = true;
+  if (!state?.selected || state.filed) return;
+  if (state.puzzleId === threeColumnPuzzle.id) {
+    if (state.opened.length === 2 || state.opened.includes(state.selected)) return;
+    state.opened = [...state.opened, state.selected];
+    state.selected = null;
+  } else {
+    if (state.opened) return;
+    state.opened = true;
+  }
   saveColumnTitle();
   play(testAudio);
   render({ focus: '#column-title-evidence' });
@@ -1750,26 +1772,56 @@ function revealColumnTitle() {
 
 function selectColumnTitleOrder(order) {
   const state = columnTitleSession;
-  if (!state?.opened || state.filed || !columnTitleEvidence(state.puzzleId, state.selected).decisive ||
-      !['forward', 'reverse'].includes(order)) return;
+  if (!state?.opened || state.filed || state.puzzleId === threeColumnPuzzle.id ||
+      !columnTitleEvidence(state.puzzleId, state.selected).decisive || !['forward', 'reverse'].includes(order)) return;
   state.order = order;
   state.checked = false;
   saveColumnTitle();
   render({ focus: `[data-action="column-title-order"][data-value="${order}"]` });
 }
 
+function selectThreeColumn(slot, value) {
+  const state = columnTitleSession;
+  if (state?.puzzleId !== threeColumnPuzzle.id || state.filed || ![0, 1, 2].includes(slot)
+      || threeColumnOrders(state.opened).length !== 1 || !['', '0', '1', '2'].includes(value)) return;
+  const column = value === '' ? null : Number(value);
+  const order = [...state.order];
+  const from = column === null ? -1 : order.indexOf(column);
+  const swapped = from !== -1 && from !== slot;
+  if (swapped) order[from] = order[slot];
+  order[slot] = column;
+  state.order = order;
+  state.swap = swapped ? { from, to: slot } : null;
+  state.checked = false;
+  saveColumnTitle();
+  render({ focus: `select[data-three-column-slot="${slot}"]` });
+}
+
 function submitColumnTitle() {
   const state = columnTitleSession;
-  if (!state?.opened || state.filed || !state.order || !columnTitleEvidence(state.puzzleId, state.selected).decisive) return;
-  const puzzle = columnTitlePuzzles.find(({ id }) => id === state.puzzleId);
-  if (state.order !== puzzle.order) {
+  if (!state?.opened || state.filed) return;
+  const { puzzleId, order } = state;
+  let filing;
+  let matches;
+  if (puzzleId === threeColumnPuzzle.id) {
+    const candidates = threeColumnOrders(state.opened);
+    if (candidates.length !== 1 || order.includes(null)) return;
+    matches = order.every((column, index) => column === candidates[0][index]);
+    filing = { puzzleId, recordIds: state.opened };
+  } else {
+    if (!order || !columnTitleEvidence(puzzleId, state.selected).decisive) return;
+    matches = order === columnTitlePuzzles.find(({ id }) => id === puzzleId).order;
+    filing = { puzzleId, recordId: state.selected };
+  }
+  state.swap = null;
+  if (!matches) {
     state.checked = true;
     render({ focus: '#column-title-feedback' });
     return;
   }
   state.filed = true;
-  columnTitleSave.completed = columnTitleSave.completed.filter(({ puzzleId }) => puzzleId !== puzzle.id);
-  columnTitleSave.completed.push({ puzzleId: puzzle.id, recordId: state.selected });
+  columnTitleSave.completed = columnTitleSave.completed.filter((saved) => saved.puzzleId !== puzzleId);
+  columnTitleSave.completed.push(filing);
   saveColumnTitle();
   play(closeAudio);
   render({ focus: '#column-title-outcome' });
@@ -1777,7 +1829,10 @@ function submitColumnTitle() {
 
 function retryColumnTitle() {
   const state = columnTitleSession;
-  if (!state?.opened || state.filed || columnTitleEvidence(state.puzzleId, state.selected).decisive) return;
+  if (!state?.opened || state.filed) return;
+  if (state.puzzleId === threeColumnPuzzle.id) {
+    if (state.opened.length !== 2 || threeColumnOrders(state.opened).length === 1) return;
+  } else if (columnTitleEvidence(state.puzzleId, state.selected).decisive) return;
   showColumnTitle(newColumnTitleDraft(state.puzzleId));
   saveColumnTitle();
 }
@@ -1788,9 +1843,9 @@ function nextColumnTitle() {
     showColumnTitle(columnTitleSave.draft);
     return;
   }
-  const current = columnTitlePuzzles.findIndex(({ id }) => id === columnTitleSession.puzzleId);
-  const puzzle = columnTitlePuzzles.find(({ id }) => !columnTitleSave.completed.some(({ puzzleId }) => puzzleId === id))
-    ?? columnTitlePuzzles[(current + 1) % columnTitlePuzzles.length];
+  const current = columnTitleSequence.findIndex(({ id }) => id === columnTitleSession.puzzleId);
+  const puzzle = columnTitleSequence.find(({ id }) => !columnTitleSave.completed.some(({ puzzleId }) => puzzleId === id))
+    ?? columnTitleSequence[(current + 1) % columnTitleSequence.length];
   showColumnTitle(newColumnTitleDraft(puzzle.id));
   saveColumnTitle();
 }
@@ -2047,6 +2102,10 @@ game.addEventListener('input', (event) => {
 });
 
 game.addEventListener('change', (event) => {
+  if (event.target.matches('select[data-three-column-slot]')) {
+    selectThreeColumn(Number(event.target.dataset.threeColumnSlot), event.target.value);
+    return;
+  }
   if (event.target.matches('select[data-missing-page-row]')) {
     assignMissingPage(Number(event.target.dataset.missingPageRow), event.target.value);
     return;

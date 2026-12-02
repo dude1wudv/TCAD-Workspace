@@ -1,6 +1,4 @@
-import { rechecks } from './recheck.js';
-
-const conditions = rechecks[0].experiments;
+import { columnTitleReference, decodeThreeColumnDraft, threeColumnPuzzle, validThreeColumnFiling } from './three-column.js';
 const cases = [
   { id: 'mixed', title: { zh: '远近与强弱', en: 'Distance and strength' }, conditions: ['near-low', 'far-high'], order: 'reverse' },
   { id: 'position', title: { zh: '同强度对照', en: 'Same-strength comparison' }, conditions: ['near-low', 'far-low'], order: 'forward' },
@@ -8,11 +6,7 @@ const cases = [
 
 export const columnTitlePuzzles = cases.map(({ id, title, conditions: ids, order }) => ({
   id, title, order,
-  columns: ids.map((condition) => conditions.find(({ id }) => id === condition).label),
-  records: rechecks.map(({ id, title, experiments }) => ({
-    id, title,
-    readings: ids.map((condition) => experiments.find(({ id }) => id === condition).reading),
-  })),
+  ...columnTitleReference(ids),
 }));
 
 export function columnTitleEvidence(puzzleId, recordId) {
@@ -25,6 +19,7 @@ export function columnTitleEvidence(puzzleId, recordId) {
 }
 
 function decodeDraft(draft) {
+  if (draft?.puzzleId === threeColumnPuzzle.id) return decodeThreeColumnDraft(draft);
   const puzzle = columnTitlePuzzles.find(({ id }) => id === draft?.puzzleId);
   if (!puzzle || typeof draft.opened !== 'boolean') return null;
   const { puzzleId, selected, opened, order } = draft;
@@ -44,10 +39,13 @@ export function decodeColumnTitle(raw) {
   const completed = new Map();
   if (Array.isArray(value?.completed)) {
     for (const saved of value.completed) {
-      if (!columnTitleEvidence(saved?.puzzleId, saved?.recordId)?.decisive) continue;
-      const { puzzleId, recordId } = saved;
+      const puzzleId = saved?.puzzleId;
+      const filing = puzzleId === threeColumnPuzzle.id
+        ? validThreeColumnFiling(saved.recordIds) && { puzzleId, recordIds: saved.recordIds }
+        : columnTitleEvidence(puzzleId, saved?.recordId)?.decisive && { puzzleId, recordId: saved.recordId };
+      if (!filing) continue;
       completed.delete(puzzleId);
-      completed.set(puzzleId, { puzzleId, recordId });
+      completed.set(puzzleId, filing);
     }
   }
   return { draft: decodeDraft(value?.draft), completed: [...completed.values()] };

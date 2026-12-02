@@ -1,10 +1,11 @@
 import { columnTitleEvidence, columnTitlePuzzles } from './column-title.js';
+import { threeColumnPuzzle } from './three-column.js';
 
 const orders = ['forward', 'reverse'];
 const copy = {
   zh: {
     title: '找回列标题', back: '盲样复核',
-    ready: '支线 · 查一条记录，找回左右列标题', draft: '有草稿 · 继续核对', complete: '已归档 · 回看最近一份',
+    ready: '支线 · 查一条记录，找回左右列标题', draft: '有草稿 · 继续核对', complete: '已归档 · 回看最近一份', advanced: '第三份可查阅 · 三列，两次查阅',
     matrix: '条件矩阵', sample: '样本', sealed: '封存记录',
     instructions: '同一份档案的三条记录共用一套列顺序。每次只能查阅一条记录，先选样本，再查阅。', reveal: '查阅选中的记录',
     opened: (sample) => `已查阅 · ${sample}`, left: '左列', right: '右列',
@@ -19,7 +20,7 @@ const copy = {
   },
   en: {
     title: 'Restore column titles', back: 'Blind review',
-    ready: 'Side activity · Read one record to recover its column titles', draft: 'Draft · Continue matching', complete: 'Filed · View the latest record',
+    ready: 'Side activity · Read one record to recover its column titles', draft: 'Draft · Continue matching', complete: 'Filed · View the latest record', advanced: 'Third puzzle available · Three columns, two records',
     matrix: 'Condition matrix', sample: 'Sample', sealed: 'Sealed records',
     instructions: 'All three records in this file share the same column order. You can open only one per attempt. Select a sample, then open its record.', reveal: 'Open selected record',
     opened: (sample) => `Opened · ${sample}`, left: 'Left column', right: 'Right column',
@@ -34,10 +35,16 @@ const copy = {
   },
 };
 
-export function columnTitleEntryHtml(progress, lang) {
+function threeColumnNext({ completed }) {
+  return columnTitlePuzzles.every(({ id }) => completed.some(({ puzzleId }) => puzzleId === id))
+    && !completed.some(({ puzzleId }) => puzzleId === threeColumnPuzzle.id);
+}
+
+export function columnTitleEntryHtml(progress, save, lang) {
   const c = copy[lang];
+  const status = progress === 'complete' && threeColumnNext(save) ? 'advanced' : progress;
   return `<button class="file column-title-entry" id="column-title-entry" type="button" data-action="column-title-open">
-    <span class="file-copy"><strong>${c.title}</strong><small${progress === 'draft' ? ' class="file-draft"' : ''}>${c[progress]}</small></span>
+    <span class="file-copy"><strong>${c.title}</strong><small${progress === 'draft' ? ' class="file-draft"' : ''}>${c[status]}</small></span>
     <span class="file-arrow" aria-hidden="true">↗</span>
   </button>`;
 }
@@ -94,6 +101,7 @@ export function columnTitleHtml(state, save, lang) {
   const evidence = opened ? columnTitleEvidence(puzzleId, selected) : null;
   const sample = opened ? puzzle.records.find(({ id }) => id === selected).title[lang] : '';
   const filedColumns = filed && puzzle.order === 'reverse' ? [columns[1], columns[0]] : columns;
+  const nextLabel = save.draft ? c.resume : threeColumnNext(save) ? threeColumnPuzzle.title[lang] : c.next;
 
   return `<div class="column-title" data-column-title-puzzle="${puzzleId}">
     <div class="lab-heading">
@@ -109,7 +117,7 @@ export function columnTitleHtml(state, save, lang) {
       ${evidence ? `<section class="panel column-title-workbench" aria-labelledby="column-title-evidence-title">
         ${readingHtml(evidence, sample, filed, c)}
         ${filed ? `<div class="decision pass" id="column-title-outcome" tabindex="-1"><h3>${c.filed}</h3><p>${c.result(sample, evidence.readings, filedColumns)}</p></div>
-          <button class="button primary" type="button" data-action="column-title-next">${save.draft ? c.resume : c.next}</button>`
+          <button class="button primary" type="button" data-action="column-title-next">${nextLabel}</button>`
           : evidence.decisive ? orderHtml(headings, state, c)
             : `<button class="button primary" type="button" data-action="column-title-retry">${c.retry}</button>`}
       </section>` : sealedHtml(puzzle.records, selected, c, lang)}
