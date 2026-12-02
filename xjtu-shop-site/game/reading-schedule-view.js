@@ -24,6 +24,7 @@ const copy = {
     missing: '读数还不够。按两份样本下方的提示补齐 0 和 1。',
     edit: '沿用排程调整',
     restart: '重新排程',
+    alignment: '进入波形对齐台',
   },
   en: {
     title: 'Reading schedule',
@@ -48,6 +49,7 @@ const copy = {
     missing: 'More readings are needed. Follow the notes below to capture a 0 and a 1 for both samples.',
     edit: 'Adjust this schedule',
     restart: 'Plan a new schedule',
+    alignment: 'Open wave alignment',
   },
 };
 
@@ -113,7 +115,8 @@ function evidenceHtml({ intervals, outcome }, c) {
       ${intervalHtml('b', intervals.b, c)}
     </div>
     <div class="schedule-toolbar">
-      <button class="button primary" type="button" data-action="${proved ? 'schedule-restart' : 'schedule-edit'}">${proved ? c.restart : c.edit}</button>
+      ${proved ? `<button class="button primary" type="button" data-action="wave-open">${c.alignment}</button>` : ''}
+      <button class="button ${proved ? 'ghost' : 'primary'}" type="button" data-action="${proved ? 'schedule-restart' : 'schedule-edit'}">${proved ? c.restart : c.edit}</button>
     </div>
   </section>`;
 }

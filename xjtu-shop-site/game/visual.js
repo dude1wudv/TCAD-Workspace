@@ -2,7 +2,7 @@ export const points = { near: [.55, .53], far: [.71, .35] };
 
 const impactAnimations = new WeakMap();
 
-function prepareCanvas(canvas) {
+export function prepareCanvas(canvas) {
   const { width, height } = canvas.getBoundingClientRect();
   const context = canvas.getContext('2d');
   if (!context) return null;

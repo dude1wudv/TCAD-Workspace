@@ -17,6 +17,9 @@ import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, 
 import { reviewNotebookHtml, reviewNotebookMessage } from './review-notebook.js';
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
+import { canFileWaveAlignment, canPinWaveReading, waveAlignedOffset, waveOffsetBounds, waveProbeBounds, waveReadPoints } from './wave-alignment.js';
+import { drawWaveAlignment } from './wave-alignment-plot.js';
+import { syncWaveAlignment, waveAlignmentEntryHtml, waveAlignmentHtml } from './wave-alignment-view.js';
 import { getWeeklyChallenge, getWeeklyHypotheses, getWeeklyResult } from './weekly.js';
 import { decodeWeeklyDraft, encodeWeeklyDraft } from './weekly-draft.js';
 import { weeklyReplayResultHtml } from './weekly-replay.js';
@@ -147,6 +150,7 @@ const settings = {
   progress: 'flip-archive-progress-v1',
   readTimePractice: 'flip-archive-read-time-practice-v1',
   readingSchedule: 'flip-archive-reading-schedule-v1',
+  waveAlignment: 'flip-archive-wave-alignment-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -215,6 +219,8 @@ let practiceAttempt = null;
 let practiceCompleted = savedPracticeProgress();
 let scheduleRecord = decodeReadingSchedule(stored(settings.readingSchedule));
 let scheduleAttempt = null;
+let waveFiled = stored(settings.waveAlignment) === '1';
+let waveAttempt = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let observer;
@@ -231,6 +237,7 @@ const caseNumber = (index) => String(index + 1).padStart(2, '0');
 const currentCase = () => attempt.finalTest ?? (attempt.review ? rechecks : cases)[attempt.index];
 const readComparisonIndex = cases.findIndex(({ id }) => id === 'early-read');
 const scheduleUnlocked = () => completed > readComparisonIndex && practiceCompleted === readTimeRounds.length;
+const waveUnlocked = () => scheduleUnlocked() && scheduleRecord !== null;
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -378,6 +385,7 @@ function archiveHtml() {
     cases: allDone ? 'complete' : 'ready',
     ...(practiceUnlocked && { practice: practiceCompleted === readTimeRounds.length ? 'complete' : 'ready' }),
     ...(scheduleUnlocked() && { schedule: scheduleRecord ? 'complete' : 'ready' }),
+    ...(waveUnlocked() && { waveAlignment: waveFiled ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -427,6 +435,7 @@ function archiveHtml() {
     ${practiceUnlocked ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
     ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
+    ${waveUnlocked() ? waveAlignmentEntryHtml(waveFiled, lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -721,6 +730,15 @@ function caseHtml(caseFile) {
 
 function redraw(animate) {
   observer?.disconnect();
+  const alignment = game.querySelector('.wave-alignment-canvas');
+  if (alignment) {
+    syncWaveAlignment(game, waveAttempt, lang);
+    const paint = () => drawWaveAlignment(alignment, waveAttempt);
+    paint();
+    observer = new ResizeObserver(paint);
+    observer.observe(alignment);
+    return;
+  }
   const impact = game.querySelector('.impact');
   if (!impact) return;
   const waves = Array.from(game.querySelectorAll('.wave'));
@@ -764,7 +782,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (pairedReviewAttempt) game.innerHTML = pairedReviewHtml(pairedReviewAttempt, lang);
+  if (waveAttempt) game.innerHTML = waveAlignmentHtml(waveAttempt, lang);
+  else if (pairedReviewAttempt) game.innerHTML = pairedReviewHtml(pairedReviewAttempt, lang);
   else if (matrixAttempt) game.innerHTML = conditionGridHtml(matrixAttempt, lang);
   else if (conflictAttempt) game.innerHTML = conflictHtml(conflictAttempt, lang);
   else if (scheduleAttempt) game.innerHTML = readingScheduleHtml(scheduleAttempt, lang);
@@ -780,6 +799,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary',
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
       '#schedule-entry', '#schedule-board-title', '#schedule-outcome',
+      '#wave-alignment-entry', '#wave-align-outcome',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -879,6 +899,60 @@ function runReadingSchedule() {
     play(testAudio);
   }
   render({ focus: '#schedule-outcome' });
+}
+
+function openWaveAlignment(restart = false) {
+  if (!waveUnlocked()) return;
+  const filed = waveFiled && !restart;
+  scheduleAttempt = null;
+  waveAttempt = {
+    offset: filed ? waveAlignedOffset : 0,
+    probe: filed ? waveReadPoints.at(-1) : waveProbeBounds.min,
+    pins: filed ? [...waveReadPoints] : [],
+    filed,
+  };
+  render({ focus: 'h1', top: true });
+}
+
+function updateWaveAlignment() {
+  syncWaveAlignment(game, waveAttempt, lang);
+  drawWaveAlignment(game.querySelector('.wave-alignment-canvas'), waveAttempt);
+}
+
+function moveWaveOffset(value) {
+  const { min, max } = waveOffsetBounds;
+  if (!waveAttempt || waveAttempt.filed || !Number.isInteger(value)
+    || value < min || value > max || value === waveAttempt.offset) return;
+  waveAttempt.offset = value;
+  waveAttempt.probe = waveProbeBounds.min;
+  waveAttempt.pins = [];
+  updateWaveAlignment();
+}
+
+function moveWaveProbe(value) {
+  const { min, max, step } = waveProbeBounds;
+  if (waveAttempt?.offset !== waveAlignedOffset || !Number.isInteger(value / step)
+    || value < min || value > max || value === waveAttempt.probe) return;
+  waveAttempt.probe = value;
+  updateWaveAlignment();
+}
+
+function pinWaveReading() {
+  if (!waveAttempt || !canPinWaveReading(waveAttempt)) return;
+  const { probe, pins } = waveAttempt;
+  pins.push(probe);
+  updateWaveAlignment();
+  const next = pins.length === waveReadPoints.length ? '[data-action="wave-file"]' : '[name="wave-probe"]';
+  game.querySelector(next)?.focus();
+}
+
+function fileWaveAlignment() {
+  if (!waveAttempt || !canFileWaveAlignment(waveAttempt)) return;
+  waveAttempt.filed = true;
+  waveFiled = true;
+  save(settings.waveAlignment, '1');
+  play(closeAudio);
+  render({ focus: '#wave-align-outcome' });
 }
 
 function openMatrix(restart = false) {
@@ -1008,6 +1082,7 @@ function showArchive(reviews = false) {
   conflictAttempt = null;
   practiceAttempt = null;
   scheduleAttempt = null;
+  waveAttempt = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1109,6 +1184,12 @@ function syncSelection() {
   game.querySelector('[data-action="run"]').disabled = !readyToRun();
 }
 
+game.addEventListener('input', (event) => {
+  const { name, value } = event.target;
+  if (name === 'wave-offset') moveWaveOffset(Number(value));
+  if (name === 'wave-probe') moveWaveProbe(Number(value));
+});
+
 game.addEventListener('change', (event) => {
   const { name, value, dataset } = event.target;
   if (name === 'experiment') {
@@ -1196,7 +1277,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1390,6 +1471,28 @@ document.addEventListener('click', (event) => {
       break;
     case 'schedule-restart':
       openReadingSchedule(true);
+      break;
+    case 'wave-open':
+      openWaveAlignment();
+      break;
+    case 'wave-back':
+      waveAttempt = null;
+      render({ focus: '#wave-alignment-entry' });
+      break;
+    case 'wave-offset-step':
+      moveWaveOffset(waveAttempt.offset + Number(value) * waveOffsetBounds.step);
+      break;
+    case 'wave-probe-step':
+      moveWaveProbe(waveAttempt.probe + Number(value) * waveProbeBounds.step);
+      break;
+    case 'wave-pin':
+      pinWaveReading();
+      break;
+    case 'wave-file':
+      fileWaveAlignment();
+      break;
+    case 'wave-restart':
+      openWaveAlignment(true);
       break;
     case 'scope':
       openScope();
