@@ -1,6 +1,8 @@
 const copy = {
   zh: {
     title: '本周双样本', archive: '盲样复核', filed: '本周已归档',
+    resume: '继续本周双样本', draftSelected: '已选实验条件',
+    draftEqual: '读数相同，待换条件', draftMatch: '已有两份读数，待配对',
     history: '往期归档', pastTitle: '往期双样本', pastFiled: '已归档', pastStartDate: '周起始日（UTC）',
     pastIntro: '回看当时选用的实验条件、两份读数和已核对的解释。',
     intro: '两份匿名样本分别符合下列两种解释。用同一个条件各测一次，再根据读数分辨它们。',
@@ -17,6 +19,8 @@ const copy = {
   },
   en: {
     title: 'Weekly sample pair', archive: 'Blind sample review', filed: 'This week is filed',
+    resume: 'Resume weekly sample pair', draftSelected: 'Condition selected',
+    draftEqual: 'Same readings. Try another condition.', draftMatch: 'Two readings ready to match',
     history: 'Past weekly archives', pastTitle: 'Past sample pair', pastFiled: 'Archived', pastStartDate: 'Week start (UTC)',
     pastIntro: 'Review the condition used, both readings, and the confirmed match.',
     intro: 'The two anonymous samples each fit one of the explanations below. Test both under the same condition, then use the readings to tell them apart.',
@@ -33,11 +37,20 @@ const copy = {
   },
 };
 
-export function weeklyEntryHtml({ week }, filed, lang) {
+export function weeklyEntryHtml({ week }, session, lang) {
   const c = copy[lang];
+  const outcome = session?.outcome;
+  const filed = outcome === 'filed';
+  const hasDraft = !filed && Boolean(session?.selected);
+  let status = filed ? c.filed : c.entry;
+  if (hasDraft) {
+    const draftStatuses = { equal: c.draftEqual, compare: c.draftMatch, wrong: c.draftMatch };
+    status = draftStatuses[outcome] ?? c.draftSelected;
+  }
+  const dateLabel = week.replaceAll('-', '-&NoBreak;');
   return `<button class="file weekly-entry" type="button" data-action="weekly-open">
-    <span class="file-copy"><strong>${c.title}</strong><small ${filed ? 'class="file-draft"' : ''}>${filed ? c.filed : c.entry}</small></span>
-    <span class="weekly-date">${week}</span><span class="file-arrow" aria-hidden="true">↗</span>
+    <span class="file-copy"><strong>${hasDraft ? c.resume : c.title}</strong><small${filed || hasDraft ? ' class="file-draft"' : ''}>${status}</small></span>
+    <time class="weekly-date" datetime="${week}">${dateLabel}</time><span class="file-arrow" aria-hidden="true">↗</span>
   </button>`;
 }
 

@@ -7,6 +7,7 @@ import { reviewNotebookHtml, reviewNotebookMessage } from './review-notebook.js'
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
 import { getWeeklyChallenge, getWeeklyHypotheses, getWeeklyResult } from './weekly.js';
+import { decodeWeeklyDraft, encodeWeeklyDraft } from './weekly-draft.js';
 import { weeklyEntryHtml, weeklyHistoryHtml, weeklyHtml } from './weekly-view.js';
 import cover from './assets/cover.webp';
 import bench from './assets/bench.webp';
@@ -135,6 +136,7 @@ const settings = {
   handoff: 'flip-archive-case-handoff-v1',
   finalDraft: 'flip-archive-final-draft-v1',
   weekly: 'flip-archive-weekly-v1',
+  weeklyDraft: 'flip-archive-weekly-draft-v1',
   draft: 'flip-archive-draft-v1',
   sound: 'flip-archive-sound-v1',
 };
@@ -171,6 +173,7 @@ const finalRecords = new Set();
 const unsavedDrafts = new Map();
 const unsavedWeekly = new Map();
 let unsavedFinalDraft;
+let unsavedWeeklyDraft;
 let lang = getLang('zh');
 let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefers-color-scheme: dark)').matches)
   ? 'dark' : 'light';
@@ -210,6 +213,17 @@ function readWeeklyRecord(challenge) {
   const readings = getWeeklyResult(challenge, selected);
   const matches = readings && getWeeklyHypotheses(challenge, readings);
   return matches ? { selected, readings, matches, outcome: 'filed' } : null;
+}
+
+function readCurrentWeekly(challenge) {
+  return readWeeklyRecord(challenge)
+    ?? decodeWeeklyDraft(unsavedWeeklyDraft ?? stored(settings.weeklyDraft), challenge);
+}
+
+function updateWeeklyDraft() {
+  if (weeklyAttempt.challenge.week !== getWeeklyChallenge().week) return;
+  const raw = weeklyAttempt.selected && !weeklyAttempt.matches ? encodeWeeklyDraft(weeklyAttempt) : '';
+  unsavedWeeklyDraft = save(settings.weeklyDraft, raw) ? undefined : raw;
 }
 
 function readPastWeeklyRecord(week, currentWeek) {
@@ -371,7 +385,7 @@ function archiveHtml() {
       <span class="file-arrow" aria-hidden="true">↗</span>
     </button>
     ${finalRecordsHtml()}
-    ${weekly ? weeklyEntryHtml(weekly, Boolean(readWeeklyRecord(weekly)), lang)
+    ${weekly ? weeklyEntryHtml(weekly, readCurrentWeekly(weekly), lang)
       + weeklyHistoryHtml(readWeeklyHistory(weekly.week), weeklyHistoryOpen, lang) : ''}
   </section>` : ''}`;
 }
@@ -743,11 +757,14 @@ function showArchive(reviews = false) {
 function openWeekly(week) {
   if (!weeklyUnlocked()) return;
   const challenge = getWeeklyChallenge();
-  const session = week ? readPastWeeklyRecord(week, challenge.week) : { challenge, ...readWeeklyRecord(challenge) };
+  const session = week ? readPastWeeklyRecord(week, challenge.week) : { challenge, ...readCurrentWeekly(challenge) };
   if (!session) return;
   attempt = null;
   weeklyAttempt = session;
-  render({ focus: 'h1', top: true });
+  let focus = 'h1';
+  if (session.readings && !session.matches) focus = '#weekly-outcome';
+  else if (session.selected && !session.readings) focus = '#weekly-conditions-title';
+  render({ focus, top: focus === 'h1' });
 }
 
 function runWeekly() {
@@ -757,6 +774,7 @@ function runWeekly() {
   if (!readings) return;
   weeklyAttempt.readings = readings;
   weeklyAttempt.outcome = readings[0] === readings[1] ? 'equal' : 'compare';
+  updateWeeklyDraft();
   play(testAudio);
   render({ focus: '#weekly-outcome' });
 }
@@ -775,6 +793,7 @@ function checkWeekly() {
   } else {
     weeklyAttempt.outcome = 'wrong';
   }
+  updateWeeklyDraft();
   render({ focus: '#weekly-outcome' });
 }
 
@@ -857,10 +876,15 @@ game.addEventListener('change', (event) => {
     game.querySelector('[data-action="seal-handoff"]').disabled = false;
   } else if (name === 'weekly-condition') {
     weeklyAttempt.selected = value;
+    updateWeeklyDraft();
     game.querySelector('[data-action="weekly-run"]').disabled = false;
   } else if (name === 'weekly-assignment') {
     weeklyAttempt.assignment = value;
-    game.querySelector('[data-action="weekly-check"]').disabled = false;
+    const correcting = weeklyAttempt.outcome === 'wrong';
+    if (correcting) weeklyAttempt.outcome = 'compare';
+    updateWeeklyDraft();
+    if (correcting) render({ focus: 'input[name="weekly-assignment"]:checked' });
+    else game.querySelector('[data-action="weekly-check"]').disabled = false;
   }
 });
 
@@ -913,6 +937,7 @@ document.addEventListener('click', (event) => {
     case 'weekly-retry':
       if (weeklyAttempt?.outcome === 'equal') {
         weeklyAttempt = { challenge: weeklyAttempt.challenge };
+        updateWeeklyDraft();
         render({ focus: '#weekly-conditions-title' });
       }
       break;
