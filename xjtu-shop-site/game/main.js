@@ -97,6 +97,13 @@ const copy = {
     controls: '运行实验', left: '剩余', test: '次', tests: '次',
     run: '执行所选实验', finished: '两次实验已完成', sealed: '本次实验记录已归档',
     records: '实验记录', noRecords: '执行实验后，读数和波形会收录在这里。',
+    evidenceSummary: '对照摘要', secondCompared: '第 2 次对照第 1 次',
+    incidentCompared: (reading) => `两次实验分别对照原事故（读出 ${reading}）`,
+    hitPresenceChanged: '有无命中不同',
+    sameImpact: '落点相同', changedImpact: '落点变化',
+    samePower: '强度相同', changedPower: '强度变化',
+    sameTime: '读取时刻相同', changedTime: '读取时刻变化',
+    readingsDiffer: '读数不同', readingsMatch: '读数相同',
     wave: '示意波形', reset: '重试本案', advisor: '研究助手',
     readTimes: '读数时刻对照', revisitReadTimes: '复看第二案波形', schematicTime: '示意时间 →',
     sourceAudit: '追查这组读数的来源',
@@ -156,6 +163,13 @@ const copy = {
     controls: 'Run a test', left: 'Remaining', test: 'test', tests: 'tests',
     run: 'Run selected test', finished: 'Both tests complete', sealed: 'Test records archived',
     records: 'Test records', noRecords: 'Readings and waveforms appear here after each test.',
+    evidenceSummary: 'Comparison summary', secondCompared: 'Test 2 compared with test 1',
+    incidentCompared: (reading) => `Each test compared with the incident (read ${reading})`,
+    hitPresenceChanged: 'Hit vs. no hit',
+    sameImpact: 'Same location', changedImpact: 'Location changed',
+    samePower: 'Same strength', changedPower: 'Strength changed',
+    sameTime: 'Same read time', changedTime: 'Read time changed',
+    readingsDiffer: 'Readings differ', readingsMatch: 'Readings match',
     wave: 'Illustrative waveform', reset: 'Retry this case', advisor: 'Research assistant',
     readTimes: 'Compare read times', revisitReadTimes: 'Revisit the case two waveform', schematicTime: 'Illustrative time →',
     sourceAudit: 'Trace these readings',
@@ -810,6 +824,35 @@ function recordHtml(record) {
   </article>`;
 }
 
+function evidenceComparisonHtml(baseline, record) {
+  const twoHits = baseline.impact !== 'none' && record.impact !== 'none';
+  const labels = [
+    baseline.sample === record.sample ? 'sameTime' : 'changedTime',
+    baseline.reading === record.reading ? 'readingsMatch' : 'readingsDiffer',
+  ];
+  if (twoHits) {
+    labels.unshift(
+      baseline.impact === record.impact ? 'sameImpact' : 'changedImpact',
+      baseline.power === record.power ? 'samePower' : 'changedPower',
+    );
+  } else {
+    labels.unshift('hitPresenceChanged');
+  }
+  return `<ul>${labels.map((label) => `<li>${t(label)}</li>`).join('')}</ul>`;
+}
+
+function evidenceSummaryHtml(records, baseline) {
+  const [first, second] = records;
+  return `<section class="evidence-summary" aria-labelledby="evidence-summary-title">
+    <h3 id="evidence-summary-title">${t('evidenceSummary')}</h3>
+    <p>${baseline ? t('incidentCompared')(baseline.reading) : t('secondCompared')}</p>
+    ${baseline ? records.map((record) => `<div class="evidence-summary-entry">
+      <h4>${text(record.label)}</h4>
+      ${evidenceComparisonHtml(baseline, record)}
+    </div>`).join('') : evidenceComparisonHtml(first, second)}
+  </section>`;
+}
+
 function recordsHtml() {
   const { incident } = currentCase();
   return `<section class="panel records" aria-labelledby="records-title">
@@ -917,6 +960,7 @@ function verdictHtml(caseFile) {
 
   return `<section class="panel verdict" aria-labelledby="verdict-title">
     <div class="panel-heading"><h2 id="verdict-title" tabindex="-1">${t('verdict')}</h2></div>
+    ${!review && canAnswer ? evidenceSummaryHtml(records, caseFile === handoffCase ? handoffBaseline : null) : ''}
     ${review && records.length ? comparisonHtml(caseFile.incident, records) : ''}
     ${review ? reviewPredictionFeedbackHtml(attempt, lang) : ''}
     ${review && canAnswer ? reviewNotebookHtml(caseFile, attempt, lang) : ''}

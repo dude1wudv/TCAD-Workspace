@@ -470,6 +470,35 @@ a.archive-stage:hover { background: var(--surface); }
 .record-meta, .record small { font-size: .73rem; color: var(--muted); }
 .record .wave { margin-top: 3px; display: block; width: 100%; height: 55px; background: var(--quiet); border-radius: 3px; }
 .empty-records { max-inline-size: 55ch; color: var(--muted); font-size: .9rem; line-height: 1.55; }
+.evidence-summary {
+  margin-block-end: 16px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--line);
+}
+.evidence-summary h3 { inline-size: fit-content; font-size: .92rem; }
+.evidence-summary p { color: var(--muted); font-size: .82rem; }
+.evidence-summary-entry {
+  margin-block-start: 12px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--line);
+}
+.evidence-summary-entry h4 { margin: 0; font-size: .84rem; }
+.evidence-summary ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.evidence-summary li {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--quiet);
+  color: var(--ink);
+  font-size: .78rem;
+}
 .decision { margin-bottom: 12px; padding: 12px; border-inline-start: 2px solid var(--accent); background: var(--accent-soft); border-radius: var(--radius-control); }
 .decision.pass { border-color: var(--evidence); background: var(--evidence-bg); }
 .decision h3 { font-size: 1rem; margin-bottom: 4px; }
