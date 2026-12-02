@@ -6,6 +6,8 @@ import { archiveIndexHtml, nextArchiveStage } from './archive-index.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { chargeChoices, decodeChargeWindow, evaluateChargeWindow } from './charge-window.js';
 import { chargeWindowEntryHtml, chargeWindowHtml } from './charge-window-view.js';
+import { canFileChipDefense, chipDefenseCells, chipDefenseEdge, chipDefenseMapIds, chipDefenseMaps, chipDefenseSize, decodeChipDefense } from './chip-defense.js';
+import { chipDefenseEntryHtml, chipDefenseHtml } from './chip-defense-view.js';
 import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
@@ -189,6 +191,7 @@ const settings = {
     exhaust: 'flip-archive-order-trial-exhaust-v1',
   },
   probeCalibration: 'flip-archive-probe-calibration-v1',
+  chipDefense: 'flip-archive-chip-defense-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -281,6 +284,8 @@ const orderTrialRecords = Object.fromEntries(orderTrialCases.map((caseId) =>
 let orderTrialSession = null;
 let probeCalibrationSave = decodeProbeCalibration(stored(settings.probeCalibration));
 let probeCalibrationMode = null;
+const chipDefenseSave = decodeChipDefense(stored(settings.chipDefense));
+let chipDefenseSession = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
@@ -314,6 +319,11 @@ const orderTrialUnlocked = () => pairedProbeUnlocked() && pairedProbeComplete();
 const orderTrialComplete = () => orderTrialCases.every((caseId) => orderTrialRecords[caseId] !== null);
 const probeCalibrationUnlocked = () => orderTrialUnlocked() && orderTrialComplete();
 const probeCalibrationProgress = () => probeCalibrationSave.filed ? 'complete' : probeCalibrationSave.draft ? 'draft' : 'ready';
+const chipDefenseUnlocked = () => completed >= 2;
+const chipDefenseProgress = () => {
+  if (chipDefenseMapIds.every((id) => chipDefenseSave.filed[id] !== null)) return 'complete';
+  return chipDefenseMapIds.some((id) => chipDefenseSave.drafts[id] || chipDefenseSave.filed[id]) ? 'draft' : 'ready';
+};
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -460,6 +470,7 @@ function archiveHtml() {
   const indexProgress = {
     cases: allDone ? 'complete' : 'ready',
     ...(practiceUnlocked && { practice: practiceCompleted === readTimeRounds.length ? 'complete' : 'ready' }),
+    ...(chipDefenseUnlocked() && { chipDefense: chipDefenseProgress() }),
     ...(scheduleUnlocked() && { schedule: scheduleRecord ? 'complete' : 'ready' }),
     ...(waveUnlocked() && { waveAlignment: waveFiled ? 'complete' : 'ready' }),
     ...(repeatTrialsUnlocked() && { repeatTrials: repeatTrialsFiled ? 'complete' : 'ready' }),
@@ -528,6 +539,7 @@ function archiveHtml() {
       </button>`).join('')}</div>
     ${practiceUnlocked ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
     ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
+    ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang) : ''}
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
     ${waveUnlocked() ? waveAlignmentEntryHtml(waveFiled, lang) : ''}
     ${repeatTrialsUnlocked() ? repeatTrialsEntryHtml(repeatTrialsFiled, lang) : ''}
@@ -890,7 +902,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (probeCalibrationMode) {
+  if (chipDefenseSession) game.innerHTML = chipDefenseHtml(chipDefenseSession, chipDefenseSave, lang);
+  else if (probeCalibrationMode) {
     const { draft, filed } = probeCalibrationSave;
     const activeDraft = probeCalibrationMode === 'work' ? draft ?? createProbeCalibration() : draft;
     game.innerHTML = probeCalibrationHtml({ draft: activeDraft, filed }, probeCalibrationMode, lang);
@@ -932,6 +945,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#paired-probe-entry', '#paired-probe-outcome',
       '#order-trial-entry', '#order-trial-result', '#order-trial-evidence', '#order-trial-outcome',
       '#probe-calibration-entry', '#probe-calibration-evidence', '#probe-calibration-outcome',
+      '#chip-defense-entry', '#chip-defense-results', '#chip-defense-outcome',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1479,6 +1493,123 @@ function showProbeCalibration(mode) {
   else render({ focus: 'h1', top: true });
 }
 
+function createChipDefenseSession(mapId, mode = 'resume') {
+  const { drafts, filed: records } = chipDefenseSave;
+  const draft = drafts[mapId];
+  const record = records[mapId];
+  const filed = mode === 'saved' || (mode === 'resume' && !draft && record !== null);
+  return {
+    mapId,
+    edges: filed ? record : draft?.edges ?? [],
+    reviewed: filed || (draft?.reviewed ?? false),
+    first: null,
+    cursor: chipDefenseCells[0],
+    warning: null,
+    filed,
+  };
+}
+
+function openChipDefense() {
+  if (!chipDefenseUnlocked()) return;
+  const mapId = chipDefenseMapIds.find((id) => chipDefenseSave.filed[id] === null)
+    ?? chipDefenseMapIds.find((id) => chipDefenseSave.drafts[id] !== null) ?? chipDefenseMapIds[0];
+  chipDefenseSession = createChipDefenseSession(mapId);
+  render({ focus: 'h1', top: true });
+}
+
+function switchChipDefense(mapId) {
+  if (!chipDefenseSession || !chipDefenseMapIds.includes(mapId) || chipDefenseSession.mapId === mapId) return;
+  if (mapId === 'coverage' && chipDefenseSave.filed.shared === null) return;
+  chipDefenseSession = createChipDefenseSession(mapId);
+  render({ focus: `[data-action="chip-defense-switch"][data-value="${mapId}"]`, top: true });
+}
+
+const chipDefenseCellSelector = (cell) => `[data-action="chip-defense-cell"][data-value="${cell}"]`;
+
+function saveChipDefenseDraft() {
+  const { mapId, edges, reviewed } = chipDefenseSession;
+  chipDefenseSave.drafts[mapId] = { edges, reviewed };
+  save(settings.chipDefense, JSON.stringify(chipDefenseSave));
+}
+
+function selectChipDefenseCell(cell) {
+  const state = chipDefenseSession;
+  if (!state || state.filed || !chipDefenseCells.includes(cell)) return;
+  state.cursor = cell;
+  state.warning = null;
+  if (!state.first || state.first === cell) {
+    state.first = state.first === cell ? null : cell;
+  } else {
+    const edge = chipDefenseEdge(state.first, cell);
+    if (!edge) state.warning = 'adjacent';
+    else if (!state.edges.includes(edge) && state.edges.length === chipDefenseMaps[state.mapId].budget) state.warning = 'budget';
+    else {
+      state.edges = state.edges.includes(edge) ? state.edges.filter((item) => item !== edge) : [...state.edges, edge];
+      state.first = null;
+      state.reviewed = false;
+      saveChipDefenseDraft();
+    }
+  }
+  render({ focus: chipDefenseCellSelector(cell) });
+}
+
+function handleChipDefenseKeys(event) {
+  const state = chipDefenseSession;
+  const button = event.target.closest('[data-action="chip-defense-cell"]');
+  if (!state || !button || event.altKey || event.ctrlKey || event.metaKey) return;
+  const cell = button.dataset.value;
+  if (event.key === 'Escape' && state.first) {
+    event.preventDefault();
+    state.first = null;
+    state.warning = null;
+    render({ focus: chipDefenseCellSelector(cell) });
+    return;
+  }
+  const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -chipDefenseSize, ArrowDown: chipDefenseSize }[event.key];
+  if (!offset) return;
+  event.preventDefault();
+  const index = chipDefenseCells.indexOf(cell);
+  const nextIndex = index + offset;
+  const next = chipDefenseCells[nextIndex];
+  if (!next || !chipDefenseEdge(cell, next)) return;
+  const nextButton = game.querySelector(chipDefenseCellSelector(next));
+  state.cursor = next;
+  button.tabIndex = -1;
+  nextButton.tabIndex = 0;
+  nextButton.focus();
+}
+
+function replayChipDefense() {
+  const state = chipDefenseSession;
+  if (!state || state.filed) return;
+  state.first = null;
+  state.warning = null;
+  state.reviewed = true;
+  saveChipDefenseDraft();
+  play(testAudio);
+  render({ focus: '#chip-defense-results' });
+}
+
+function fileChipDefense() {
+  const state = chipDefenseSession;
+  if (!state || state.filed || !state.reviewed || !canFileChipDefense(state.mapId, state.edges)) return;
+  chipDefenseSave.filed[state.mapId] ??= state.edges;
+  chipDefenseSave.drafts[state.mapId] = null;
+  save(settings.chipDefense, JSON.stringify(chipDefenseSave));
+  state.filed = true;
+  state.first = null;
+  state.warning = null;
+  play(closeAudio);
+  render({ focus: '#chip-defense-outcome' });
+}
+
+function showChipDefense(mode) {
+  if (!chipDefenseSession || chipDefenseSave.filed[chipDefenseSession.mapId] === null) return;
+  chipDefenseSession = createChipDefenseSession(chipDefenseSession.mapId, mode);
+  if (mode === 'work') saveChipDefenseDraft();
+  render({ focus: mode === 'saved' ? '#chip-defense-outcome' : chipDefenseCellSelector(chipDefenseSession.cursor), top: mode === 'work' });
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1617,6 +1748,7 @@ function showArchive(reviews = false) {
   pairedProbeSession = null;
   orderTrialSession = null;
   probeCalibrationMode = null;
+  chipDefenseSession = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1717,6 +1849,8 @@ function syncSelection() {
   }
   game.querySelector('[data-action="run"]').disabled = !readyToRun();
 }
+
+game.addEventListener('keydown', handleChipDefenseKeys);
 
 game.addEventListener('input', (event) => {
   const { name, value } = event.target;
@@ -1851,7 +1985,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2245,6 +2379,31 @@ document.addEventListener('click', (event) => {
       break;
     case 'probe-calibration-saved':
       showProbeCalibration('filed');
+      break;
+    case 'chip-defense-open':
+      openChipDefense();
+      break;
+    case 'chip-defense-back':
+      chipDefenseSession = null;
+      render({ focus: '#chip-defense-entry' });
+      break;
+    case 'chip-defense-switch':
+      switchChipDefense(value);
+      break;
+    case 'chip-defense-cell':
+      selectChipDefenseCell(value);
+      break;
+    case 'chip-defense-replay':
+      replayChipDefense();
+      break;
+    case 'chip-defense-file':
+      fileChipDefense();
+      break;
+    case 'chip-defense-restart':
+      showChipDefense('work');
+      break;
+    case 'chip-defense-saved':
+      showChipDefense('saved');
       break;
     case 'scope':
       openScope();

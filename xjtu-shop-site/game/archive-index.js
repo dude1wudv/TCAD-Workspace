@@ -7,6 +7,7 @@ const groups = [
   {
     id: 'evidence', zh: '证据工作台', en: 'Evidence workbench', stages: [
       { key: 'practice', href: '#read-practice-entry', action: 'practice-open', gate: 'secondCase', zh: '读数练习', en: 'Read time practice' },
+      { key: 'chipDefense', href: '#chip-defense-entry', action: 'chip-defense-open', gate: 'secondCase', optional: true, zh: '芯片布防', en: 'Chip defense' },
       { key: 'schedule', href: '#schedule-entry', action: 'schedule-open', after: 'practice', zh: '读数排程', en: 'Reading schedule' },
       { key: 'waveAlignment', href: '#wave-alignment-entry', action: 'wave-open', after: 'schedule', zh: '波形对齐台', en: 'Wave alignment' },
       { key: 'repeatTrials', href: '#repeat-trials-entry', action: 'repeat-trials-open', after: 'waveAlignment', zh: '重复试验', en: 'Repeat trials' },
@@ -43,13 +44,13 @@ const stageByKey = Object.fromEntries(stages.map((stage) => [stage.key, stage]))
 
 const copy = {
   zh: {
-    title: '档案路线', next: '下一步', resume: '续玩', draft: '有草稿', complete: '已完成',
+    title: '档案路线', next: '下一步', resume: '续玩', draft: '有草稿', complete: '已完成', optional: '支线',
     secondCase: '第二案结案后开放', allCases: '三案结案后开放', allReviews: '复核三份盲样后开放',
     after: (name) => `完成「${name}」后开放`,
     future: (count) => `其余 ${count} 个待解锁关卡`,
   },
   en: {
-    title: 'Archive routes', next: 'Next', resume: 'Resume', draft: 'Draft', complete: 'Complete',
+    title: 'Archive routes', next: 'Next', resume: 'Resume', draft: 'Draft', complete: 'Complete', optional: 'Side activity',
     secondCase: 'Opens after case two', allCases: 'Opens after all three cases', allReviews: 'Opens after reviewing all three samples',
     after: (name) => `Opens after ${name}`,
     future: (count) => `${count} more locked activities`,
@@ -60,7 +61,7 @@ export function nextArchiveStage(progress, draftSection) {
   if (draftSection) return stageByKey[draftSection];
   if (progress.cases !== 'complete') return stageByKey.cases;
   return ['weekly', 'final', 'probeCalibration'].map((key) => stageByKey[key]).find(({ key }) => progress[key] === 'draft')
-    ?? stages.find(({ key }) => progress[key] === 'ready');
+    ?? stages.find(({ key, optional }) => !optional && progress[key] === 'ready');
 }
 
 function stageHtml(stage, status, next, lang, c) {
@@ -75,7 +76,8 @@ function stageHtml(stage, status, next, lang, c) {
   return `<li data-archive-stage="${key}"><a class="archive-stage" href="${href}" data-archive-jump>
     <span>${stage[lang]}</span>
     ${next ? `<span class="archive-index-next">${status === 'draft' ? c.resume : c.next}</span>`
-      : status === 'draft' || status === 'complete' ? `<small class="archive-index-status">${c[status]}</small>` : ''}
+      : status === 'draft' || status === 'complete' ? `<small class="archive-index-status">${c[status]}</small>`
+        : stage.optional ? `<small class="archive-index-status">${c.optional}</small>` : ''}
   </a></li>`;
 }
 

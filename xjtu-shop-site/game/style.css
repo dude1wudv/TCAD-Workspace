@@ -174,7 +174,7 @@ a.archive-stage:hover { background: var(--surface); }
   -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .archive-index-future summary:hover { color: var(--ink); }
-:is(#archive-index-label, #archive-title, #read-practice-entry, #schedule-entry, #wave-alignment-entry, #repeat-trials-entry, #read-contrast-entry, #archive-hearing-entry, #model-shift-entry, #holdout-entry, #charge-window-entry, #charge-window-outcome, #spot-review-entry, #paired-probe-entry, #paired-probe-outcome, #order-trial-entry, #probe-calibration-entry, #handoff-title, #condition-entry, #paired-review-entry, #conflict-entry, #rechecks-title, #final-entry, #weekly-entry) {
+:is(#archive-index-label, #archive-title, #read-practice-entry, #chip-defense-entry, #schedule-entry, #wave-alignment-entry, #repeat-trials-entry, #read-contrast-entry, #archive-hearing-entry, #model-shift-entry, #holdout-entry, #charge-window-entry, #charge-window-outcome, #spot-review-entry, #paired-probe-entry, #paired-probe-outcome, #order-trial-entry, #probe-calibration-entry, #handoff-title, #condition-entry, #paired-review-entry, #conflict-entry, #rechecks-title, #final-entry, #weekly-entry) {
   scroll-margin-block-start: 16px;
 }
 .archive { margin-block: 33px 6px; }
@@ -198,13 +198,15 @@ a.archive-stage:hover { background: var(--surface); }
 .rechecks > p { max-width: 62ch; margin: -2px 0 14px; color: var(--muted); font-size: .88rem; }
 .rechecks .files { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .final-entry, .archive .weekly-entry { width: 100%; min-height: 68px; border-block-end: 1px solid var(--line); }
-.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry), .file.condition-entry, .file.paired-review-entry, .file.conflict-entry {
+.archive :is(.read-practice-entry, .chip-defense-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry), .file.condition-entry, .file.paired-review-entry, .file.conflict-entry {
   inline-size: 100%;
   min-block-size: 56px;
   border-block: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry) { border-inline-end: 0; }
+.archive :is(.read-practice-entry, .chip-defense-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry) { border-inline-end: 0; }
+.archive .read-practice-entry + .chip-defense-entry,
+.archive .chip-defense-entry + .schedule-entry,
 .archive .read-practice-entry + .schedule-entry,
 .archive .schedule-entry + .wave-alignment-entry,
 .archive .wave-alignment-entry + .repeat-trials-entry,
@@ -1678,4 +1680,164 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
 
 @media (max-width: 380px) {
   .probe-calibration-actions { flex-direction: column; }
+}
+
+.chip-defense {
+  --chip-case: #2c241e;
+  --chip-die: #3b3028;
+  --chip-stroke: #aa7754;
+  --chip-trace: #d4a37e;
+  --chip-active: #ffe3b8;
+  max-inline-size: 56rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.chip-defense .lab-navigation, .chip-defense-maps, .chip-defense-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+}
+.chip-defense .lab-navigation { justify-content: space-between; }
+.chip-defense-maps { margin-block-end: 12px; }
+.chip-defense-maps p { color: var(--muted); font-size: .82rem; }
+.chip-defense-maps button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.chip-defense-maps button:disabled, .chip-defense-actions button:disabled {
+  color: var(--muted);
+  background: var(--quiet);
+}
+.chip-defense-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.chip-defense-workbench, .chip-defense-notes, .chip-defense-detail { display: grid; gap: 10px; }
+.chip-defense-board-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
+.chip-defense-board-heading > span { color: var(--accent); font: 650 .79rem var(--mono); }
+.chip-defense :is(#chip-defense-instructions, #chip-defense-status, .chip-defense-detail p) { color: var(--muted); font-size: .84rem; }
+.chip-defense #chip-defense-status:empty { display: none; }
+.chip-defense #chip-defense-status.chip-defense-warning { color: var(--accent); font-weight: 650; }
+.chip-defense :is(#chip-defense-board, #chip-defense-results, #chip-defense-outcome) { scroll-margin-block-start: 16px; }
+
+#chip-defense-board {
+  --chip-gap: clamp(18px, 4vw, 24px);
+  position: relative;
+  display: grid;
+  gap: var(--chip-gap);
+  inline-size: min(100%, 25rem);
+  margin-inline: auto;
+  padding: 15px 10px;
+  border: 1px solid var(--chip-stroke);
+  border-radius: 7px;
+  background: linear-gradient(145deg, #392d23, var(--chip-case) 58%, #221c17);
+  box-shadow: inset 0 0 0 3px #241d18, inset 0 0 0 4px #5c4434;
+  isolation: isolate;
+}
+#chip-defense-board::before, #chip-defense-board::after {
+  content: '';
+  position: absolute;
+  inset-inline: 12%;
+  block-size: 3px;
+  background: repeating-linear-gradient(90deg, var(--chip-stroke) 0 3px, transparent 3px 9px);
+  pointer-events: none;
+}
+#chip-defense-board::before { top: 6px; }
+#chip-defense-board::after { bottom: 6px; }
+.chip-defense-row { display: grid; grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: var(--chip-gap); }
+.chip-defense-site { position: relative; }
+.chip-defense-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  min-block-size: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--chip-stroke);
+  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, transparent 0 5px, #c5936d12 5px 6px), var(--chip-die);
+  box-shadow: inset 0 0 0 3px var(--chip-case), inset 0 0 0 4px #5a4636;
+  color: #fff0d9;
+  font: 650 clamp(.75rem, 2.2vw, 1.02rem) var(--mono);
+}
+.chip-defense-cell span { position: absolute; inset: 2px 5px auto auto; color: var(--chip-active); font: 700 .7rem/1 var(--mono); }
+.chip-defense-cell:not([aria-disabled]):is(:hover, [aria-pressed="true"]) { background-color: #594031; }
+.chip-defense-cell[aria-pressed="true"] { border: 2px solid var(--chip-active); }
+.chip-defense-cell[aria-disabled="true"] { cursor: default; }
+.chip-defense-cell:focus-visible { outline: 2px solid var(--chip-active); outline-offset: 2px; z-index: 1; }
+
+.chip-defense-link { position: absolute; pointer-events: none; }
+.chip-defense-link.horizontal { top: 50%; left: 100%; width: var(--chip-gap); height: 0; }
+.chip-defense-link.vertical { top: 100%; left: 50%; width: 0; height: var(--chip-gap); }
+.chip-defense-trace, .chip-defense-swatch {
+  --chip-line-style: solid;
+  color: var(--chip-trace);
+}
+.chip-defense [data-route="2"] { --chip-line-style: dashed; }
+.chip-defense [data-route="3"] { --chip-line-style: dotted; }
+.chip-defense-trace { position: absolute; inset: 0; --chip-line-weight: 2px; }
+.chip-defense-trace[data-track="traveled"] { --chip-line-weight: 4px; color: var(--chip-active); }
+.horizontal > .chip-defense-trace { border-top: var(--chip-line-weight) var(--chip-line-style); transform: translateY(-50%); }
+.vertical > .chip-defense-trace { border-left: var(--chip-line-weight) var(--chip-line-style); transform: translateX(-50%); }
+.chip-defense-trace::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 1px 1px 0 0;
+  background: var(--chip-case);
+}
+.horizontal > .chip-defense-trace::after { top: calc(-3px - var(--chip-line-weight) / 2); right: 3px; rotate: 45deg; }
+.horizontal > .chip-defense-trace[data-reverse]::after { left: 3px; right: auto; rotate: 225deg; }
+.vertical > .chip-defense-trace::after { left: calc(-3px - var(--chip-line-weight) / 2); bottom: 3px; rotate: 135deg; }
+.vertical > .chip-defense-trace[data-reverse]::after { top: 3px; bottom: auto; rotate: 315deg; }
+.chip-defense-shield {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 14px;
+  border-inline: 2px solid var(--chip-active);
+  border-radius: 2px;
+}
+.vertical > .chip-defense-shield { rotate: 90deg; }
+.chip-defense-shield[data-hit] { outline: 1px solid var(--chip-active); outline-offset: 1px; }
+.chip-defense-shared {
+  position: absolute;
+  padding: 0 2px;
+  border-radius: 2px;
+  color: var(--chip-active);
+  background: var(--chip-case);
+  white-space: nowrap;
+  font: 650 8px/1.2 var(--mono);
+}
+.horizontal > .chip-defense-shared { left: 50%; bottom: 8px; transform: translateX(-50%); }
+.vertical > .chip-defense-shared { left: 8px; top: 50%; transform: translateY(-50%); }
+
+.chip-defense-detail + .chip-defense-detail { border-block-start: 1px solid var(--line); padding-block-start: 10px; }
+.chip-defense-detail :is(ol, ul) { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chip-defense-routes > li { display: grid; gap: 2px; font-size: .83rem; }
+.chip-defense-routes strong { display: flex; align-items: center; gap: 8px; }
+.chip-defense-swatch { inline-size: 25px; border-block-start: 2px var(--chip-line-style); color: var(--accent); }
+.chip-defense-coordinates { font: 550 .79rem/1.6 var(--mono); }
+.chip-defense-register { border-block-start: 1px solid var(--line); padding-block-start: 8px; }
+.chip-defense-register h3 { margin-block-end: 4px; font-size: .85rem; }
+.chip-defense-results-list > li {
+  display: grid;
+  gap: 2px;
+  padding: 7px 9px;
+  border-inline-start: 2px solid var(--line);
+  background: var(--quiet);
+  font-size: .83rem;
+}
+.chip-defense-results-list > [data-stopped-at]:not([data-stopped-at=""]) { border-inline-start-color: var(--accent); }
+.chip-defense-results-list small { color: var(--muted); }
+.chip-defense-outcome h2 { color: var(--accent); }
+
+@media (max-width: 680px) {
+  .chip-defense-layout { grid-template-columns: minmax(0, 1fr); }
+  .chip-defense :is(.chip-defense-workbench, .chip-defense-notes) { padding: 12px; }
 }
