@@ -354,6 +354,49 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .weekly-matches li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 6px 0; border-block-end: 1px solid var(--line); }
 .weekly-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .weekly-actions .button { min-inline-size: 0; text-align: center; }
+.weekly-replay {
+  margin-block-start: 12px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.weekly-replay > summary {
+  min-block-size: 44px;
+  padding: 11px 10px;
+  background: var(--quiet);
+  font-size: .87rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.weekly-replay > summary::marker, .weekly-replay > summary:hover { color: var(--accent); }
+.weekly-replay-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  column-gap: 16px;
+  align-items: start;
+  padding-block: 10px;
+  font-size: .84rem;
+}
+.weekly-replay-content > p { grid-column: 1 / -1; margin-block-end: 8px; color: var(--muted); }
+.weekly-replay-content legend { margin-block-end: 6px; padding: 0; font-weight: 650; }
+.weekly-replay-outcome { color: var(--muted); }
+.weekly-replay-outcome:not(:empty) { margin-block-end: 4px; }
+.weekly-replay-readings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.weekly-replay-readings > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding-block: 6px;
+  border-block-start: 1px solid var(--line);
+}
+.weekly-replay-bit { font: 650 .95rem var(--mono); }
 
 .read-comparison { margin: 16px 0; padding-top: 12px; border-block-start: 1px solid var(--line); }
 .read-comparison h3 { margin: 0 0 9px; font: 650 1.18rem var(--serif); }
@@ -423,6 +466,8 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
   #weekly-history-summary { padding-inline: 9px; }
   .lab { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'board' 'controls' 'records' 'verdict'; gap: 10px; }
   .weekly-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .weekly-replay-content { grid-template-columns: minmax(0, 1fr); }
+  #weekly-replay-result:not(:empty) { margin-block-start: 8px; }
   .lab-column { display: contents; }
   .workbench { grid-area: board; }
   .controls { grid-area: controls; }

@@ -1,3 +1,5 @@
+import { weeklyReplayHtml } from './weekly-replay.js';
+
 const copy = {
   zh: {
     title: '本周双样本', archive: '盲样复核', filed: '本周已归档',
@@ -122,5 +124,6 @@ export function weeklyHtml(session, lang) {
           ${canMatch ? `<div class="weekly-actions">${button('weekly-check', c.check, Boolean(assignment))}</div>` : ''}`}
       </section>
     </div>
+    ${matches ? weeklyReplayHtml(session, lang) : ''}
   </div>`;
 }

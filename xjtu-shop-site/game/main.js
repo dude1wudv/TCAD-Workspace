@@ -8,6 +8,7 @@ import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-pre
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
 import { getWeeklyChallenge, getWeeklyHypotheses, getWeeklyResult } from './weekly.js';
 import { decodeWeeklyDraft, encodeWeeklyDraft } from './weekly-draft.js';
+import { weeklyReplayResultHtml } from './weekly-replay.js';
 import { weeklyEntryHtml, weeklyHistoryHtml, weeklyHtml } from './weekly-view.js';
 import cover from './assets/cover.webp';
 import bench from './assets/bench.webp';
@@ -701,6 +702,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (visibleHistory) weeklyHistoryOpen = visibleHistory.open;
   const visibleNotebook = game.querySelector('#review-notebook');
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
+  const visibleReplay = game.querySelector('#weekly-replay');
+  if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
   if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   redraw(animate);
@@ -885,6 +888,9 @@ game.addEventListener('change', (event) => {
     updateWeeklyDraft();
     if (correcting) render({ focus: 'input[name="weekly-assignment"]:checked' });
     else game.querySelector('[data-action="weekly-check"]').disabled = false;
+  } else if (name === 'weekly-replay-condition' && weeklyAttempt?.matches) {
+    weeklyAttempt.replayCondition = value;
+    game.querySelector('#weekly-replay-result').innerHTML = weeklyReplayResultHtml(weeklyAttempt.challenge, value, lang);
   }
 });
 
