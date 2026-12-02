@@ -15,6 +15,8 @@ import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { columnAuditOrders, columnAuditOriginal, columnAuditPuzzle, newColumnAuditDraft } from './column-audit.js';
 import { columnAuditHtml } from './column-audit-view.js';
 import { columnCatalogEntryHtml, columnCatalogHtml } from './column-catalog-view.js';
+import { columnCrossCheckPuzzle, columnCrossCheckReceipts, columnCrossCheckVerdicts, columnCrossCheckVolumes, newColumnCrossCheckDraft, validColumnCrossCheckFiling } from './column-cross-check.js';
+import { columnCrossCheckHtml, columnCrossCheckSourceHtml } from './column-cross-check-view.js';
 import { columnHandoffEvidence, columnHandoffPuzzle, columnHandoffVerdicts, newColumnHandoffDraft, validColumnHandoffFiling } from './column-handoff.js';
 import { columnHandoffHtml } from './column-handoff-view.js';
 import { columnTitleCatalogRows, columnTitleEvidence, columnTitlePuzzles, decodeColumnTitle, nextColumnTitlePuzzle } from './column-title.js';
@@ -306,6 +308,7 @@ let missingPageSession = null;
 const columnTitleSave = decodeColumnTitle(stored(settings.columnTitle));
 let columnTitleSession = null;
 let columnCatalogOpen = false;
+let crossCheckBeforeReview = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
@@ -931,6 +934,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
   if (columnCatalogOpen) {
     game.innerHTML = columnCatalogHtml(columnTitleCatalogRows(columnTitleSave), lang);
+  } else if (columnTitleSession?.puzzleId === columnCrossCheckPuzzle.id) {
+    game.innerHTML = columnCrossCheckHtml(columnTitleSession, columnTitleSave, lang);
   } else if (columnTitleSession?.puzzleId === columnHandoffPuzzle.id) {
     game.innerHTML = columnHandoffHtml(columnTitleSession, columnTitleSave, lang);
   } else if (columnTitleSession?.puzzleId === partialFilingPuzzle.id) {
@@ -965,6 +970,9 @@ function render({ focus, top = false, animate = false } = {}) {
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
+  if (columnTitleSession?.returnTo === 'cross-check') {
+    game.querySelector('.column-title-layout').insertAdjacentHTML('beforebegin', columnCrossCheckSourceHtml(columnTitleSession.puzzleId, lang));
+  }
   redraw(animate);
   if (top) window.scrollTo(0, 0);
   if (focus) {
@@ -989,12 +997,14 @@ function render({ focus, top = false, animate = false } = {}) {
       '#chip-defense-entry', '#chip-defense-results', '#chip-defense-outcome',
       '#missing-page-entry', '#missing-page-feedback', '#missing-page-outcome',
       '#column-title-entry', '#column-catalog-entry', '#column-title-evidence', '#column-title-feedback', '#column-title-outcome',
+      '#column-cross-check-source',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
     ].includes(focus);
     const catalogRowAction = focus.startsWith('[data-action="column-catalog-open"]') || focus.startsWith('[data-action="column-catalog-filed"]');
-    document.querySelector(focus)?.focus({ preventScroll: !scrollToResult && !catalogRowAction });
+    const crossCheckSourceAction = focus.startsWith('[data-action="column-cross-check-review"]');
+    document.querySelector(focus)?.focus({ preventScroll: !scrollToResult && !catalogRowAction && !crossCheckSourceAction });
   }
 }
 
@@ -1726,6 +1736,7 @@ function nextMissingPage() {
 }
 
 function newColumnTitleDraft(puzzleId) {
+  if (puzzleId === columnCrossCheckPuzzle.id) return newColumnCrossCheckDraft();
   if (puzzleId === columnHandoffPuzzle.id) return newColumnHandoffDraft();
   if (puzzleId === partialFilingPuzzle.id) return newPartialFilingDraft();
   if (puzzleId === columnAuditPuzzle.id) return newColumnAuditDraft();
@@ -1733,34 +1744,35 @@ function newColumnTitleDraft(puzzleId) {
   return { puzzleId, selected: null, opened: false, order: null };
 }
 
-function showColumnTitle(draft, filed = false, catalogReturn = false) {
+function showColumnTitle(draft, filed = false, returnTo = null) {
   missingPageSession = null;
   columnCatalogOpen = false;
-  columnTitleSession = { ...draft, checked: false, filed, catalogReturn, swap: null };
-  render({ focus: filed ? '#column-title-outcome' : 'h1', top: !filed });
+  columnTitleSession = { ...draft, checked: false, filed, returnTo, swap: null };
+  const focus = returnTo === 'cross-check' ? '#column-cross-check-source' : filed ? '#column-title-outcome' : 'h1';
+  render({ focus, top: !filed });
 }
 
-function showSavedColumnTitle(saved = columnTitleSave.completed.at(-1), catalogReturn = false) {
+function showSavedColumnTitle(saved = columnTitleSave.completed.at(-1), returnTo = null) {
   if (!saved) return;
-  if (saved.puzzleId === columnHandoffPuzzle.id) {
-    showColumnTitle(saved, true, catalogReturn);
+  if ([columnHandoffPuzzle.id, columnCrossCheckPuzzle.id].includes(saved.puzzleId)) {
+    showColumnTitle(saved, true, returnTo);
     return;
   }
   if (saved.puzzleId === partialFilingPuzzle.id) {
-    showColumnTitle({ ...newPartialFilingDraft(), order: saved.order }, true, catalogReturn);
+    showColumnTitle({ ...newPartialFilingDraft(), order: saved.order }, true, returnTo);
     return;
   }
   if (saved.puzzleId === columnAuditPuzzle.id) {
-    showColumnTitle({ ...newColumnAuditDraft(), selected: saved.recordId, opened: true, order: columnAuditPuzzle.answer }, true, catalogReturn);
+    showColumnTitle({ ...newColumnAuditDraft(), selected: saved.recordId, opened: true, order: columnAuditPuzzle.answer }, true, returnTo);
     return;
   }
   const threeColumn = getThreeColumnPuzzle(saved.puzzleId);
   if (threeColumn) {
-    showColumnTitle({ ...newThreeColumnDraft(threeColumn.id), opened: saved.recordIds, order: threeColumn.answer }, true, catalogReturn);
+    showColumnTitle({ ...newThreeColumnDraft(threeColumn.id), opened: saved.recordIds, order: threeColumn.answer }, true, returnTo);
     return;
   }
   const puzzle = columnTitlePuzzles.find(({ id }) => id === saved.puzzleId);
-  showColumnTitle({ puzzleId: puzzle.id, selected: saved.recordId, opened: true, order: puzzle.order }, true, catalogReturn);
+  showColumnTitle({ puzzleId: puzzle.id, selected: saved.recordId, opened: true, order: puzzle.order }, true, returnTo);
 }
 
 function openColumnTitle() {
@@ -1775,6 +1787,7 @@ function openColumnCatalog(puzzleId) {
   const action = fromSavedCopy ? 'column-catalog-filed' : 'column-catalog-open';
   missingPageSession = null;
   columnTitleSession = null;
+  crossCheckBeforeReview = null;
   columnCatalogOpen = true;
   render({
     focus: puzzleId ? `[data-action="${action}"][data-value="${puzzleId}"]` : 'h1',
@@ -1788,19 +1801,51 @@ function openColumnCatalogPuzzle(puzzleId, reviewFiling = false) {
   if (!row || row.status === 'locked') return;
   if (reviewFiling || row.status === 'filed') {
     if (!row.hasFiling) return;
-    showSavedColumnTitle(columnTitleSave.completed.find((saved) => saved.puzzleId === puzzleId), true);
+    showSavedColumnTitle(columnTitleSave.completed.find((saved) => saved.puzzleId === puzzleId), 'catalog');
   } else {
     const draft = row.status === 'draft' ? columnTitleSave.draft : newColumnTitleDraft(puzzleId);
-    showColumnTitle(draft, false, true);
+    showColumnTitle(draft, false, 'catalog');
     if (row.status === 'ready') saveColumnTitle();
   }
 }
 
 function saveColumnTitle() {
-  const { puzzleId, selected, opened, order, filed, verdictId, evidenceId } = columnTitleSession;
-  const draft = puzzleId === columnHandoffPuzzle.id ? { puzzleId, verdictId, evidenceId } : { puzzleId, selected, opened, order };
+  const { puzzleId, selected, opened, order, filed, verdictId, evidenceId, reviewed, receiptId } = columnTitleSession;
+  let draft = { puzzleId, selected, opened, order };
+  if (puzzleId === columnHandoffPuzzle.id) draft = { puzzleId, verdictId, evidenceId };
+  if (puzzleId === columnCrossCheckPuzzle.id) draft = { puzzleId, reviewed, receiptId, verdictId };
   columnTitleSave.draft = filed ? null : draft;
   save(settings.columnTitle, JSON.stringify(columnTitleSave));
+}
+
+function reviewColumnCrossCheckVolume(puzzleId) {
+  const state = columnTitleSession;
+  if (state?.puzzleId !== columnCrossCheckPuzzle.id || !columnCrossCheckVolumes.includes(puzzleId)) return;
+  const saved = columnTitleSave.completed.find((filing) => filing.puzzleId === puzzleId);
+  if (!saved) return;
+  if (!state.filed && !state.reviewed.includes(puzzleId)) {
+    state.reviewed = [...state.reviewed, puzzleId];
+    saveColumnTitle();
+  }
+  crossCheckBeforeReview = state;
+  showSavedColumnTitle(saved, 'cross-check');
+}
+
+function returnFromColumnCrossCheckVolume() {
+  const { puzzleId } = columnTitleSession;
+  columnTitleSession = crossCheckBeforeReview;
+  crossCheckBeforeReview = null;
+  render({ focus: `[data-action="column-cross-check-review"][data-value="${puzzleId}"]` });
+}
+
+function selectColumnCrossCheck(field, options, action, value) {
+  const state = columnTitleSession;
+  if (state?.puzzleId !== columnCrossCheckPuzzle.id || state.filed ||
+      state.reviewed.length !== columnCrossCheckVolumes.length || !options.includes(value)) return;
+  state[field] = value;
+  state.checked = false;
+  saveColumnTitle();
+  render({ focus: `[data-action="${action}"][data-value="${value}"]` });
 }
 
 function selectColumnHandoff(field, options, action, value) {
@@ -1880,10 +1925,15 @@ function submitColumnTitle() {
   const state = columnTitleSession;
   if (!state || state.filed) return;
   const { puzzleId, order } = state;
-  if (puzzleId !== columnHandoffPuzzle.id && !state.opened) return;
+  if (!state.opened && puzzleId !== columnHandoffPuzzle.id && puzzleId !== columnCrossCheckPuzzle.id) return;
   let filing;
   let matches;
-  if (puzzleId === columnHandoffPuzzle.id) {
+  if (puzzleId === columnCrossCheckPuzzle.id) {
+    const { reviewed, receiptId, verdictId } = state;
+    if (!receiptId || !verdictId) return;
+    filing = { puzzleId, reviewed, receiptId, verdictId };
+    matches = validColumnCrossCheckFiling(filing);
+  } else if (puzzleId === columnHandoffPuzzle.id) {
     const { verdictId, evidenceId } = state;
     if (!verdictId || !evidenceId) return;
     matches = validColumnHandoffFiling(verdictId, evidenceId);
@@ -1924,12 +1974,12 @@ function retryColumnTitle() {
   } else if (state.puzzleId === columnAuditPuzzle.id) {
     if (columnAuditOrders(state.selected).length === 1) return;
   } else if (columnTitleEvidence(state.puzzleId, state.selected).decisive) return;
-  showColumnTitle(newColumnTitleDraft(state.puzzleId), false, state.catalogReturn);
+  showColumnTitle(newColumnTitleDraft(state.puzzleId), false, state.returnTo);
   saveColumnTitle();
 }
 
 function nextColumnTitle() {
-  if (!columnTitleSession?.filed || columnTitleSession.catalogReturn) return;
+  if (!columnTitleSession?.filed || columnTitleSession.returnTo) return;
   if (columnTitleSave.draft) {
     showColumnTitle(columnTitleSave.draft);
     return;
@@ -2081,6 +2131,7 @@ function showArchive(reviews = false) {
   missingPageSession = null;
   columnTitleSession = null;
   columnCatalogOpen = false;
+  crossCheckBeforeReview = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -2776,7 +2827,8 @@ document.addEventListener('click', (event) => {
       openColumnCatalogPuzzle(value, action === 'column-catalog-filed');
       break;
     case 'column-title-back':
-      if (columnTitleSession?.catalogReturn) openColumnCatalog(columnTitleSession.puzzleId);
+      if (columnTitleSession?.returnTo === 'cross-check') returnFromColumnCrossCheckVolume();
+      else if (columnTitleSession?.returnTo === 'catalog') openColumnCatalog(columnTitleSession.puzzleId);
       else {
         columnTitleSession = null;
         render({ focus: '#column-title-entry' });
@@ -2796,6 +2848,15 @@ document.addEventListener('click', (event) => {
       break;
     case 'column-handoff-evidence':
       selectColumnHandoff('evidenceId', columnHandoffEvidence, action, value);
+      break;
+    case 'column-cross-check-review':
+      reviewColumnCrossCheckVolume(value);
+      break;
+    case 'column-cross-check-receipt':
+      selectColumnCrossCheck('receiptId', columnCrossCheckReceipts.map(({ id }) => id), action, value);
+      break;
+    case 'column-cross-check-verdict':
+      selectColumnCrossCheck('verdictId', columnCrossCheckVerdicts, action, value);
       break;
     case 'column-title-submit':
       submitColumnTitle();

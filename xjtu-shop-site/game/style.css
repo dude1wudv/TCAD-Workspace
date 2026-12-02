@@ -2097,6 +2097,35 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
 .column-handoff-choices > .button { justify-content: start; min-width: 0; text-align: start; }
 .column-handoff .decision h2 { margin-block-end: 4px; }
 
+.column-cross-check-controls { display: grid; gap: 6px; }
+.column-cross-check-controls > .button {
+  justify-content: start;
+  min-width: 0;
+  text-align: start;
+}
+.column-cross-check-controls > .button small { margin-inline-start: auto; color: var(--muted); }
+.column-cross-check-controls > .button:disabled { background: var(--quiet); color: var(--muted); }
+.column-cross-check .decision h2 { margin-block-end: 4px; }
+.column-cross-check .decision p + p { margin-block-start: 6px; }
+
+.column-cross-check-source {
+  display: grid;
+  gap: 6px;
+  margin-block-end: 14px;
+  background: var(--quiet);
+  font-size: .88rem;
+}
+.column-cross-check-source bdi { color: var(--ink); font: 650 .88rem var(--mono); white-space: nowrap; }
+.column-cross-check-receipts { margin: 0; padding: 0; list-style: none; }
+.column-cross-check-receipts > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  padding-block: 7px;
+  border-block-start: 1px solid var(--line);
+}
+.column-cross-check-receipts > li > p { flex-basis: 100%; }
+
 #column-catalog-entry.file {
   inline-size: 100%;
   min-block-size: 52px;

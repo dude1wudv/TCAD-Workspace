@@ -4,6 +4,7 @@ const orders = ['forward', 'reverse'];
 const copy = {
   zh: {
     title: '找回列标题', back: '盲样复核', catalog: '卷宗目录', backToCatalog: '返回卷宗目录',
+    crossCheck: '跨卷补证', backToCrossCheck: '返回跨卷补证',
     ready: '支线 · 查一条记录，找回左右列标题', draft: '有草稿 · 继续核对', complete: '已归档 · 回看最近一份',
     advanced: (number, title) => `第 ${number} 份待完成 · ${title}`,
     matrix: '条件矩阵', sample: '样本', sealed: '封存记录',
@@ -20,6 +21,7 @@ const copy = {
   },
   en: {
     title: 'Restore column titles', back: 'Blind review', catalog: 'Case catalog', backToCatalog: 'Back to case catalog',
+    crossCheck: 'Cross-file evidence', backToCrossCheck: 'Back to cross-file evidence',
     ready: 'Side activity · Read one record to recover its column titles', draft: 'Draft · Continue matching', complete: 'Filed · View the latest record',
     advanced: (number, title) => `Puzzle ${number} available · ${title}`,
     matrix: 'Condition matrix', sample: 'Sample', sealed: 'Sealed records',
@@ -44,19 +46,22 @@ export function columnTitleNextLabel(save, currentId, lang) {
   return next.id === columnTitlePuzzles[0].id ? c.first : c.next;
 }
 
-export function columnTitleNavigationHtml({ catalogReturn, filed }, save, lang) {
+export function columnTitleNavigationHtml({ returnTo, filed }, save, lang) {
   const c = copy[lang];
-  const shortcuts = catalogReturn ? '' : `
+  const destination = returnTo === 'cross-check' ? c.crossCheck : returnTo === 'catalog' ? c.catalog : c.back;
+  const shortcuts = returnTo ? '' : `
         ${!filed && save.completed.length ? `<button class="text-button" type="button" data-action="column-title-saved">${c.saved}</button>` : ''}
         <button class="text-button" type="button" data-action="column-catalog">${c.catalog}</button>`;
   return `<div class="lab-navigation">
-        <button class="text-button" type="button" data-action="column-title-back">← ${catalogReturn ? c.catalog : c.back}</button>${shortcuts}
+        <button class="text-button" type="button" data-action="column-title-back">← ${destination}</button>${shortcuts}
       </div>`;
 }
 
-export function columnTitleFiledActionHtml({ catalogReturn }, save, currentId, lang) {
-  const action = catalogReturn ? 'column-title-back' : 'column-title-next';
-  const label = catalogReturn ? copy[lang].backToCatalog : columnTitleNextLabel(save, currentId, lang);
+export function columnTitleFiledActionHtml({ returnTo }, save, currentId, lang) {
+  const c = copy[lang];
+  const action = returnTo ? 'column-title-back' : 'column-title-next';
+  const label = returnTo === 'cross-check' ? c.backToCrossCheck
+    : returnTo === 'catalog' ? c.backToCatalog : columnTitleNextLabel(save, currentId, lang);
   return `<button class="button primary" type="button" data-action="${action}">${label}</button>`;
 }
 

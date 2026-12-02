@@ -1,4 +1,5 @@
 import { columnAuditOrders, columnAuditPuzzle, decodeColumnAuditDraft } from './column-audit.js';
+import { columnCrossCheckPuzzle, decodeColumnCrossCheckDraft, validColumnCrossCheckFiling } from './column-cross-check.js';
 import { columnHandoffPuzzle, decodeColumnHandoffDraft, validColumnHandoffFiling } from './column-handoff.js';
 import { decodePartialFilingDraft, partialFilingPuzzle, validPartialFilingOrder } from './partial-filing.js';
 import { columnTitleReference, decodeThreeColumnDraft, getThreeColumnPuzzle, threeColumnPuzzles, validThreeColumnFiling } from './three-column.js';
@@ -12,7 +13,9 @@ export const columnTitlePuzzles = cases.map(({ id, title, conditions: ids, order
   ...columnTitleReference(ids),
 }));
 
-export const columnTitleSequence = [...columnTitlePuzzles, ...threeColumnPuzzles, columnAuditPuzzle, partialFilingPuzzle, columnHandoffPuzzle];
+export const columnTitleSequence = [
+  ...columnTitlePuzzles, ...threeColumnPuzzles, columnAuditPuzzle, partialFilingPuzzle, columnHandoffPuzzle, columnCrossCheckPuzzle,
+];
 
 export function nextColumnTitlePuzzle(completed, currentId) {
   const current = columnTitleSequence.findIndex(({ id }) => id === currentId);
@@ -43,6 +46,7 @@ export function columnTitleEvidence(puzzleId, recordId) {
 }
 
 function decodeDraft(draft) {
+  if (draft?.puzzleId === columnCrossCheckPuzzle.id) return decodeColumnCrossCheckDraft(draft);
   if (draft?.puzzleId === columnHandoffPuzzle.id) return decodeColumnHandoffDraft(draft);
   if (draft?.puzzleId === partialFilingPuzzle.id) return decodePartialFilingDraft(draft);
   if (draft?.puzzleId === columnAuditPuzzle.id) return decodeColumnAuditDraft(draft);
@@ -78,6 +82,9 @@ export function decodeColumnTitle(raw) {
         if (validColumnHandoffFiling(saved.verdictId, saved.evidenceId)) {
           filing = { puzzleId, verdictId: saved.verdictId, evidenceId: saved.evidenceId };
         }
+      } else if (puzzleId === columnCrossCheckPuzzle.id) {
+        const crossCheck = decodeColumnCrossCheckDraft(saved);
+        if (crossCheck && validColumnCrossCheckFiling(crossCheck)) filing = crossCheck;
       } else if (columnTitleEvidence(puzzleId, saved?.recordId)?.decisive) {
         filing = { puzzleId, recordId: saved.recordId };
       }
