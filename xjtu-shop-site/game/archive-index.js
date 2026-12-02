@@ -13,6 +13,7 @@ const groups = [
       { key: 'readContrast', href: '#read-contrast-entry', action: 'read-contrast-open', after: 'repeatTrials', zh: '读时对照', en: 'Read-time comparison' },
       { key: 'archiveHearing', href: '#archive-hearing-entry', action: 'archive-hearing-open', after: 'readContrast', zh: '档案听证', en: 'Archive hearing' },
       { key: 'modelShift', href: '#model-shift-entry', action: 'model-shift-open', after: 'archiveHearing', zh: '模型值班', en: 'Model triage' },
+      { key: 'holdout', href: '#holdout-entry', action: 'holdout-open', after: 'modelShift', zh: '留出验证', en: 'Holdout validation' },
     ],
   },
   {
