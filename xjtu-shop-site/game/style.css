@@ -142,7 +142,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
   font-size: .73rem;
   font-weight: 650;
 }
-:is(#archive-title, #read-practice-entry, #schedule-entry, #wave-alignment-entry, #repeat-trials-entry, #read-contrast-entry, #handoff-title, #condition-entry, #paired-review-entry, #conflict-entry, #rechecks-title, #final-entry, #weekly-entry) {
+:is(#archive-title, #read-practice-entry, #schedule-entry, #wave-alignment-entry, #repeat-trials-entry, #read-contrast-entry, #archive-hearing-entry, #handoff-title, #condition-entry, #paired-review-entry, #conflict-entry, #rechecks-title, #final-entry, #weekly-entry) {
   scroll-margin-block-start: 16px;
 }
 .archive { margin-block: 33px 6px; }
@@ -166,17 +166,18 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .rechecks > p { max-width: 62ch; margin: -2px 0 14px; color: var(--muted); font-size: .88rem; }
 .rechecks .files { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .final-entry, .archive .weekly-entry { width: 100%; min-height: 68px; border-block-end: 1px solid var(--line); }
-.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry), .file.condition-entry, .file.paired-review-entry, .file.conflict-entry {
+.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry), .file.condition-entry, .file.paired-review-entry, .file.conflict-entry {
   inline-size: 100%;
   min-block-size: 56px;
   border-block: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry) { border-inline-end: 0; }
+.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry) { border-inline-end: 0; }
 .archive .read-practice-entry + .schedule-entry,
 .archive .schedule-entry + .wave-alignment-entry,
 .archive .wave-alignment-entry + .repeat-trials-entry,
-.archive .repeat-trials-entry + .read-contrast-entry { border-block-start: 0; }
+.archive .repeat-trials-entry + .read-contrast-entry,
+.archive .read-contrast-entry + .archive-hearing-entry { border-block-start: 0; }
 .file.condition-entry, .file.paired-review-entry, .file.conflict-entry { margin-block-start: 12px; border-inline-end: 0; }
 :is(.file.condition-entry, .file.paired-review-entry) + :is(.file.paired-review-entry, .file.conflict-entry) {
   margin-block-start: 0;
@@ -213,15 +214,15 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .readout b, .record-meta b { color: var(--ink); font: 700 1.12rem var(--mono); margin-inline-start: 3px; }
 .readout [data-bit="0"], .record-meta [data-bit="0"] { color: var(--accent); }
 .budget { flex-shrink: 0; padding: 4px 9px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: .82rem; font-variant-numeric: tabular-nums; }
-.options, .repeat-trials-fieldset { display: grid; gap: 7px; border: 0; padding: 0; margin: 0; min-width: 0; }
-.option, .repeat-trials-option, .repeat-trials-record { display: flex; align-items: center; gap: 11px; padding: 10px 11px; min-height: 49px; border: 1px solid var(--line); border-radius: 5px; font-size: .89rem; cursor: pointer; }
-:is(.option, .repeat-trials-option, .repeat-trials-record):has(input:enabled):hover,
-:is(.option, .repeat-trials-option, .repeat-trials-record):has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-:is(.option, .repeat-trials-option, .repeat-trials-record):has(input:disabled) { color: var(--muted); cursor: default; }
-:is(.option, .repeat-trials-option, .repeat-trials-record) input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-.option-copy { min-width: 0; display: grid; gap: 1px; }
-.option-copy small { color: var(--muted); font-size: .76rem; }
-.option-reading { margin-inline-start: auto; font: 700 .87rem var(--mono); }
+.options, .repeat-trials-fieldset, .hearing-options { display: grid; gap: 7px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.option, .repeat-trials-option, .repeat-trials-record, .hearing-option { display: flex; align-items: center; gap: 11px; padding: 10px 11px; min-height: 49px; border: 1px solid var(--line); border-radius: 5px; font-size: .89rem; cursor: pointer; }
+:is(.option, .repeat-trials-option, .repeat-trials-record, .hearing-option):has(input:enabled):hover,
+:is(.option, .repeat-trials-option, .repeat-trials-record, .hearing-option):has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+:is(.option, .repeat-trials-option, .repeat-trials-record, .hearing-option):has(input:disabled) { color: var(--muted); cursor: default; }
+:is(.option, .repeat-trials-option, .repeat-trials-record, .hearing-option) input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.option-copy, .hearing-option-copy { min-width: 0; display: grid; gap: 1px; }
+:is(.option-copy, .hearing-option-copy) small { color: var(--muted); font-size: .76rem; }
+.option-reading, .hearing-option > b { margin-inline-start: auto; font: 700 .87rem var(--mono); }
 .run-button { width: 100%; margin-top: 11px; }
 #final-draft-status { color: var(--muted); font-size: .8rem; }
 #final-draft-status:not(:empty) { margin-top: 10px; }
@@ -463,8 +464,8 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 }
 .weekly-replay-bit { font: 650 .95rem var(--mono); }
 
-.read-practice, .conflict, .condition-grid, .paired-review, .reading-schedule, .wave-alignment, .repeat-trials, .read-contrast { overflow-wrap: anywhere; }
-:is(.read-practice, .conflict, .condition-grid, .paired-review, .reading-schedule, .wave-alignment, .repeat-trials, .read-contrast) .lab-navigation { align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.read-practice, .conflict, .condition-grid, .paired-review, .reading-schedule, .wave-alignment, .repeat-trials, .read-contrast, .archive-hearing { overflow-wrap: anywhere; }
+:is(.read-practice, .conflict, .condition-grid, .paired-review, .reading-schedule, .wave-alignment, .repeat-trials, .read-contrast, .archive-hearing) .lab-navigation { align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 :is(.read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout) > .panel { display: grid; gap: 10px; }
 :is(.read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout) > .panel > .panel-heading,
 :is(.read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout) .decision { margin-block-end: 0; }
@@ -558,12 +559,12 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 }
 .read-practice-bit { font: 700 1.6rem/1 var(--mono); }
 .read-practice-bit[data-bit="0"] { color: var(--accent); }
-.read-practice-actions, .conflict-actions, .condition-actions, .condition-compare-controls, .pair-actions, .repeat-trials-actions, .read-contrast-actions {
+.read-practice-actions, .conflict-actions, .condition-actions, .condition-compare-controls, .pair-actions, .repeat-trials-actions, .read-contrast-actions, .hearing-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-:is(.read-practice-actions, .conflict-actions, .condition-actions, .condition-compare-controls, .pair-actions, .repeat-trials-actions, .read-contrast-actions) .button {
+:is(.read-practice-actions, .conflict-actions, .condition-actions, .condition-compare-controls, .pair-actions, .repeat-trials-actions, .read-contrast-actions, .hearing-actions) .button {
   min-inline-size: 44px;
   max-inline-size: 100%;
 }
@@ -575,14 +576,14 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
   color: var(--muted);
   font-size: .84rem;
 }
-.conflict-records, .pair-ledger, .read-contrast-records {
+.conflict-records, .pair-ledger, .read-contrast-records, .hearing-wave-records {
   margin: 0;
   padding: 0;
   border-block-start: 1px solid var(--line);
   list-style: none;
   font-size: .87rem;
 }
-.conflict-records > li {
+.conflict-records > li, .hearing-wave-records > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
@@ -663,9 +664,9 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .pair-reading[data-bit="0"] { color: var(--accent); }
 .pair-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .pair-step > h3 { font-size: .92rem; }
-.pair-actions .button, .repeat-trials-actions .button, .read-contrast-actions .button { text-align: center; white-space: normal; }
+.pair-actions .button, .repeat-trials-actions .button, .read-contrast-actions .button, .hearing-actions .button { text-align: center; white-space: normal; }
 
-.repeat-trials-fieldset > legend { max-inline-size: 100%; padding: 0; margin-block-end: 7px; font-weight: 700; }
+.repeat-trials-fieldset > legend, .hearing-options > legend { max-inline-size: 100%; padding: 0; margin-block-end: 7px; font-weight: 700; }
 .repeat-trials-brief legend { font-size: .89rem; }
 .repeat-trials-record-copy {
   flex: 1 1 auto;
@@ -712,6 +713,31 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 }
 .read-contrast-pair b { font: 700 .95rem var(--mono); }
 .read-contrast-note, .read-contrast-status { color: var(--muted); font-size: .84rem; }
+
+.archive-hearing-ledger, .hearing-evidence { display: grid; gap: 10px; }
+.archive-hearing-section .panel-heading {
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  min-block-size: 0;
+  margin-block-end: 8px;
+}
+.hearing-source { color: var(--muted); font-size: .82rem; }
+.hearing-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.hearing-wave-records b { font: 700 .87rem var(--mono); }
+.hearing-preview {
+  padding: 8px 10px;
+  border-inline-start: 1px solid var(--line);
+  background: var(--quiet);
+}
+.hearing-preview h3 { margin-block-end: 4px; font-size: .92rem; }
+.hearing-preview p { font-size: .87rem; }
+.archive-hearing .decision { margin-block-end: 0; }
+.hearing-preview > .decision { margin-block-start: 8px; }
 
 .wave-alignment-layout {
   display: grid;
@@ -1002,7 +1028,7 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
   #weekly-history-summary { padding-inline: 9px; }
   .lab { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'board' 'controls' 'records' 'verdict'; gap: 10px; }
   .weekly-grid, .read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .weekly-replay-content { grid-template-columns: minmax(0, 1fr); }
+  .weekly-replay-content, .hearing-review { grid-template-columns: minmax(0, 1fr); }
   #weekly-replay-result:not(:empty) { margin-block-start: 8px; }
   .lab-column { display: contents; }
   .workbench { grid-area: board; }

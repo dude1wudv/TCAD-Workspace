@@ -22,7 +22,7 @@ const copy = {
     },
     file: '归档对照', filed: '读时对照已归档',
     finding: (split, late) => `在这组教学条件下，时刻 ${split} 可以从读数区分近端和远端。到了时刻 ${late}，两处在这个读点都读到 1。`,
-    restart: '重新练习',
+    restart: '重新练习', next: '进入档案听证',
   },
   en: {
     title: 'Read-time comparison', back: 'Archive', entry: 'Pair two trials and find when their readings differ.', entryFiled: 'Filed · Replay available',
@@ -45,7 +45,7 @@ const copy = {
     },
     file: 'File comparisons', filed: 'Read-time comparisons filed',
     finding: (split, late) => `In this teaching setup, the readings distinguish the near and far hits at time ${split}. At time ${late}, both locations read 1.`,
-    restart: 'Start again',
+    restart: 'Start again', next: 'Continue to the archive hearing',
   },
 };
 
@@ -110,7 +110,10 @@ export function readContrastHtml(state, lang) {
           <h3>${c.filed}</h3>
           <p>${c.finding(split.readings[0].time, late.readings[0].time)}</p>
         </div>
-          <div class="read-contrast-actions"><button class="button ghost" type="button" data-action="read-contrast-restart">${c.restart}</button></div>`
+          <div class="read-contrast-actions">
+            <button class="button primary" type="button" data-action="archive-hearing-open">${c.next} <span aria-hidden="true">↗</span></button>
+            <button class="button ghost" type="button" data-action="read-contrast-restart">${c.restart}</button>
+          </div>`
           : `<p class="read-contrast-status">${c.progress(split, late)}</p>
             <div class="read-contrast-actions"><button class="button primary" type="button" data-action="read-contrast-file"${canFileReadContrast(records) ? '' : ' disabled'}>${c.file}</button></div>`}
       </section>

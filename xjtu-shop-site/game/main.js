@@ -1,5 +1,7 @@
 import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
+import { createArchiveHearing, reviewArchiveHearing } from './archive-hearing.js';
+import { archiveHearingEntryHtml, archiveHearingHtml, syncHearingPreview } from './archive-hearing-view.js';
 import { archiveIndexHtml } from './archive-index.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { conditionAxes } from './condition-grid.js';
@@ -157,6 +159,7 @@ const settings = {
   waveAlignment: 'flip-archive-wave-alignment-v1',
   repeatTrials: 'flip-archive-repeat-trials-v1',
   readContrast: 'flip-archive-read-contrast-v1',
+  archiveHearing: 'flip-archive-hearing-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -231,6 +234,8 @@ let repeatTrialsFiled = stored(settings.repeatTrials) === '1';
 let repeatTrialsAttempt = null;
 let readContrastSaved = decodeReadContrast(stored(settings.readContrast));
 let readContrastAttempt = null;
+let archiveHearingFiled = stored(settings.archiveHearing) === '1';
+let archiveHearingAttempt = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let observer;
@@ -250,6 +255,7 @@ const scheduleUnlocked = () => completed > readComparisonIndex && practiceComple
 const waveUnlocked = () => scheduleUnlocked() && scheduleRecord !== null;
 const repeatTrialsUnlocked = () => waveUnlocked() && waveFiled;
 const readContrastUnlocked = () => repeatTrialsUnlocked() && repeatTrialsFiled;
+const archiveHearingUnlocked = () => readContrastUnlocked() && readContrastSaved !== null;
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -400,6 +406,7 @@ function archiveHtml() {
     ...(waveUnlocked() && { waveAlignment: waveFiled ? 'complete' : 'ready' }),
     ...(repeatTrialsUnlocked() && { repeatTrials: repeatTrialsFiled ? 'complete' : 'ready' }),
     ...(readContrastUnlocked() && { readContrast: readContrastSaved ? 'complete' : 'ready' }),
+    ...(archiveHearingUnlocked() && { archiveHearing: archiveHearingFiled ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -452,6 +459,7 @@ function archiveHtml() {
     ${waveUnlocked() ? waveAlignmentEntryHtml(waveFiled, lang) : ''}
     ${repeatTrialsUnlocked() ? repeatTrialsEntryHtml(repeatTrialsFiled, lang) : ''}
     ${readContrastUnlocked() ? readContrastEntryHtml(Boolean(readContrastSaved), lang) : ''}
+    ${archiveHearingUnlocked() ? archiveHearingEntryHtml(archiveHearingFiled, lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -798,7 +806,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (readContrastAttempt) game.innerHTML = readContrastHtml(readContrastAttempt, lang);
+  if (archiveHearingAttempt) game.innerHTML = archiveHearingHtml(archiveHearingAttempt, lang);
+  else if (readContrastAttempt) game.innerHTML = readContrastHtml(readContrastAttempt, lang);
   else if (repeatTrialsAttempt) game.innerHTML = repeatTrialsHtml(repeatTrialsAttempt, lang);
   else if (waveAttempt) game.innerHTML = waveAlignmentHtml(waveAttempt, lang);
   else if (pairedReviewAttempt) game.innerHTML = pairedReviewHtml(pairedReviewAttempt, lang);
@@ -820,6 +829,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#wave-alignment-entry', '#wave-align-outcome',
       '#repeat-trials-entry', '#repeat-trials-outcome', '[name="repeat-trials-condition"]', '[name="repeat-trials-record"][value="F"]',
       '#read-contrast-entry', '#read-contrast-outcome', '#read-contrast-record-0', '#read-contrast-record-1', '[name="read-contrast-first"]',
+      '#archive-hearing-entry', '#archive-hearing-outcome', '#hearing-clock-error', '#hearing-trial-error', '#hearing-scope-error',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1049,6 +1059,44 @@ function fileReadContrast() {
   render({ focus: '#read-contrast-outcome' });
 }
 
+function openArchiveHearing(restart = false) {
+  if (!archiveHearingUnlocked()) return;
+  readContrastAttempt = null;
+  archiveHearingAttempt = createArchiveHearing(readContrastSaved, archiveHearingFiled && !restart);
+  render({ focus: 'h1', top: true });
+}
+
+function changeArchiveHearing({ name, value, checked }) {
+  const state = archiveHearingAttempt;
+  if (!state || state.filed) return;
+  if (name === 'hearing-clock') {
+    state.clock = value;
+    syncHearingPreview(game, state, lang, 'clock');
+    return;
+  }
+
+  const isTrial = name === 'hearing-trial';
+  const selection = isTrial ? state.trials : state.citations;
+  if (checked) selection.add(value);
+  else selection.delete(value);
+  syncHearingPreview(game, state, lang, isTrial ? 'trial' : 'scope');
+}
+
+function fileArchiveHearing() {
+  const state = archiveHearingAttempt;
+  if (!state || state.filed) return;
+  state.error = reviewArchiveHearing(state);
+  if (state.error) {
+    render({ focus: `#hearing-${state.error.section}-error` });
+    return;
+  }
+  state.filed = true;
+  archiveHearingFiled = true;
+  save(settings.archiveHearing, '1');
+  play(closeAudio);
+  render({ focus: '#archive-hearing-outcome' });
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1179,6 +1227,7 @@ function showArchive(reviews = false) {
   waveAttempt = null;
   repeatTrialsAttempt = null;
   readContrastAttempt = null;
+  archiveHearingAttempt = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1325,6 +1374,8 @@ game.addEventListener('change', (event) => {
     const state = readContrastAttempt;
     state.plan[name === 'read-contrast-first' ? 0 : 1] = value;
     game.querySelector('[data-action="read-contrast-run"]').disabled = !canRunReadContrast(state);
+  } else if (name === 'hearing-clock' || name === 'hearing-trial' || name === 'hearing-citation') {
+    changeArchiveHearing(event.target);
   } else if (name === 'weekly-condition') {
     weeklyAttempt.selected = value;
     updateWeeklyDraft();
@@ -1388,7 +1439,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1642,6 +1693,19 @@ document.addEventListener('click', (event) => {
       break;
     case 'read-contrast-restart':
       openReadContrast(true);
+      break;
+    case 'archive-hearing-open':
+      openArchiveHearing();
+      break;
+    case 'archive-hearing-back':
+      archiveHearingAttempt = null;
+      render({ focus: '#archive-hearing-entry' });
+      break;
+    case 'archive-hearing-file':
+      fileArchiveHearing();
+      break;
+    case 'archive-hearing-restart':
+      openArchiveHearing(true);
       break;
     case 'scope':
       openScope();
