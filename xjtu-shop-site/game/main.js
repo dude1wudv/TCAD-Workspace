@@ -614,9 +614,9 @@ function archiveHtml() {
 
   return `<section class="cover" style="--cover-image:url('${cover}')">
     <div class="cover-content">
-      <p class="eyebrow">${t('category')}</p>
       <h1 tabindex="-1">${t('brand')}</h1>
-      <p>${t('story')}</p>
+      <p class="cover-category">${t('category')}</p>
+      <p class="cover-story">${t('story')}</p>
       <div class="cover-actions">
         <div>
           <button class="button primary" type="button" data-action="${primaryAction}" data-value="${primaryIndex}" ${destination ? 'aria-describedby="cover-destination"' : ''}>${coverLabel} <span aria-hidden="true">↗</span></button>
@@ -624,8 +624,10 @@ function archiveHtml() {
             ${activeDraft ? `<span>${t('testsRun')} ${activeDraft.draft.records.length} / 2</span>` : ''}</p>` : ''}
         </div>
         ${resumeStage ? resumeButton(resumeStage, 'cover-resume-draft', ' <span aria-hidden="true">↗</span>') : ''}
-        <button class="button ghost" type="button" data-action="scope">${t('learn')}</button>
-        <a class="button ghost cover-route-link" href="#archive-index-label" data-archive-jump>${t('routes')}</a>
+      </div>
+      <div class="cover-references">
+        <button class="text-button" type="button" data-action="scope">${t('learn')}</button>
+        <a class="text-button cover-route-link" href="#archive-index-label" data-archive-jump>${t('routes')}</a>
       </div>
       ${otherDrafts.length ? `<details class="cover-draft-list"${coverDraftsExpanded ? ' open' : ''}>
         <summary>${t('otherDrafts')(otherDrafts.length)}</summary>
@@ -633,15 +635,19 @@ function archiveHtml() {
       </details>` : ''}
     </div>
   </section>
-  ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded)}
   <section class="archive" aria-labelledby="archive-title">
-    <div class="section-title"><h2 id="archive-title" tabindex="-1">${t('archive')}</h2><span>${completed} / ${cases.length} ${t('closedCount')}</span></div>
-    <div class="files">${cases.map((entry, index) => `
-      <button class="file" type="button" data-action="open" data-value="${index}" ${index > completed ? 'disabled' : ''}>
-        <span class="file-number">${caseNumber(index)}</span>
-        <span class="file-copy"><small ${caseDrafts[index] ? 'class="file-draft"' : ''}>${t(caseDrafts[index] ? 'draftReady' : index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
-        <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
-      </button>`).join('')}</div>
+    <div class="archive-front">
+      <div class="archive-primary">
+        <div class="section-title"><h2 id="archive-title" tabindex="-1">${t('archive')}</h2><span>${completed} / ${cases.length} ${t('closedCount')}</span></div>
+        <div class="files">${cases.map((entry, index) => `
+          <button class="file" type="button" data-action="open" data-value="${index}" ${index > completed ? 'disabled' : ''}>
+            <span class="file-number">${caseNumber(index)}</span>
+            <span class="file-copy"><small ${caseDrafts[index] ? 'class="file-draft"' : ''}>${t(caseDrafts[index] ? 'draftReady' : index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
+            <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
+          </button>`).join('')}</div>
+      </div>
+      ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded)}
+    </div>
     ${practiceUnlocked ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
     ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
     ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang) : ''}
@@ -954,8 +960,10 @@ function caseHtml(caseFile) {
     <p>${finalTest ? t('finalIntro') : `${text(caseFile.brief)} ${text(caseFile.mission)}`}</p>
   </div>
   <div class="lab">
-    <div class="lab-column">${workbenchHtml(caseFile, latestHit())}${recordsHtml()}</div>
-    <div class="lab-column">${experimentHtml(caseFile)}${finalTest ? finalFeedbackHtml(finalTest) : verdictHtml(caseFile)}</div>
+    ${workbenchHtml(caseFile, latestHit())}
+    ${experimentHtml(caseFile)}
+    ${recordsHtml()}
+    ${finalTest ? finalFeedbackHtml(finalTest) : verdictHtml(caseFile)}
   </div>`;
 }
 
