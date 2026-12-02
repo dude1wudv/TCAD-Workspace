@@ -158,6 +158,8 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .option-copy small { color: var(--muted); font-size: .76rem; }
 .option-reading { margin-inline-start: auto; font: 700 .87rem var(--mono); }
 .run-button { width: 100%; margin-top: 11px; }
+#final-draft-status { color: var(--muted); font-size: .8rem; }
+#final-draft-status:not(:empty) { margin-top: 10px; }
 .advisor { margin-top: 7px; }
 .advisor p { padding: 10px 12px; background: var(--quiet); color: var(--muted); font-size: .82rem; border-inline-start: 2px solid var(--accent); }
 .advisor p strong { display: block; color: var(--ink); margin-bottom: 4px; }

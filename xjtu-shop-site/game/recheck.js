@@ -114,26 +114,51 @@ export const finalTestBaselines = finalTestSetups.map(({ id, baselineId, reading
   reading,
 }))
 
-export function createFinalTest(setupId) {
-  const setup = finalTestSetups.find(({ id }) => id === setupId)
-    ?? finalTestSetups[Math.floor(Math.random() * finalTestSetups.length)]
+function finalTestCandidates(setup) {
   const candidates = candidatesFor([{ id: setup.baselineId, reading: setup.reading }])
   if (setup.additionalCandidate) candidates.push(setup.additionalCandidate)
+  return candidates
+}
 
-  const modelId = candidates[Math.floor(Math.random() * candidates.length)]
+function buildFinalTest(setup, modelId, experimentIds, hypothesisIds) {
   const { sampleId } = finalTestModels.find(({ id }) => id === modelId)
   const experiments = sampleId ? rechecks.find(({ id }) => id === sampleId).experiments : farOrHighExperiments
   const experimentFor = (id) => experiments.find((experiment) => experiment.id === id)
-  const options = setup.experimentIds.map(experimentFor)
-  if (Math.random() < 0.5) options.reverse()
 
   return {
     setupId: setup.id,
+    modelId,
     incident: experimentFor('near-high'),
     baseline: experimentFor(setup.baselineId),
-    experiments: options,
-    hypotheses: candidates.map((id) => finalTestAnswers.find((answer) => answer.id === id)),
+    experiments: experimentIds.map(experimentFor),
+    hypotheses: hypothesisIds.map((id) => finalTestAnswers.find((answer) => answer.id === id)),
   }
+}
+
+export function createFinalTest(setupId) {
+  const setup = finalTestSetups.find(({ id }) => id === setupId)
+    ?? finalTestSetups[Math.floor(Math.random() * finalTestSetups.length)]
+  const candidates = finalTestCandidates(setup)
+  const modelId = candidates[Math.floor(Math.random() * candidates.length)]
+  const experimentIds = [...setup.experimentIds]
+  if (Math.random() < 0.5) experimentIds.reverse()
+
+  return buildFinalTest(setup, modelId, experimentIds, candidates)
+}
+
+export function restoreFinalTest(snapshot) {
+  const setup = finalTestSetups.find(({ id }) => id === snapshot?.setupId)
+  if (!setup) return null
+
+  const { experimentIds, hypothesisIds, modelId } = snapshot
+  const candidates = finalTestCandidates(setup)
+  if (!Array.isArray(experimentIds) || experimentIds.length !== setup.experimentIds.length
+    || !setup.experimentIds.every((id) => experimentIds.includes(id))) return null
+  if (!Array.isArray(hypothesisIds) || hypothesisIds.length !== candidates.length
+    || !candidates.every((id) => hypothesisIds.includes(id))) return null
+  if (!candidates.includes(modelId)) return null
+
+  return buildFinalTest(setup, modelId, experimentIds, hypothesisIds)
 }
 
 export function finalTestReadings(trial, experimentId) {

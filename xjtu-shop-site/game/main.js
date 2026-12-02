@@ -2,7 +2,7 @@ import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { decodeDraft, encodeDraft } from './draft.js';
-import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks } from './recheck.js';
+import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
 import cover from './assets/cover.webp';
 import bench from './assets/bench.webp';
@@ -52,7 +52,8 @@ const copy = {
     finding: '符合当前读数的解释', inconclusive: '这些读数仍符合以下解释',
     insufficient: '目前证据不足', insufficientFinal: '本轮证据不足',
     finalTest: '最后一测', finalIntro: '两种解释都符合已知读数。你只剩一次实验机会。选一个能区分它们的条件，再分别预测会读出 0 还是 1。',
-    finalEntry: '只测一次，看看能否分清两种解释。',
+    finalEntry: '只测一次，看看能否分清两种解释。', finalResume: '继续最后一测', finalSaved: '已保存在此浏览器',
+    finalNeedBoth: '还有两项预测待填', finalNeedOne: '还差一项预测', finalReady: '可以执行实验',
     finalFinish: '最后一测已完成', finalRun: '执行最后一测',
     finalPredict: '分别预测读数', finalFeedback: '核对预测', finalGuess: '你的预测', finalExpected: '按解释推算', hypothesis: '解释',
     finalSplit: '这一测分清了两种解释', finalTie: '这一测还分不清两种解释',
@@ -106,7 +107,8 @@ const copy = {
     finding: 'Explanation that fits these readings', inconclusive: 'These readings still fit multiple explanations',
     insufficient: 'More evidence needed', insufficientFinal: 'Inconclusive review',
     finalTest: 'The final test', finalIntro: 'Two explanations fit the known readings. You have one test left. Pick a condition that tells them apart, then predict a 0 or a 1 for each explanation.',
-    finalEntry: 'Tell two explanations apart with a single test.',
+    finalEntry: 'Tell two explanations apart with a single test.', finalResume: 'Resume the final test', finalSaved: 'Saved in this browser',
+    finalNeedBoth: 'Two predictions left', finalNeedOne: 'One prediction left', finalReady: 'Ready to run',
     finalFinish: 'Final test complete', finalRun: 'Run the final test',
     finalPredict: 'Predict each reading', finalFeedback: 'Check your predictions', finalGuess: 'Your guess', finalExpected: 'Expected', hypothesis: 'Explanation',
     finalSplit: 'This test told the two explanations apart', finalTie: 'Both explanations still fit',
@@ -127,6 +129,7 @@ const settings = {
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
+  finalDraft: 'flip-archive-final-draft-v1',
   draft: 'flip-archive-draft-v1',
   sound: 'flip-archive-sound-v1',
 };
@@ -161,6 +164,7 @@ let handoffFiled = stored(settings.handoff) === '1';
 const reviewed = new Set((stored(settings.rechecks) || '').split(',').filter((id) => rechecks.some((sample) => sample.id === id)));
 const finalRecords = new Set();
 const unsavedDrafts = new Map();
+let unsavedFinalDraft;
 let lang = getLang('zh');
 let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefers-color-scheme: dark)').matches)
   ? 'dark' : 'light';
@@ -189,6 +193,46 @@ const latestHit = () => attempt.finalTest && attempt.records.length === 1 ? null
 const finalRecordKey = (id) => `${settings.finalRecord}-${id}`;
 const hasFinalRecord = (id) => finalRecords.has(id) || stored(finalRecordKey(id)) === '1';
 const draftKey = (caseFile) => `${settings.draft}-${caseFile.id}`;
+
+function readFinalDraft() {
+  const raw = unsavedFinalDraft ?? stored(settings.finalDraft);
+  if (!raw) return null;
+  let draft;
+  try {
+    draft = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const predictions = draft?.predictions;
+  if (!Array.isArray(predictions) || predictions.length !== 2
+    || predictions.some((value) => value !== null && value !== 0 && value !== 1)) return null;
+  const trial = restoreFinalTest(draft);
+  if (!trial || !trial.experiments.some(({ id }) => id === draft.selected)) return null;
+  return { trial, selected: draft.selected, predictions };
+}
+
+function writeFinalDraft(raw = '') {
+  unsavedFinalDraft = save(settings.finalDraft, raw) ? undefined : raw;
+}
+
+function updateFinalDraft() {
+  if (!attempt?.finalTest || attempt.finalFeedback || !attempt.selected) return;
+  const { finalTest: trial, selected, predictions } = attempt;
+  writeFinalDraft(JSON.stringify({
+    setupId: trial.setupId,
+    modelId: trial.modelId,
+    experimentIds: trial.experiments.map(({ id }) => id),
+    hypothesisIds: trial.hypotheses.map(({ id }) => id),
+    selected,
+    predictions,
+  }));
+}
+
+function finalDraftMessage(predictions) {
+  const remaining = predictions.filter((value) => value === null).length;
+  const progress = t(['finalReady', 'finalNeedOne', 'finalNeedBoth'][remaining]);
+  return unsavedFinalDraft === undefined ? `${t('finalSaved')} · ${progress}` : progress;
+}
 
 function readDraft(caseFile, review) {
   const key = draftKey(caseFile);
@@ -229,6 +273,7 @@ function mastheadHtml() {
 
 function archiveHtml() {
   const allDone = completed === cases.length;
+  const finalDraft = allDone ? readFinalDraft() : null;
   const caseDrafts = cases.map((entry, index) => index <= completed ? readDraft(entry, false) : null);
   const reviewDrafts = allDone ? rechecks.map((entry) => readDraft(entry, true)) : [];
   const activeDraft = [
@@ -276,7 +321,7 @@ function archiveHtml() {
         <span class="file-arrow" aria-hidden="true">↗</span>
       </button>`).join('')}</div>
     <button class="file final-entry" type="button" data-action="final-test" aria-describedby="final-record-summary">
-      <span class="file-copy"><strong>${t('finalTest')}</strong><small>${t('finalEntry')}</small></span>
+      <span class="file-copy"><strong>${t(finalDraft ? 'finalResume' : 'finalTest')}</strong><small ${finalDraft ? 'class="file-draft"' : ''}>${finalDraft ? finalDraftMessage(finalDraft.predictions) : t('finalEntry')}</small></span>
       <span class="file-arrow" aria-hidden="true">↗</span>
     </button>
     ${finalRecordsHtml()}
@@ -366,7 +411,8 @@ function experimentHtml(caseFile) {
         </label>`;
       }).join('')}
     </fieldset>
-    ${finalTest ? predictionsHtml(finalTest) : ''}
+    ${finalTest ? `${predictionsHtml(finalTest)}
+    <p id="final-draft-status" role="status">${selected ? finalDraftMessage(attempt.predictions) : ''}</p>` : ''}
     <button type="button" class="button primary run-button" data-action="run" ${readyToRun() ? '' : 'disabled'}>${t(finalTest ? 'finalRun' : 'run')}</button>`}
     ${caseFile.advisor && runnable ? `<div class="advisor">
       <button class="text-button" type="button" data-action="advisor" aria-expanded="${hint}" aria-controls="advisor-note">${t('advisor')} ${hint ? '−' : '+'}</button>
@@ -377,7 +423,7 @@ function experimentHtml(caseFile) {
 
 function predictionsHtml(trial) {
   return `<div class="predictions">
-    <h3>${t('finalPredict')}</h3>
+    <h3 id="final-predict-title" tabindex="-1">${t('finalPredict')}</h3>
     ${trial.hypotheses.map(({ label }, index) => `<fieldset class="prediction" ${attempt.selected ? '' : 'disabled'}>
       <legend>${text(label)}</legend>
       <div class="prediction-bits">${[0, 1].map((bit) => `<label>
@@ -590,7 +636,7 @@ function render({ focus, top = false, animate = false } = {}) {
   redraw(animate);
   if (top) window.scrollTo(0, 0);
   if (focus) {
-    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title', '#handoff-title', '#handoff-note'].includes(focus);
+    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title', '#handoff-title', '#handoff-note', '#final-predict-title'].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
 }
@@ -613,6 +659,12 @@ function revisitReadTimes() {
 
 function openFinalTest() {
   if (completed !== cases.length) return;
+  const saved = attempt?.finalTest ? null : readFinalDraft();
+  if (saved) {
+    attempt = { finalTest: saved.trial, records: [saved.trial.baseline], selected: saved.selected, predictions: saved.predictions };
+    render({ focus: '#final-predict-title' });
+    return;
+  }
   const previous = attempt?.finalTest?.setupId;
   const nextIndex = finalTestBaselines.findIndex(({ id }) => id === previous) + 1;
   const rotation = [...finalTestBaselines.slice(nextIndex), ...finalTestBaselines.slice(0, nextIndex)];
@@ -652,6 +704,7 @@ function selectExperiment(id) {
   if (attempt.finalTest && id !== attempt.selected) attempt.predictions.fill(null);
   attempt.selected = id;
   updateDraft();
+  updateFinalDraft();
   syncSelection();
 }
 
@@ -668,6 +721,7 @@ function syncSelection() {
     for (const radio of game.querySelectorAll('[data-prediction]')) {
       radio.checked = attempt.predictions[radio.dataset.prediction] === Number(radio.value);
     }
+    game.querySelector('#final-draft-status').textContent = finalDraftMessage(attempt.predictions);
   }
   game.querySelector('[data-action="run"]').disabled = !readyToRun();
 }
@@ -678,7 +732,8 @@ game.addEventListener('change', (event) => {
     selectExperiment(value);
   } else if (dataset.prediction !== undefined) {
     attempt.predictions[dataset.prediction] = Number(value);
-    game.querySelector('[data-action="run"]').disabled = !readyToRun();
+    updateFinalDraft();
+    syncSelection();
   } else if (name === 'answer') {
     attempt.answer = value;
     updateDraft();
@@ -801,6 +856,7 @@ document.addEventListener('click', (event) => {
           save(finalRecordKey(id), '1');
           attempt.newFinalRecord = true;
         }
+        writeFinalDraft();
       }
       const decisionReady = records.length === 2;
       render({ focus: attempt.finalTest ? '.decision' : decisionReady ? '#verdict-title' : '#records-title', animate: true });
