@@ -34,8 +34,10 @@ const copy = {
     next: '调查下一案', allDone: '三案全部结案',
     rechecks: '盲样复核', recheckIntro: '三份样本出现了同样的翻转。每份最多测两次，判断哪些解释符合读数。',
     tryRechecks: '打开盲样复核', verified: '已复核', retryFinding: '重新判断',
-    incident: '已有事故记录', recheckDone: '复核完成', enough: '当前证据支持一种解释。可以提交，也可以用掉剩余机会。',
-    continueRecheck: '再做一次实验，或查看助手建议。', finding: '符合当前读数的解释', inconclusive: '这两条读数还分不清以下解释',
+    incident: '已有事故记录', recheckDone: '复核完成', chooseTest: '先做一次实验。',
+    decideReview: '你可以提交当前判断，也可以用掉剩余的一次实验。',
+    finding: '符合当前读数的解释', inconclusive: '这些读数仍符合以下解释',
+    insufficient: '目前证据不足', insufficientFinal: '本轮证据不足',
     teaching: '虚构教学样本 · 波形与芯片画面为示意',
     audio: '音效：Kenney',
   },
@@ -63,8 +65,10 @@ const copy = {
     next: 'Investigate next case', allDone: 'All three cases closed',
     rechecks: 'Blind sample review', recheckIntro: 'Three samples show the same flip. Use up to two tests per sample to see which explanations fit.',
     tryRechecks: 'Review blind samples', verified: 'Reviewed', retryFinding: 'Revise finding',
-    incident: 'Original incident record', recheckDone: 'Review complete', enough: 'One explanation fits the evidence. Submit it now or use your remaining test.',
-    continueRecheck: 'Run one more test, or open the research suggestion.', finding: 'Explanation that fits these readings', inconclusive: 'These readings still fit multiple explanations',
+    incident: 'Original incident record', recheckDone: 'Review complete', chooseTest: 'Start by running one test.',
+    decideReview: 'Submit your current finding or use your remaining test.',
+    finding: 'Explanation that fits these readings', inconclusive: 'These readings still fit multiple explanations',
+    insufficient: 'More evidence needed', insufficientFinal: 'Inconclusive review',
     teaching: 'Fictional teaching samples · Illustrative chip and waveforms',
     audio: 'Sound by Kenney',
   },
@@ -255,11 +259,16 @@ function recordsHtml() {
 function verdictHtml(caseFile) {
   const { records, answer, result, index, review } = attempt;
   const solved = result === 'pass';
+  const inconclusive = result === 'insufficient';
   const explanation = { pass: caseFile.takeaway, missing: caseFile.missing, wrong: caseFile.correction };
   const heading = { pass: 'solved', missing: 'missing', wrong: 'wrong' };
-  const candidates = review ? candidatesFor(records) : [];
-  const canAnswer = !result && (records.length === 2 || review && records.length > 0 && candidates.length === 1);
-  const title = review && solved ? 'recheckDone' : solved && index === cases.length - 1 ? 'allDone' : heading[result];
+  const candidates = review && result ? candidatesFor(records) : [];
+  const canAnswer = !result && (review ? records.length > 0 : records.length === 2);
+  const canContinue = inconclusive && records.length < 2;
+  let title = heading[result];
+  if (inconclusive) title = canContinue ? 'insufficient' : 'insufficientFinal';
+  else if (solved && review) title = 'recheckDone';
+  else if (solved && index === cases.length - 1) title = 'allDone';
 
   return `<section class="panel verdict" aria-labelledby="verdict-title">
     <div class="panel-heading"><h2 id="verdict-title" tabindex="-1">${t('verdict')}</h2></div>
@@ -269,7 +278,7 @@ function verdictHtml(caseFile) {
         <ul>${caseFile.answers.filter(({ id }) => candidates.includes(id)).map(({ label }) => `<li>${text(label)}</li>`).join('')}</ul>`
         : `<p>${text(explanation[result])}</p>`}
     </div>` : ''}
-    ${canAnswer && review && records.length === 1 ? `<p class="verdict-note">${t('enough')}</p>` : ''}
+    ${canAnswer && review && records.length === 1 ? `<p class="verdict-note">${t('decideReview')}</p>` : ''}
     ${canAnswer ? `<fieldset class="options answer-options" aria-label="${t('verdict')}">
       ${caseFile.answers.map((entry) => `<label class="option">
         <input type="radio" name="answer" value="${entry.id}" ${answer === entry.id ? 'checked' : ''}>
@@ -277,10 +286,11 @@ function verdictHtml(caseFile) {
       </label>`).join('')}
     </fieldset>
     <button type="button" class="button primary run-button" data-action="submit" ${answer ? '' : 'disabled'}>${t('submit')}</button>` : ''}
-    ${!result && !canAnswer ? `<p class="empty-records">${t(review ? 'continueRecheck' : 'choose')}</p>` : ''}
+    ${!result && !canAnswer ? `<p class="empty-records">${t(review ? 'chooseTest' : 'choose')}</p>` : ''}
     ${solved && !review && index + 1 < cases.length ? `<button type="button" class="button primary" data-action="open" data-value="${index + 1}">${t('next')} <span aria-hidden="true">↗</span></button>` : ''}
     ${solved && (review || index === cases.length - 1) ? `<button type="button" class="button primary" data-action="review-list">${t(review ? 'rechecks' : 'tryRechecks')}</button>` : ''}
-    ${result && !solved ? `<button type="button" class="button primary" data-action="${result === 'wrong' ? 'revise' : 'reset'}">${t(result === 'wrong' ? 'retryFinding' : 'reset')}</button>` : ''}
+    ${inconclusive && !canContinue ? `<button type="button" class="button primary" data-action="review-list">${t('rechecks')}</button>` : ''}
+    ${result === 'missing' || result === 'wrong' ? `<button type="button" class="button primary" data-action="${result === 'wrong' ? 'revise' : 'reset'}">${t(result === 'wrong' ? 'retryFinding' : 'reset')}</button>` : ''}
   </section>`;
 }
 
@@ -466,7 +476,7 @@ document.addEventListener('click', (event) => {
       attempt.result = null;
       attempt.answer = null;
       play(testAudio);
-      const decisionReady = records.length === 2 || attempt.review && candidatesFor(records).length === 1;
+      const decisionReady = records.length === 2;
       render({ focus: decisionReady ? '#verdict-title' : '#records-title', animate: true });
       break;
     }
@@ -477,10 +487,8 @@ document.addEventListener('click', (event) => {
       attempt.result = result;
       if (result === 'pass') {
         if (attempt.review) {
-          if (candidatesFor(attempt.records).length === 1) {
-            reviewed.add(caseFile.id);
-            save(settings.rechecks, [...reviewed].join(','));
-          }
+          reviewed.add(caseFile.id);
+          save(settings.rechecks, [...reviewed].join(','));
         } else {
           completed = Math.max(completed, attempt.index + 1);
           save(settings.progress, completed);

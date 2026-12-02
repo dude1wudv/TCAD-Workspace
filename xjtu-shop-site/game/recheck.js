@@ -76,8 +76,7 @@ export function judgeRecheck(sample, records, answerId) {
   }
 
   const candidates = candidatesFor(records)
-  if (candidates.length > 1 && records.length < 2) return 'incomplete'
-
   const expected = candidates.length > 1 ? 'insufficient' : candidates[0]
+  if (answerId === expected && expected === 'insufficient') return 'insufficient'
   return answerId === expected ? 'pass' : 'wrong'
 }
