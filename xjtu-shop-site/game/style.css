@@ -299,7 +299,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .weekly-challenge .lab-navigation { align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .weekly-date { color: var(--muted); font: 500 .76rem/1.45 var(--mono); }
 .weekly-date time { display: inline-block; }
-.weekly-entry .weekly-date { margin-inline-start: auto; }
+.weekly-entry .weekly-date { margin-inline-start: auto; white-space: nowrap; }
 .weekly-entry .file-arrow { margin-inline-start: 0; }
 .weekly-history { border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
 #weekly-history-summary {
