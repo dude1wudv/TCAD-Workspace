@@ -238,6 +238,27 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .decision p { color: var(--ink); font-size: .87rem; }
 .decision .record-outcome { margin-top: 7px; font-size: .8rem; }
 
+.review-notebook { margin-block-end: 12px; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+.review-notebook > summary {
+  min-block-size: 44px;
+  padding: 11px 10px;
+  background: var(--quiet);
+  font-size: .87rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.review-notebook > summary::marker, .review-notebook > summary:hover { color: var(--accent); }
+.review-notebook-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 10px;
+  font-size: .84rem;
+}
+.review-notebook-content > * + * { margin-block-start: 8px; }
+.review-notebook-content p, #review-notebook-status { color: var(--muted); }
+.review-notebook-content .button.ghost { justify-self: start; max-inline-size: 100%; text-align: center; }
+#review-notebook-status:empty { margin-block: 0; }
+
 .weekly-challenge { overflow-wrap: anywhere; }
 .weekly-challenge .lab-navigation { align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .weekly-date { color: var(--muted); font: 500 .76rem/1.45 var(--mono); }

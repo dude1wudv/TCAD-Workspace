@@ -3,6 +3,7 @@ import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
+import { reviewNotebookHtml, reviewNotebookMessage } from './review-notebook.js';
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
 import { getWeeklyChallenge, getWeeklyHypotheses, getWeeklyResult } from './weekly.js';
 import { weeklyEntryHtml, weeklyHistoryHtml, weeklyHtml } from './weekly-view.js';
@@ -594,6 +595,7 @@ function verdictHtml(caseFile) {
   return `<section class="panel verdict" aria-labelledby="verdict-title">
     <div class="panel-heading"><h2 id="verdict-title" tabindex="-1">${t('verdict')}</h2></div>
     ${review && records.length ? comparisonHtml(caseFile.incident, records) : ''}
+    ${review && canAnswer ? reviewNotebookHtml(caseFile, attempt, lang) : ''}
     ${result ? `<div class="decision ${result}" role="status" tabindex="-1">
       <h3>${t(title)}</h3>
       ${review ? `<p>${t(candidates.length > 1 ? 'inconclusive' : 'finding')}</p>
@@ -680,6 +682,8 @@ function render({ focus, top = false, animate = false } = {}) {
   applyPreferences();
   const visibleHistory = game.querySelector('.weekly-history');
   if (visibleHistory) weeklyHistoryOpen = visibleHistory.open;
+  const visibleNotebook = game.querySelector('#review-notebook');
+  if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   redraw(animate);
@@ -828,6 +832,12 @@ game.addEventListener('change', (event) => {
     attempt.answer = value;
     updateDraft();
     game.querySelector('[data-action="submit"]').disabled = false;
+  } else if (name === 'review-hypothesis') {
+    attempt.hypothesisNotes = Array.from(game.querySelectorAll('input[name="review-hypothesis"]:checked'), (input) => input.value);
+    attempt.notebookChecked = false;
+    updateDraft();
+    game.querySelector('#review-notebook-status').textContent = '';
+    game.querySelector('[data-action="check-notebook"]').disabled = !attempt.hypothesisNotes.length;
   } else if (name === 'handoff-evidence') {
     game.querySelector('#handoff-note').textContent = '';
     game.querySelector('[data-action="seal-handoff"]').disabled = false;
@@ -932,6 +942,11 @@ document.addEventListener('click', (event) => {
     case 'continue-review':
       game.querySelector('#controls-title').focus();
       break;
+    case 'check-notebook':
+      attempt.notebookChecked = true;
+      updateDraft();
+      game.querySelector('#review-notebook-status').textContent = reviewNotebookMessage(attempt.hypothesisNotes, attempt.records, lang);
+      break;
     case 'read-marker':
       selectReadMarker(value);
       break;
@@ -959,6 +974,7 @@ document.addEventListener('click', (event) => {
       attempt.selected = null;
       attempt.result = null;
       attempt.answer = null;
+      if (attempt.review) attempt.notebookChecked = false;
       updateDraft();
       play(testAudio);
       if (attempt.finalTest) {

@@ -2,7 +2,7 @@ import { judgeCase } from './cases.js'
 import { judgeRecheck } from './recheck.js'
 
 export function encodeDraft(attempt, updated) {
-  const { records, selected, answer, result, hint } = attempt
+  const { records, selected, answer, result, hint, review, hypothesisNotes, notebookChecked } = attempt
   return JSON.stringify({
     ids: records.map(({ id }) => id),
     selected,
@@ -10,6 +10,10 @@ export function encodeDraft(attempt, updated) {
     submitted: Boolean(result),
     hint,
     updated,
+    ...(review === true ? {
+      hypothesisNotes: Array.isArray(hypothesisNotes) ? hypothesisNotes : undefined,
+      notebookChecked: typeof notebookChecked === 'boolean' ? notebookChecked : undefined,
+    } : {}),
   })
 }
 
@@ -40,5 +44,14 @@ export function decodeDraft(raw, caseFile, review) {
   const result = draft.submitted === true && answer ? judge(caseFile, records, answer) : null
   if (result === 'pass' || (result === 'insufficient' && records.length === 2)) return null
 
-  return { records, selected, answer, result, hint: draft.hint === true, updated }
+  const decoded = { records, selected, answer, result, hint: draft.hint === true, updated }
+  if (!review) return decoded
+
+  const savedNotes = Array.isArray(draft.hypothesisNotes) ? draft.hypothesisNotes : []
+  const modelIds = new Set(caseFile.answers.map(({ id }) => id).filter((id) => id !== 'insufficient'))
+  const hypothesisNotes = [...new Set(savedNotes.filter((id) => typeof id === 'string' && modelIds.has(id)))]
+  const notebookChecked = draft.notebookChecked === true && hypothesisNotes.length > 0
+    && hypothesisNotes.length === savedNotes.length
+
+  return { ...decoded, hypothesisNotes, notebookChecked }
 }
