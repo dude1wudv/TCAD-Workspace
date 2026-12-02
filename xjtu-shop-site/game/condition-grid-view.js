@@ -25,6 +25,7 @@ const copy = {
     changed: '读数改变',
     unchanged: '读数相同',
     restart: '重新练习',
+    pairedReview: '进入配对复核',
   },
   en: {
     title: 'Condition grid',
@@ -50,6 +51,7 @@ const copy = {
     changed: 'Reading changed',
     unchanged: 'Same reading',
     restart: 'Start again',
+    pairedReview: 'Open paired review',
   },
 };
 
@@ -124,5 +126,8 @@ function testResultHtml(prediction, axis, lang) {
       ${conditionAxes.map((value) => `<button class="button ghost" type="button" data-action="matrix-compare" data-value="${value}" aria-controls="matrix-comparison" aria-pressed="${value === axis}">${c.axes[value]}</button>`).join('')}
     </div>
     <div id="matrix-comparison" role="status">${conditionComparisonHtml(axis, lang)}</div>
-    <div class="condition-actions"><button class="button ghost" type="button" data-action="matrix-restart">${c.restart}</button></div>`;
+    <div class="condition-actions">
+      <button class="button primary" type="button" data-action="pair-open">${c.pairedReview}</button>
+      <button class="button ghost" type="button" data-action="matrix-restart">${c.restart}</button>
+    </div>`;
 }

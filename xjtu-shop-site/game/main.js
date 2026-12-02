@@ -7,6 +7,8 @@ import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } fr
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
+import { isLocationPair, pairCandidates, pairFindingFor, pairFindings } from './paired-review.js';
+import { pairedReviewEntryHtml, pairedReviewHtml } from './paired-review-view.js';
 import { evaluateReadTime, readTimeChoices, readTimeRounds } from './read-time-practice.js';
 import { readTimePracticeEntryHtml, readTimePracticeHtml } from './read-time-practice-view.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
@@ -146,6 +148,7 @@ const settings = {
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
   conditionGrid: 'flip-archive-condition-grid-v1',
+  pairedReview: 'flip-archive-paired-review-v1',
   conflictFiled: 'flip-archive-conflict-filed-v1',
   finalDraft: 'flip-archive-final-draft-v1',
   weekly: 'flip-archive-weekly-v1',
@@ -188,6 +191,8 @@ let completed = Number.isInteger(savedProgress) && savedProgress >= 0 && savedPr
 let handoffFiled = stored(settings.handoff) === '1';
 const savedMatrixChoice = stored(settings.conditionGrid);
 let matrixSavedPrediction = ['0', '1'].includes(savedMatrixChoice) ? Number(savedMatrixChoice) : null;
+let pairedReviewRecord = stored(settings.pairedReview);
+if (!pairFindingFor(pairedReviewRecord)) pairedReviewRecord = null;
 let conflictFiled = stored(settings.conflictFiled) === '1';
 const reviewed = new Set((stored(settings.rechecks) || '').split(',').filter((id) => rechecks.some((sample) => sample.id === id)));
 const finalRecords = new Set();
@@ -201,6 +206,7 @@ let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefer
 let sound = stored(settings.sound) === 'on';
 let attempt = null;
 let matrixAttempt = null;
+let pairedReviewAttempt = null;
 let conflictAttempt = null;
 let practiceAttempt = null;
 let practiceCompleted = savedPracticeProgress();
@@ -368,6 +374,7 @@ function archiveHtml() {
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
+      ...(matrixSavedPrediction !== null && { pairedReview: pairedReviewRecord ? 'complete' : 'ready' }),
       conflict: conflictFiled ? 'complete' : 'ready',
       rechecks: reviewed.size === rechecks.length ? 'complete' : 'ready',
       final: finalDraft ? 'draft' : recordedFinals.length === finalTestBaselines.length ? 'complete' : 'ready',
@@ -454,6 +461,7 @@ function handoffHtml() {
       <div class="handoff-actions"><button class="button primary" type="button" data-action="seal-handoff" disabled>${t('handoffCheck')}</button></div>`}
     </div>
     ${conditionGridEntryHtml(matrixSavedPrediction !== null, lang)}
+    ${matrixSavedPrediction !== null ? pairedReviewEntryHtml(Boolean(pairedReviewRecord), lang) : ''}
     ${conflictEntryHtml(conflictFiled, lang)}
   </section>`;
 }
@@ -748,7 +756,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (matrixAttempt) game.innerHTML = conditionGridHtml(matrixAttempt, lang);
+  if (pairedReviewAttempt) game.innerHTML = pairedReviewHtml(pairedReviewAttempt, lang);
+  else if (matrixAttempt) game.innerHTML = conditionGridHtml(matrixAttempt, lang);
   else if (conflictAttempt) game.innerHTML = conflictHtml(conflictAttempt, lang);
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
@@ -763,6 +772,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
+      '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
     ].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
@@ -846,6 +856,49 @@ function compareMatrix(axis) {
   game.querySelector('#matrix-comparison').innerHTML = conditionComparisonHtml(axis, lang);
 }
 
+function openPairedReview(restart = false) {
+  if (completed !== cases.length || matrixSavedPrediction === null) return;
+  const test = restart ? null : pairedReviewRecord;
+  matrixAttempt = null;
+  pairedReviewAttempt = {
+    pair: test ? pairCandidates.find(({ id }) => isLocationPair(id)).id : null,
+    pairChecked: Boolean(test),
+    testChoice: test,
+    test,
+    finding: pairFindingFor(test),
+    findingError: false,
+    filed: Boolean(test),
+  };
+  render({ focus: 'h1', top: true });
+}
+
+function checkPairedReview() {
+  if (!pairedReviewAttempt?.pair || pairedReviewAttempt.pairChecked) return;
+  pairedReviewAttempt.pairChecked = true;
+  render({ focus: '#pair-compare-result' });
+}
+
+function runPairedReview() {
+  if (!pairedReviewAttempt?.pairChecked || !isLocationPair(pairedReviewAttempt.pair)
+    || pairedReviewAttempt.test || !pairFindingFor(pairedReviewAttempt.testChoice)) return;
+  pairedReviewAttempt.test = pairedReviewAttempt.testChoice;
+  play(testAudio);
+  render({ focus: '#pair-test-result' });
+}
+
+function filePairedReview() {
+  if (!pairedReviewAttempt?.test || !pairedReviewAttempt.finding || pairedReviewAttempt.filed) return;
+  const { test, finding } = pairedReviewAttempt;
+  pairedReviewAttempt.findingError = finding !== pairFindingFor(test);
+  if (!pairedReviewAttempt.findingError) {
+    pairedReviewAttempt.filed = true;
+    pairedReviewRecord = test;
+    save(settings.pairedReview, test);
+    play(closeAudio);
+  }
+  render({ focus: '#pair-finding-result' });
+}
+
 function openConflict(restart = false) {
   if (completed !== cases.length) return;
   conflictFiled ||= stored(settings.conflictFiled) === '1';
@@ -900,6 +953,7 @@ function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
   attempt = null;
   matrixAttempt = null;
+  pairedReviewAttempt = null;
   conflictAttempt = null;
   practiceAttempt = null;
   weeklyAttempt = null;
@@ -1047,6 +1101,21 @@ game.addEventListener('change', (event) => {
   } else if (name === 'matrix-prediction' && matrixAttempt && ['0', '1'].includes(value)) {
     matrixAttempt.prediction = Number(value);
     game.querySelector('[data-action="matrix-run"]').disabled = false;
+  } else if (name === 'pair-choice' && pairedReviewAttempt && pairCandidates.some(({ id }) => id === value)) {
+    const correcting = pairedReviewAttempt.pairChecked;
+    pairedReviewAttempt.pair = value;
+    pairedReviewAttempt.pairChecked = false;
+    if (correcting) render({ focus: 'input[name="pair-choice"]:checked' });
+    else game.querySelector('[data-action="pair-check"]').disabled = false;
+  } else if (name === 'pair-test' && pairedReviewAttempt && pairFindingFor(value)) {
+    pairedReviewAttempt.testChoice = value;
+    game.querySelector('[data-action="pair-run"]').disabled = false;
+  } else if (name === 'pair-finding' && pairedReviewAttempt && pairFindings.includes(value)) {
+    const correcting = pairedReviewAttempt.findingError;
+    pairedReviewAttempt.finding = value;
+    pairedReviewAttempt.findingError = false;
+    if (correcting) render({ focus: 'input[name="pair-finding"]:checked' });
+    else game.querySelector('[data-action="pair-file"]').disabled = false;
   } else if (name === 'conflict-test' && conflictAttempt && conflictTests.includes(value)) {
     conflictAttempt.selected = value;
     game.querySelector('[data-action="conflict-run"]').disabled = false;
@@ -1073,7 +1142,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1170,6 +1239,25 @@ document.addEventListener('click', (event) => {
       break;
     case 'matrix-restart':
       openMatrix(true);
+      break;
+    case 'pair-open':
+      openPairedReview();
+      break;
+    case 'pair-back':
+      pairedReviewAttempt = null;
+      render({ focus: '#paired-review-entry' });
+      break;
+    case 'pair-check':
+      checkPairedReview();
+      break;
+    case 'pair-run':
+      runPairedReview();
+      break;
+    case 'pair-file':
+      filePairedReview();
+      break;
+    case 'pair-restart':
+      openPairedReview(true);
       break;
     case 'conflict-back':
       conflictAttempt = null;
