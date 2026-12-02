@@ -1,7 +1,7 @@
 import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
-import { candidatesFor, judgeRecheck, rechecks } from './recheck.js';
+import { candidatesFor, createFinalTest, finalTestReadings, judgeRecheck, rechecks } from './recheck.js';
 import { drawWave, points, showImpact } from './visual.js';
 import cover from './assets/cover.webp';
 import bench from './assets/bench.webp';
@@ -24,7 +24,7 @@ const copy = {
     sectionBody: 'DRAM 用存储单元保存 0 或 1。一次粒子命中可能扰动存储的电荷。实验记录会告诉你，在指定时刻最终读到了哪一位。',
     sectionClose: '关闭剖面', scope: '查看剖面', near: '选择近处落点', far: '选择远处落点',
     written: '写入', read: '读出', early: '提前读', normal: '按时读',
-    controls: '运行实验', left: '剩余', tests: '次',
+    controls: '运行实验', left: '剩余', test: '次', tests: '次',
     run: '执行所选实验', finished: '两次实验已完成', sealed: '本次实验记录已归档',
     records: '实验记录', noRecords: '执行实验后，读数和波形会收录在这里。',
     wave: '示意波形', reset: '重试本案', advisor: '研究助手',
@@ -40,6 +40,14 @@ const copy = {
     continueReview: '继续实验（剩 1 次）',
     finding: '符合当前读数的解释', inconclusive: '这些读数仍符合以下解释',
     insufficient: '目前证据不足', insufficientFinal: '本轮证据不足',
+    finalTest: '最后一测', finalIntro: '两条已知读数符合两种解释。只剩一次机会，选一个条件，再预测两种解释会各自读出 0 还是 1。',
+    finalEntry: '只测一次，看看能否分清两种解释。',
+    finalBudget: '1 次实验', finalFinish: '最后一测已完成', finalRun: '执行最后一测',
+    finalPredict: '分别预测读数', finalFeedback: '核对预测', finalGuess: '你的预测', finalExpected: '按解释推算', hypothesis: '解释',
+    finalSplit: '这一测分清了两种解释', finalTie: '这一测还分不清两种解释',
+    finalTieNote: '两种解释对这个条件给出相同的读数。下次试试让它们给出不同读数的条件。',
+    finalMatched: '两项预测都符合各自的解释。', finalMismatch: '有预测与对应的解释不符。',
+    finalReplay: '再来一局',
     teaching: '虚构教学样本 · 波形与芯片画面为示意',
     audio: '音效：Kenney',
   },
@@ -57,7 +65,7 @@ const copy = {
     sectionBody: 'A DRAM cell stores a 0 or a 1. A particle hit can disturb its stored charge. Your test record shows which bit the cell reads at a chosen time.',
     sectionClose: 'Close cross-section', scope: 'View cross-section', near: 'Select the nearby impact', far: 'Select the farther impact',
     written: 'Written', read: 'Read', early: 'Early read', normal: 'On-time read',
-    controls: 'Run a test', left: 'Remaining', tests: 'tests',
+    controls: 'Run a test', left: 'Remaining', test: 'test', tests: 'tests',
     run: 'Run selected test', finished: 'Both tests complete', sealed: 'Test records archived',
     records: 'Test records', noRecords: 'Readings and waveforms appear here after each test.',
     wave: 'Illustrative waveform', reset: 'Retry this case', advisor: 'Research assistant',
@@ -73,6 +81,14 @@ const copy = {
     continueReview: 'Continue testing (1 left)',
     finding: 'Explanation that fits these readings', inconclusive: 'These readings still fit multiple explanations',
     insufficient: 'More evidence needed', insufficientFinal: 'Inconclusive review',
+    finalTest: 'The final test', finalIntro: 'Two explanations fit the known readings. You have one test left. Pick a condition and predict whether each explanation gives a 0 or a 1.',
+    finalEntry: 'Tell two explanations apart with a single test.',
+    finalBudget: '1 test', finalFinish: 'Final test complete', finalRun: 'Run the final test',
+    finalPredict: 'Predict each reading', finalFeedback: 'Check your predictions', finalGuess: 'Your guess', finalExpected: 'Expected', hypothesis: 'Explanation',
+    finalSplit: 'This test told the two explanations apart', finalTie: 'Both explanations still fit',
+    finalTieNote: 'Both explanations predict the same reading here. Try a condition where they predict different readings.',
+    finalMatched: 'Both predictions match their explanations.', finalMismatch: 'At least one prediction differs from its explanation.',
+    finalReplay: 'Play another round',
     teaching: 'Fictional teaching samples · Illustrative chip and waveforms',
     audio: 'Sound by Kenney',
   },
@@ -126,8 +142,10 @@ for (const audio of [testAudio, closeAudio]) {
 const t = (key) => copy[lang][key];
 const text = (value) => value[lang];
 const caseNumber = (index) => String(index + 1).padStart(2, '0');
-const currentCase = () => (attempt.review ? rechecks : cases)[attempt.index];
+const currentCase = () => attempt.finalTest ?? (attempt.review ? rechecks : cases)[attempt.index];
 const canRun = () => attempt.records.length < 2 && attempt.result !== 'pass';
+const readyToRun = () => attempt.selected && !attempt.predictions?.includes(null);
+const latestHit = () => attempt.finalTest && attempt.records.length === 1 ? null : attempt.records.at(-1);
 
 function play(audio) {
   if (!sound) return;
@@ -182,6 +200,11 @@ function archiveHtml() {
         <span class="file-copy"><small>${t(reviewed.has(sample.id) ? 'verified' : 'ready')}</small><strong>${text(sample.title)}</strong></span>
         <span class="file-arrow" aria-hidden="true">↗</span>
       </button>`).join('')}</div>
+    <button class="file final-entry" type="button" data-action="final-test">
+      <span class="file-copy"><strong>${t('finalTest')}</strong><small>${t('finalEntry')}</small></span>
+      <span class="final-entry-budget">${t('finalBudget')}</span>
+      <span class="file-arrow" aria-hidden="true">↗</span>
+    </button>
   </section>` : ''}`;
 }
 
@@ -213,15 +236,17 @@ function workbenchHtml(caseFile, last) {
 }
 
 function experimentHtml(caseFile) {
-  const { records, selected, hint, result } = attempt;
+  const { records, selected, hint, result, finalTest } = attempt;
+  const remaining = 2 - records.length;
   const runnable = canRun();
 
   return `<section class="panel controls" aria-labelledby="controls-title">
     <div class="panel-heading">
       <h2 id="controls-title" tabindex="-1">${t('controls')}</h2>
-      <span class="budget">${t('left')} <strong>${2 - records.length}</strong> ${t('tests')}</span>
+      <span class="budget">${t('left')} <strong>${remaining}</strong> ${t(remaining === 1 ? 'test' : 'tests')}</span>
     </div>
-    ${!runnable ? `<p class="empty-records">${t(result === 'pass' ? 'sealed' : 'finished')}</p>` : `<fieldset class="options" aria-label="${t('controls')}">
+    ${finalTest && runnable ? comparisonHtml(caseFile.incident, records) : ''}
+    ${!runnable ? `<p class="empty-records">${t(finalTest ? 'finalFinish' : result === 'pass' ? 'sealed' : 'finished')}</p>` : `<fieldset class="options" aria-label="${t('controls')}">
       ${caseFile.experiments.map((experiment) => {
         const recorded = records.includes(experiment);
         return `<label class="option">
@@ -231,12 +256,26 @@ function experimentHtml(caseFile) {
         </label>`;
       }).join('')}
     </fieldset>
-    <button type="button" class="button primary run-button" data-action="run" ${selected ? '' : 'disabled'}>${t('run')}</button>`}
+    ${finalTest ? predictionsHtml(finalTest) : ''}
+    <button type="button" class="button primary run-button" data-action="run" ${readyToRun() ? '' : 'disabled'}>${t(finalTest ? 'finalRun' : 'run')}</button>`}
     ${caseFile.advisor && runnable ? `<div class="advisor">
       <button class="text-button" type="button" data-action="advisor" aria-expanded="${hint}" aria-controls="advisor-note">${t('advisor')} ${hint ? '−' : '+'}</button>
       <p id="advisor-note" ${hint ? '' : 'hidden'}><strong>${t('advisorTitle')}</strong>${text(caseFile.advisor)}</p>
     </div>` : ''}
   </section>`;
+}
+
+function predictionsHtml(trial) {
+  return `<div class="predictions">
+    <h3>${t('finalPredict')}</h3>
+    ${trial.hypotheses.map(({ label }, index) => `<fieldset class="prediction" ${attempt.selected ? '' : 'disabled'}>
+      <legend>${text(label)}</legend>
+      <div class="prediction-bits">${[0, 1].map((bit) => `<label>
+        <input type="radio" name="prediction-${index}" data-prediction="${index}" value="${bit}" ${attempt.predictions[index] === bit ? 'checked' : ''}>
+        <span>${bit}</span>
+      </label>`).join('')}</div>
+    </fieldset>`).join('')}
+  </div>`;
 }
 
 function recordHtml(record) {
@@ -252,7 +291,7 @@ function recordHtml(record) {
 function recordsHtml() {
   const { incident } = currentCase();
   return `<section class="panel records" aria-labelledby="records-title">
-    <div class="panel-heading"><h2 id="records-title" tabindex="-1">${t('records')}</h2><span class="record-count">${attempt.records.length} / 2</span></div>
+    <div class="panel-heading"><h2 id="records-title" tabindex="-1">${t('records')}</h2>${attempt.finalTest ? '' : `<span class="record-count">${attempt.records.length} / 2</span>`}</div>
     ${incident ? `<div class="incident"><strong>${t('incident')}</strong><span>${text(incident.label)} · ${t(incident.sample)} · ${t('read')} <b>${incident.reading}</b></span></div>` : ''}
     ${attempt.records.length
       ? `<div class="record-list">${attempt.records.map(recordHtml).join('')}</div>`
@@ -269,6 +308,34 @@ function comparisonHtml(incident, records) {
       <td>${record.reading}</td>
     </tr>`).join('')}</tbody>
   </table>`;
+}
+
+function finalFeedbackHtml(trial) {
+  const { records, predictions } = attempt;
+  if (records.length < 2) return '';
+
+  const actual = records.at(-1);
+  const expected = finalTestReadings(trial, actual.id);
+  const separates = expected[0] !== expected[1];
+  const supported = trial.hypotheses[expected.indexOf(actual.reading)];
+  const accurate = expected.every((reading, index) => reading === predictions[index]);
+
+  return `<section class="panel verdict" aria-labelledby="verdict-title">
+    <div class="panel-heading"><h2 id="verdict-title">${t('finalFeedback')}</h2></div>
+    ${comparisonHtml(trial.incident, records)}
+    <div class="decision ${separates && accurate ? 'pass' : ''}" role="status" tabindex="-1">
+      <h3>${t(separates ? 'finalSplit' : 'finalTie')}</h3>
+      <p>${separates ? text(supported.label) : t('finalTieNote')}</p>
+    </div>
+    <p class="verdict-note">${t(accurate ? 'finalMatched' : 'finalMismatch')}</p>
+    <table class="reading-comparison prediction-comparison" aria-label="${t('finalFeedback')}">
+      <thead><tr><th scope="col">${t('hypothesis')}</th><th scope="col">${t('finalGuess')}</th><th scope="col">${t('finalExpected')}</th></tr></thead>
+      <tbody>${trial.hypotheses.map(({ label }, index) => `<tr>
+        <th scope="row">${text(label)}</th><td>${predictions[index]}</td><td>${expected[index]}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+    <button type="button" class="button primary" data-action="final-test">${t('finalReplay')} <span aria-hidden="true">↗</span></button>
+  </section>`;
 }
 
 function verdictHtml(caseFile) {
@@ -312,18 +379,19 @@ function verdictHtml(caseFile) {
 }
 
 function caseHtml(caseFile) {
+  const { finalTest, index, review } = attempt;
   return `<div class="lab-heading">
     <div class="lab-navigation">
-      <button type="button" class="text-button" data-action="archive">← ${t('archive')}</button>
-      <p class="eyebrow">${attempt.review ? t('rechecks') : `${t('case')} ${caseNumber(attempt.index)} / ${caseNumber(cases.length - 1)}`}</p>
-      <button type="button" class="text-button" data-action="reset">${t('reset')}</button>
+      <button type="button" class="text-button" data-action="${finalTest ? 'review-list' : 'archive'}">← ${t(finalTest ? 'rechecks' : 'archive')}</button>
+      ${finalTest ? '' : `<p class="eyebrow">${review ? t('rechecks') : `${t('case')} ${caseNumber(index)} / ${caseNumber(cases.length - 1)}`}</p>
+      <button type="button" class="text-button" data-action="reset">${t('reset')}</button>`}
     </div>
-    <h1 tabindex="-1">${text(caseFile.title)}</h1>
-    <p>${text(caseFile.brief)} ${text(caseFile.mission)}</p>
+    <h1 tabindex="-1">${finalTest ? t('finalTest') : text(caseFile.title)}</h1>
+    <p>${finalTest ? t('finalIntro') : `${text(caseFile.brief)} ${text(caseFile.mission)}`}</p>
   </div>
   <div class="lab">
-    <div class="lab-column">${workbenchHtml(caseFile, attempt.records.at(-1))}${recordsHtml()}</div>
-    <div class="lab-column">${experimentHtml(caseFile)}${verdictHtml(caseFile)}</div>
+    <div class="lab-column">${workbenchHtml(caseFile, latestHit())}${recordsHtml()}</div>
+    <div class="lab-column">${experimentHtml(caseFile)}${finalTest ? finalFeedbackHtml(finalTest) : verdictHtml(caseFile)}</div>
   </div>`;
 }
 
@@ -332,7 +400,7 @@ function redraw(animate) {
   const impact = game.querySelector('.impact');
   if (!impact) return;
   const waves = Array.from(game.querySelectorAll('.wave'));
-  const last = attempt.records.at(-1);
+  const last = latestHit();
   showImpact(impact, last, !animate || reducedMotion.matches);
   const paintWave = (canvas) => drawWave(canvas, attempt.records.find(({ id }) => id === canvas.dataset.wave));
   waves.forEach(paintWave);
@@ -377,6 +445,13 @@ function openCase(index, review = false) {
   render({ focus: 'h1', top: true });
 }
 
+function openFinalTest() {
+  if (completed !== cases.length) return;
+  const trial = createFinalTest(attempt?.finalTest?.baseline.id);
+  attempt = { finalTest: trial, records: [trial.baseline], selected: null, predictions: [null, null] };
+  render({ focus: 'h1', top: true });
+}
+
 function showArchive(reviews = false) {
   attempt = null;
   render({ focus: reviews ? '#rechecks-title' : 'h1', top: !reviews });
@@ -397,9 +472,14 @@ function chooseTarget(caseFile, location) {
   if (!canRun() || !options.length) return;
   const lastIndex = options.findIndex(({ id }) => id === attempt.selected);
   const selected = options[(lastIndex + 1) % options.length];
-  attempt.selected = selected.id;
-  syncSelection();
+  selectExperiment(selected.id);
   game.querySelector(`input[name="experiment"][value="${selected.id}"]`).focus();
+}
+
+function selectExperiment(id) {
+  if (attempt.finalTest && id !== attempt.selected) attempt.predictions.fill(null);
+  attempt.selected = id;
+  syncSelection();
 }
 
 function syncSelection() {
@@ -410,14 +490,22 @@ function syncSelection() {
   for (const marker of game.querySelectorAll('.target')) {
     marker.setAttribute('aria-pressed', marker.dataset.value === selected?.impact);
   }
-  game.querySelector('[data-action="run"]').disabled = !selected;
+  for (const group of game.querySelectorAll('.prediction')) group.disabled = !selected;
+  if (attempt.predictions) {
+    for (const radio of game.querySelectorAll('[data-prediction]')) {
+      radio.checked = attempt.predictions[radio.dataset.prediction] === Number(radio.value);
+    }
+  }
+  game.querySelector('[data-action="run"]').disabled = !readyToRun();
 }
 
 game.addEventListener('change', (event) => {
-  const { name, value } = event.target;
+  const { name, value, dataset } = event.target;
   if (name === 'experiment') {
-    attempt.selected = value;
-    syncSelection();
+    selectExperiment(value);
+  } else if (dataset.prediction !== undefined) {
+    attempt.predictions[dataset.prediction] = Number(value);
+    game.querySelector('[data-action="run"]').disabled = !readyToRun();
   } else if (name === 'answer') {
     attempt.answer = value;
     game.querySelector('[data-action="submit"]').disabled = false;
@@ -458,6 +546,9 @@ document.addEventListener('click', (event) => {
     case 'recheck':
       openCase(Number(value), true);
       break;
+    case 'final-test':
+      openFinalTest();
+      break;
     case 'archive':
       showArchive();
       break;
@@ -488,7 +579,7 @@ document.addEventListener('click', (event) => {
       document.querySelector('#advisor-note').hidden = !attempt.hint;
       break;
     case 'run': {
-      if (!canRun()) break;
+      if (!canRun() || !readyToRun()) break;
       const records = runExperiment(caseFile, attempt.records, attempt.selected);
       if (records === attempt.records) break;
       attempt.records = records;
@@ -497,7 +588,7 @@ document.addEventListener('click', (event) => {
       attempt.answer = null;
       play(testAudio);
       const decisionReady = records.length === 2;
-      render({ focus: decisionReady ? '#verdict-title' : '#records-title', animate: true });
+      render({ focus: attempt.finalTest ? '.decision' : decisionReady ? '#verdict-title' : '#records-title', animate: true });
       break;
     }
     case 'submit': {

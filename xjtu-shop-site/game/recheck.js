@@ -80,3 +80,27 @@ export function judgeRecheck(sample, records, answerId) {
   if (answerId === expected && expected === 'insufficient') return 'insufficient'
   return answerId === expected ? 'pass' : 'wrong'
 }
+
+export function createFinalTest(previousBaselineId) {
+  const baselineIds = ['near-low', 'far-high']
+  const previousIndex = baselineIds.indexOf(previousBaselineId)
+  const baselineIndex = previousIndex === -1 ? Math.floor(Math.random() * baselineIds.length) : 1 - previousIndex
+  const baselineId = baselineIds[baselineIndex]
+  const comparisonId = baselineIds[1 - baselineIndex]
+  const candidates = candidatesFor([{ id: baselineId, reading: 1 }])
+  const modelId = candidates[Math.floor(Math.random() * candidates.length)]
+  const { sampleId } = models.find(({ id }) => id === modelId)
+  const sample = rechecks.find(({ id }) => id === sampleId)
+  const experimentFor = (id) => sample.experiments.find((experiment) => experiment.id === id)
+
+  return {
+    incident: sample.incident,
+    baseline: experimentFor(baselineId),
+    experiments: ['far-low', comparisonId].map(experimentFor),
+    hypotheses: answers.filter(({ id }) => candidates.includes(id)),
+  }
+}
+
+export function finalTestReadings(trial, experimentId) {
+  return trial.hypotheses.map(({ id }) => models.find((model) => model.id === id).readings[experimentId])
+}
