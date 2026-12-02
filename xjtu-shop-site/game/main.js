@@ -1,6 +1,7 @@
 import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
+import { decodeDraft, encodeDraft } from './draft.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks } from './recheck.js';
 import { drawWave, points, showImpact } from './visual.js';
 import cover from './assets/cover.webp';
@@ -16,7 +17,8 @@ const copy = {
     skip: '跳到游戏', lang: 'Switch to English', dark: '切换深色', light: '切换浅色',
     mute: '关闭音效', unmute: '开启音效', soundOn: '有声', soundOff: '静音',
     category: 'DRAM 实验推理', story: '一格内存从 1 变成了 0。你有两次实验机会，找出它为什么翻转。',
-    start: '调查第一案', resume: '继续调查',
+    start: '调查第一案', resume: '继续调查', resumeReview: '继续复核',
+    draftReady: '有未完记录', testsRun: '已做实验',
     learn: '认识存储格', archive: '案件档案', closedCount: '已结案', closed: '已结案',
     locked: '待解锁', ready: '可调查', case: '案件',
     specimen: '芯片观测台', boardAlt: '微缩芯片放在铜夹固定的陶瓷底座上',
@@ -60,7 +62,8 @@ const copy = {
     skip: 'Skip to the game', lang: '切换到中文', dark: 'Switch to dark mode', light: 'Switch to light mode',
     mute: 'Mute sound', unmute: 'Turn sound on', soundOn: 'Sound on', soundOff: 'Muted',
     category: 'A DRAM MYSTERY', story: 'One memory cell went from 1 to 0. You have two tests to find out why.',
-    start: 'Investigate case one', resume: 'Resume investigation',
+    start: 'Investigate case one', resume: 'Resume investigation', resumeReview: 'Resume review',
+    draftReady: 'In progress', testsRun: 'Tests run',
     learn: 'Meet the memory cell', archive: 'Case files', closedCount: 'closed', closed: 'Closed',
     locked: 'Locked', ready: 'Ready', case: 'Case',
     specimen: 'Chip workbench', boardAlt: 'Miniature silicon chip held in a ceramic cradle by copper clamps',
@@ -105,6 +108,7 @@ const settings = {
   progress: 'flip-archive-progress-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
+  draft: 'flip-archive-draft-v1',
   sound: 'flip-archive-sound-v1',
 };
 
@@ -119,8 +123,10 @@ function stored(key) {
 function save(key, value) {
   try {
     localStorage.setItem(key, String(value));
+    return true;
   } catch {
     // Private browsing may disable storage. The current session still works.
+    return false;
   }
 }
 
@@ -134,6 +140,7 @@ const savedProgress = Number(stored(settings.progress));
 let completed = Number.isInteger(savedProgress) && savedProgress >= 0 && savedProgress <= cases.length ? savedProgress : 0;
 const reviewed = new Set((stored(settings.rechecks) || '').split(',').filter((id) => rechecks.some((sample) => sample.id === id)));
 const finalRecords = new Set();
+const unsavedDrafts = new Map();
 let lang = getLang('zh');
 let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefers-color-scheme: dark)').matches)
   ? 'dark' : 'light';
@@ -156,6 +163,24 @@ const readyToRun = () => attempt.selected && !attempt.predictions?.includes(null
 const latestHit = () => attempt.finalTest && attempt.records.length === 1 ? null : attempt.records.at(-1);
 const finalRecordKey = (id) => `${settings.finalRecord}-${id}`;
 const hasFinalRecord = (id) => finalRecords.has(id) || stored(finalRecordKey(id)) === '1';
+const draftKey = (caseFile) => `${settings.draft}-${caseFile.id}`;
+
+function readDraft(caseFile, review) {
+  const key = draftKey(caseFile);
+  return decodeDraft(unsavedDrafts.get(key) ?? stored(key), caseFile, review);
+}
+
+function writeDraft(caseFile, raw = '') {
+  const key = draftKey(caseFile);
+  if (save(key, raw)) unsavedDrafts.delete(key);
+  else unsavedDrafts.set(key, raw);
+}
+
+function updateDraft() {
+  if (attempt.finalTest || !attempt.records.length) return;
+  const finished = attempt.result === 'pass' || (attempt.result === 'insufficient' && !canRun());
+  writeDraft(currentCase(), finished ? '' : encodeDraft(attempt, Date.now()));
+}
 
 function play(audio) {
   if (!sound) return;
@@ -179,8 +204,17 @@ function mastheadHtml() {
 
 function archiveHtml() {
   const allDone = completed === cases.length;
-  const heading = allDone ? 'tryRechecks' : completed ? 'resume' : 'start';
-  const primaryAction = allDone ? 'review-list' : 'open';
+  const caseDrafts = cases.map((entry, index) => index <= completed ? readDraft(entry, false) : null);
+  const reviewDrafts = allDone ? rechecks.map((entry) => readDraft(entry, true)) : [];
+  const activeDraft = [
+    ...caseDrafts.map((draft, index) => ({ draft, index, action: 'open', title: cases[index].title })),
+    ...reviewDrafts.map((draft, index) => ({ draft, index, action: 'recheck', title: rechecks[index].title })),
+  ].filter(({ draft }) => draft).sort((a, b) => b.draft.updated - a.draft.updated)[0];
+  let heading = allDone ? 'tryRechecks' : completed ? 'resume' : 'start';
+  const primaryAction = activeDraft?.action ?? (allDone ? 'review-list' : 'open');
+  const primaryIndex = activeDraft?.index ?? completed;
+  if (activeDraft) heading = primaryAction === 'recheck' ? 'resumeReview' : 'resume';
+  const destination = activeDraft?.title ?? (completed && !allDone ? cases[completed].title : null);
 
   return `<section class="cover" style="--cover-image:url('${cover}')">
     <div class="cover-content">
@@ -188,7 +222,11 @@ function archiveHtml() {
       <h1 tabindex="-1">${t('brand')}</h1>
       <p>${t('story')}</p>
       <div class="cover-actions">
-        <button class="button primary" type="button" data-action="${primaryAction}" data-value="${completed}">${t(heading)} <span aria-hidden="true">↗</span></button>
+        <div>
+          <button class="button primary" type="button" data-action="${primaryAction}" data-value="${primaryIndex}" ${destination ? 'aria-describedby="cover-destination"' : ''}>${t(heading)} <span aria-hidden="true">↗</span></button>
+          ${destination ? `<p class="cover-destination" id="cover-destination"><strong>${text(destination)}</strong>
+            ${activeDraft ? `<span>${t('testsRun')} ${activeDraft.draft.records.length} / 2</span>` : ''}</p>` : ''}
+        </div>
         <button class="button ghost" type="button" data-action="scope">${t('learn')}</button>
       </div>
     </div>
@@ -198,7 +236,7 @@ function archiveHtml() {
     <div class="files">${cases.map((entry, index) => `
       <button class="file" type="button" data-action="open" data-value="${index}" ${index > completed ? 'disabled' : ''}>
         <span class="file-number">${caseNumber(index)}</span>
-        <span class="file-copy"><small>${t(index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
+        <span class="file-copy"><small ${caseDrafts[index] ? 'class="file-draft"' : ''}>${t(caseDrafts[index] ? 'draftReady' : index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
         <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
       </button>`).join('')}</div>
   </section>
@@ -207,7 +245,7 @@ function archiveHtml() {
     <p>${t('recheckIntro')}</p>
     <div class="files">${rechecks.map((sample, index) => `
       <button class="file" type="button" data-action="recheck" data-value="${index}">
-        <span class="file-copy"><small>${t(reviewed.has(sample.id) ? 'verified' : 'ready')}</small><strong>${text(sample.title)}</strong></span>
+        <span class="file-copy"><small ${reviewDrafts[index] ? 'class="file-draft"' : ''}>${t(reviewDrafts[index] ? 'draftReady' : reviewed.has(sample.id) ? 'verified' : 'ready')}</small><strong>${text(sample.title)}</strong></span>
         <span class="file-arrow" aria-hidden="true">↗</span>
       </button>`).join('')}</div>
     <button class="file final-entry" type="button" data-action="final-test" aria-describedby="final-record-summary">
@@ -456,9 +494,11 @@ function render({ focus, top = false, animate = false } = {}) {
   }
 }
 
-function openCase(index, review = false) {
-  if (review ? completed !== cases.length || !rechecks[index] : index > completed || !cases[index]) return;
-  attempt = { index, review, records: [], selected: null, answer: null, result: null, hint: false };
+function openCase(index, review = false, reset = false) {
+  const caseFile = (review ? rechecks : cases)[index];
+  if (!caseFile || (review ? completed !== cases.length : index > completed)) return;
+  if (reset) writeDraft(caseFile);
+  attempt = { index, review, records: [], selected: null, answer: null, result: null, hint: false, ...readDraft(caseFile, review) };
   render({ focus: 'h1', top: true });
 }
 
@@ -502,6 +542,7 @@ function chooseTarget(caseFile, location) {
 function selectExperiment(id) {
   if (attempt.finalTest && id !== attempt.selected) attempt.predictions.fill(null);
   attempt.selected = id;
+  updateDraft();
   syncSelection();
 }
 
@@ -531,6 +572,7 @@ game.addEventListener('change', (event) => {
     game.querySelector('[data-action="run"]').disabled = !readyToRun();
   } else if (name === 'answer') {
     attempt.answer = value;
+    updateDraft();
     game.querySelector('[data-action="submit"]').disabled = false;
   }
 });
@@ -579,11 +621,12 @@ document.addEventListener('click', (event) => {
       showArchive(true);
       break;
     case 'reset':
-      openCase(attempt.index, attempt.review);
+      openCase(attempt.index, attempt.review, true);
       break;
     case 'revise':
       attempt.result = null;
       attempt.answer = null;
+      updateDraft();
       render({ focus: '#verdict-title' });
       break;
     case 'continue-review':
@@ -597,6 +640,7 @@ document.addEventListener('click', (event) => {
       break;
     case 'advisor':
       attempt.hint = !attempt.hint;
+      updateDraft();
       button.setAttribute('aria-expanded', attempt.hint);
       button.textContent = `${t('advisor')} ${attempt.hint ? '−' : '+'}`;
       document.querySelector('#advisor-note').hidden = !attempt.hint;
@@ -609,6 +653,7 @@ document.addEventListener('click', (event) => {
       attempt.selected = null;
       attempt.result = null;
       attempt.answer = null;
+      updateDraft();
       play(testAudio);
       if (attempt.finalTest) {
         const feedback = evaluateFinalTest(caseFile, records.at(-1), attempt.predictions);
@@ -639,6 +684,7 @@ document.addEventListener('click', (event) => {
         }
         play(closeAudio);
       }
+      updateDraft();
       render({ focus: '.decision' });
       break;
     }
