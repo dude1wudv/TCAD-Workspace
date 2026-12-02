@@ -12,6 +12,8 @@ import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
+import { canFilePreservation, decodePreservation, filedPreservationDraft, gateIds, newPreservationDraft } from './preservation.js';
+import { preservationEntryHtml, preservationHtml } from './preservation-view.js';
 import { columnAuditOrders, columnAuditOriginal, columnAuditPuzzle, newColumnAuditDraft } from './column-audit.js';
 import { columnAuditHtml } from './column-audit-view.js';
 import { columnCatalogEntryHtml, columnCatalogHtml } from './column-catalog-view.js';
@@ -219,6 +221,7 @@ const settings = {
   conditionGrid: 'flip-archive-condition-grid-v1',
   pairedReview: 'flip-archive-paired-review-v1',
   conflictFiled: 'flip-archive-conflict-filed-v1',
+  preservation: 'flip-archive-preservation-v1',
   finalDraft: 'flip-archive-final-draft-v1',
   weekly: 'flip-archive-weekly-v1',
   weeklyDraft: 'flip-archive-weekly-draft-v1',
@@ -310,6 +313,8 @@ let probeCalibrationSave = decodeProbeCalibration(stored(settings.probeCalibrati
 let probeCalibrationMode = null;
 const chipDefenseSave = decodeChipDefense(stored(settings.chipDefense));
 let chipDefenseSession = null;
+let preservationSave = decodePreservation(stored(settings.preservation));
+let preservationMode = null;
 const missingPageSave = decodeMissingPage(stored(settings.missingPage));
 let missingPageSession = null;
 const columnTitleSave = decodeColumnTitle(stored(settings.columnTitle));
@@ -350,6 +355,7 @@ const orderTrialComplete = () => orderTrialCases.every((caseId) => orderTrialRec
 const probeCalibrationUnlocked = () => orderTrialUnlocked() && orderTrialComplete();
 const probeCalibrationProgress = () => probeCalibrationSave.filed ? 'complete' : probeCalibrationSave.draft ? 'draft' : 'ready';
 const chipDefenseUnlocked = () => completed >= 2;
+const preservationProgress = () => preservationSave.draft ? 'draft' : preservationSave.filed ? 'complete' : 'ready';
 const chipDefenseProgress = () => {
   if (chipDefenseMapIds.every((id) => chipDefenseSave.filed[id] !== null)) return 'complete';
   return chipDefenseMapIds.some((id) => chipDefenseSave.drafts[id] || chipDefenseSave.filed[id]) ? 'draft' : 'ready';
@@ -525,6 +531,7 @@ function archiveHtml() {
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
       ...(matrixSavedPrediction !== null && { pairedReview: pairedReviewRecord ? 'complete' : 'ready' }),
       conflict: conflictFiled ? 'complete' : 'ready',
+      preservation: preservationProgress(),
       rechecks: reviewed.size === rechecks.length ? 'complete' : 'ready',
       final: finalDraft ? 'draft' : recordedFinals.length === finalTestBaselines.length ? 'complete' : 'ready',
     }),
@@ -636,6 +643,7 @@ function handoffHtml() {
     ${conditionGridEntryHtml(matrixSavedPrediction !== null, lang)}
     ${matrixSavedPrediction !== null ? pairedReviewEntryHtml(Boolean(pairedReviewRecord), lang) : ''}
     ${conflictEntryHtml(conflictFiled, lang)}
+    ${preservationEntryHtml(preservationProgress(), lang)}
   </section>`;
 }
 
@@ -977,6 +985,11 @@ function render({ focus, top = false, animate = false } = {}) {
   else if (pairedReviewAttempt) game.innerHTML = pairedReviewHtml(pairedReviewAttempt, lang);
   else if (matrixAttempt) game.innerHTML = conditionGridHtml(matrixAttempt, lang);
   else if (conflictAttempt) game.innerHTML = conflictHtml(conflictAttempt, lang);
+  else if (preservationMode) {
+    const filed = preservationMode === 'filed';
+    const draft = filed ? filedPreservationDraft() : preservationSave.draft ?? newPreservationDraft();
+    game.innerHTML = preservationHtml(draft, filed, lang);
+  }
   else if (scheduleAttempt) game.innerHTML = readingScheduleHtml(scheduleAttempt, lang);
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
@@ -1011,6 +1024,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#column-title-entry', '#column-catalog-entry', '#column-title-evidence', '#column-title-feedback', '#column-title-outcome',
       '#column-cross-check-source',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
+      '#preservation-entry', '#preservation-result', '#preservation-outcome',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
     ].includes(focus);
@@ -2173,12 +2187,48 @@ function openFinalTest() {
   render({ focus: 'h1', top: true });
 }
 
+function openPreservation(restart = false) {
+  if (completed !== cases.length) return;
+  preservationMode = !restart && preservationSave.filed && !preservationSave.draft ? 'filed' : 'work';
+  render({ focus: 'h1', top: true });
+}
+
+function savePreservation(draft, filed = preservationSave.filed) {
+  preservationSave = { filed, draft };
+  save(settings.preservation, JSON.stringify(preservationSave));
+}
+
+function togglePreservationGate(gate) {
+  if (preservationMode !== 'work' || !gateIds.includes(gate)) return;
+  const { gates } = preservationSave.draft ?? newPreservationDraft();
+  savePreservation({ gates: { ...gates, [gate]: !gates[gate] }, tested: false });
+  render({ focus: `[data-action="preservation-gate"][data-value="${gate}"]` });
+}
+
+function runPreservation() {
+  if (preservationMode !== 'work') return;
+  const draft = preservationSave.draft ?? newPreservationDraft();
+  savePreservation({ ...draft, tested: true });
+  play(testAudio);
+  render({ focus: '#preservation-result' });
+}
+
+function filePreservation() {
+  const draft = preservationSave.draft;
+  if (preservationMode !== 'work' || !draft?.tested || !canFilePreservation(draft.gates)) return;
+  savePreservation(null, true);
+  preservationMode = 'filed';
+  play(closeAudio);
+  render({ focus: '#preservation-outcome' });
+}
+
 function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
   attempt = null;
   matrixAttempt = null;
   pairedReviewAttempt = null;
   conflictAttempt = null;
+  preservationMode = null;
   practiceAttempt = null;
   scheduleAttempt = null;
   waveAttempt = null;
@@ -2444,7 +2494,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || preservationMode || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2854,6 +2904,25 @@ document.addEventListener('click', (event) => {
       break;
     case 'chip-defense-open':
       openChipDefense();
+      break;
+    case 'preservation-open':
+      openPreservation();
+      break;
+    case 'preservation-back':
+      preservationMode = null;
+      render({ focus: '#preservation-entry' });
+      break;
+    case 'preservation-gate':
+      togglePreservationGate(value);
+      break;
+    case 'preservation-run':
+      runPreservation();
+      break;
+    case 'preservation-file':
+      filePreservation();
+      break;
+    case 'preservation-restart':
+      openPreservation(true);
       break;
     case 'chip-defense-back':
       chipDefenseSession = null;

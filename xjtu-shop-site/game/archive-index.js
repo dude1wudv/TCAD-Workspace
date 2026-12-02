@@ -29,6 +29,7 @@ const groups = [
       { key: 'matrix', href: '#condition-entry', action: 'matrix-open', gate: 'allCases', zh: '条件对照表', en: 'Condition grid' },
       { key: 'pairedReview', href: '#paired-review-entry', action: 'pair-open', after: 'matrix', zh: '配对复核', en: 'Paired review' },
       { key: 'conflict', href: '#conflict-entry', action: 'conflict-open', gate: 'allCases', zh: '复测冲突', en: 'Conflicting readings' },
+      { key: 'preservation', href: '#preservation-entry', action: 'preservation-open', gate: 'allCases', optional: true, zh: '封存现场', en: 'Preserve the scene' },
     ],
   },
   {
