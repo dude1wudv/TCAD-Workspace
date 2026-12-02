@@ -204,7 +204,7 @@ a.archive-stage:hover { background: var(--surface); }
   border-block: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .charge-window-entry) { border-inline-end: 0; }
+.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .charge-window-entry, .spot-review-entry) { border-inline-end: 0; }
 .archive .read-practice-entry + .schedule-entry,
 .archive .schedule-entry + .wave-alignment-entry,
 .archive .wave-alignment-entry + .repeat-trials-entry,
@@ -212,7 +212,8 @@ a.archive-stage:hover { background: var(--surface); }
 .archive .read-contrast-entry + .archive-hearing-entry,
 .archive .archive-hearing-entry + .model-shift-entry,
 .archive .model-shift-entry + .holdout-entry,
-.archive .holdout-entry + .charge-window-entry { border-block-start: 0; }
+.archive .holdout-entry + .charge-window-entry,
+.archive .charge-window-entry + .spot-review-entry { border-block-start: 0; }
 .file.condition-entry, .file.paired-review-entry, .file.conflict-entry { margin-block-start: 12px; border-inline-end: 0; }
 :is(.file.condition-entry, .file.paired-review-entry) + :is(.file.paired-review-entry, .file.conflict-entry) {
   margin-block-start: 0;
@@ -1321,4 +1322,88 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
 
 @media (max-width: 440px) {
   .charge-window-options { grid-template-columns: repeat(3, minmax(44px, 1fr)); }
+}
+
+.spot-review-panel { display: grid; gap: 12px; }
+.spot-review-panel > .button { justify-self: start; }
+.spot-review-rule, .spot-review-spent { color: var(--muted); font-size: .86rem; }
+.spot-review-rule { max-inline-size: 78ch; }
+.spot-review-tickets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.spot-review-ticket {
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.spot-review-ticket > h3 { padding: 9px 12px; font-size: .95rem; }
+.spot-review-pair {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+  font-size: .82rem;
+  line-height: 1.35;
+}
+.spot-review-pair :is(th, td) {
+  padding: 7px 4px;
+  border-block-start: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.spot-review-pair tr > :first-child {
+  inline-size: 29%;
+  padding-inline-start: 8px;
+  text-align: start;
+}
+.spot-review-pair tr > :last-child {
+  border-inline-start: 1px solid var(--line);
+  background: var(--quiet);
+}
+.spot-review-pair thead th { color: var(--ink); }
+.spot-review-pair tbody th { color: var(--muted); font-weight: 550; }
+.spot-review-pair .spot-review-value { font-family: var(--mono); }
+.spot-review-value span { display: inline-block; inline-size: 50%; white-space: nowrap; }
+.spot-review-pair .spot-review-request-time,
+.spot-review-pair .spot-review-observed {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.spot-review-observed:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.spot-review-controls {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-block-start: 1px solid var(--line);
+}
+.spot-review-controls .button { justify-self: start; }
+.spot-review-controls label { display: grid; gap: 4px; font-size: .82rem; font-weight: 650; }
+.spot-review-controls select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 6px 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 1rem var(--sans);
+}
+.spot-review-error, .spot-review-outcome { margin-block-end: 0; }
+.spot-review-outcome > p + p { margin-block-start: 6px; }
+.spot-review-sources { margin: 6px 0 10px; font-size: .87rem; }
+.spot-review-sources > div {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 4px 8px;
+  padding-block: 5px;
+  border-block-end: 1px solid var(--line);
+}
+.spot-review-sources dt { font-weight: 650; }
+.spot-review-sources dd { margin: 0; }
+.spot-review-scope { font-weight: 550; }
+
+@media (max-width: 650px) {
+  .spot-review-tickets { grid-template-columns: minmax(0, 1fr); }
 }

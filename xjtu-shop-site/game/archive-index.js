@@ -15,6 +15,7 @@ const groups = [
       { key: 'modelShift', href: '#model-shift-entry', action: 'model-shift-open', after: 'archiveHearing', zh: '模型值班', en: 'Model triage' },
       { key: 'holdout', href: '#holdout-entry', action: 'holdout-open', after: 'modelShift', zh: '留出验证', en: 'Holdout validation' },
       { key: 'chargeWindow', href: '#charge-window-entry', action: 'charge-window-open', after: 'holdout', zh: '下一发打哪里？', en: 'Where to Test Next?' },
+      { key: 'spotReview', href: '#spot-review-entry', action: 'spot-review-open', after: 'chargeWindow', zh: '双点复核', en: 'Two-site review' },
     ],
   },
   {

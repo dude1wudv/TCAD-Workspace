@@ -28,6 +28,8 @@ import { checkRepeatTrials, createRepeatTrials, repeatTrialConditions, repeatTri
 import { repeatTrialsEntryHtml, repeatTrialsHtml, syncRepeatTrialRecords } from './repeat-trials-view.js';
 import { reviewNotebookHtml, reviewNotebookMessage } from './review-notebook.js';
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
+import { createSpotReview, decodeSpotReview, reviewSpotReview, spotReviewDecisions, spotReviewIds } from './spot-review.js';
+import { spotReviewEntryHtml, spotReviewHtml } from './spot-review-view.js';
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
 import { canFileWaveAlignment, canPinWaveReading, waveAlignedOffset, waveOffsetBounds, waveProbeBounds, waveReadPoints } from './wave-alignment.js';
 import { drawWaveAlignment } from './wave-alignment-plot.js';
@@ -171,6 +173,7 @@ const settings = {
   modelShift: 'flip-archive-model-shift-v1',
   holdout: 'flip-archive-holdout-v1',
   chargeWindow: 'flip-archive-charge-window-v1',
+  spotReview: 'flip-archive-spot-review-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -253,6 +256,8 @@ let holdoutFiled = stored(settings.holdout) === '1';
 let holdoutAttempt = null;
 let chargeWindowSaved = decodeChargeWindow(stored(settings.chargeWindow));
 let chargeWindowAttempt = null;
+let spotReviewSaved = decodeSpotReview(stored(settings.spotReview));
+let spotReviewAttempt = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
@@ -277,6 +282,7 @@ const archiveHearingUnlocked = () => readContrastUnlocked() && readContrastSaved
 const modelShiftUnlocked = () => archiveHearingUnlocked() && archiveHearingFiled;
 const holdoutUnlocked = () => modelShiftUnlocked() && modelShiftSaved !== null;
 const chargeWindowUnlocked = () => holdoutUnlocked() && holdoutFiled;
+const spotReviewUnlocked = () => chargeWindowUnlocked() && chargeWindowSaved !== null;
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -431,6 +437,7 @@ function archiveHtml() {
     ...(modelShiftUnlocked() && { modelShift: modelShiftSaved ? 'complete' : 'ready' }),
     ...(holdoutUnlocked() && { holdout: holdoutFiled ? 'complete' : 'ready' }),
     ...(chargeWindowUnlocked() && { chargeWindow: chargeWindowSaved ? 'complete' : 'ready' }),
+    ...(spotReviewUnlocked() && { spotReview: spotReviewSaved ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -495,6 +502,7 @@ function archiveHtml() {
     ${modelShiftUnlocked() ? modelShiftEntryHtml(Boolean(modelShiftSaved), lang) : ''}
     ${holdoutUnlocked() ? holdoutEntryHtml(holdoutFiled, lang) : ''}
     ${chargeWindowUnlocked() ? chargeWindowEntryHtml(chargeWindowSaved, lang) : ''}
+    ${spotReviewUnlocked() ? spotReviewEntryHtml(spotReviewSaved, lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -845,7 +853,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (chargeWindowAttempt) game.innerHTML = chargeWindowHtml({ ...chargeWindowAttempt, best: chargeWindowSaved }, lang);
+  if (spotReviewAttempt) game.innerHTML = spotReviewHtml(spotReviewAttempt, lang);
+  else if (chargeWindowAttempt) game.innerHTML = chargeWindowHtml({ ...chargeWindowAttempt, best: chargeWindowSaved }, lang);
   else if (holdoutAttempt) game.innerHTML = holdoutHtml(holdoutAttempt, lang);
   else if (modelShiftAttempt) game.innerHTML = modelShiftHtml(modelShiftAttempt, lang);
   else if (archiveHearingAttempt) game.innerHTML = archiveHearingHtml(archiveHearingAttempt, lang);
@@ -876,6 +885,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#model-shift-observed-A', '#model-shift-observed-B', '#model-shift-observed-C',
       '#holdout-entry', '#holdout-error', '#holdout-outcome',
       '#charge-window-entry', '#charge-window-outcome',
+      '#spot-review-entry', '#spot-review-error', '#spot-review-outcome', '#spot-review-observed-A', '#spot-review-observed-B',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1218,6 +1228,36 @@ function runChargeWindow() {
   render({ focus: '#charge-window-outcome' });
 }
 
+function openSpotReview(restart = false) {
+  if (!spotReviewUnlocked()) return;
+  spotReviewAttempt = createSpotReview(restart ? null : spotReviewSaved);
+  render({ focus: 'h1', top: true });
+}
+
+function retestSpotReview(id) {
+  const state = spotReviewAttempt;
+  if (!state || state.filed || state.retest || !spotReviewIds.includes(id)) return;
+  state.retest = id;
+  state.error = null;
+  play(testAudio);
+  render({ focus: `#spot-review-observed-${id}` });
+}
+
+function fileSpotReview() {
+  const state = spotReviewAttempt;
+  if (!state || state.filed) return;
+  state.error = reviewSpotReview(state);
+  if (state.error) {
+    render({ focus: '#spot-review-error' });
+    return;
+  }
+  state.filed = true;
+  spotReviewSaved = [spotReviewSaved, state.retest, stored(settings.spotReview)].includes('B') ? 'B' : 'A';
+  save(settings.spotReview, spotReviewSaved);
+  play(closeAudio);
+  render({ focus: '#spot-review-outcome' });
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1352,6 +1392,7 @@ function showArchive(reviews = false) {
   modelShiftAttempt = null;
   holdoutAttempt = null;
   chargeWindowAttempt = null;
+  spotReviewAttempt = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1517,6 +1558,11 @@ game.addEventListener('change', (event) => {
     chargeWindowAttempt.selected = charge;
     game.querySelector('.charge-window').style.setProperty('--preview-charge', dataset.chargePosition);
     game.querySelector('[data-action="charge-window-run"]').disabled = false;
+  } else if (name === 'spot-review-decision' && spotReviewAttempt && !spotReviewAttempt.filed) {
+    if (!spotReviewIds.includes(dataset.ticket) || !spotReviewDecisions.includes(value)) return;
+    spotReviewAttempt.decisions[dataset.ticket] = value;
+    spotReviewAttempt.error = null;
+    game.querySelector('#spot-review-error')?.remove();
   } else if (name === 'weekly-condition') {
     weeklyAttempt.selected = value;
     updateWeeklyDraft();
@@ -1580,7 +1626,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1889,6 +1935,22 @@ document.addEventListener('click', (event) => {
       break;
     case 'charge-window-restart':
       openChargeWindow(true);
+      break;
+    case 'spot-review-open':
+      openSpotReview();
+      break;
+    case 'spot-review-back':
+      spotReviewAttempt = null;
+      render({ focus: '#spot-review-entry' });
+      break;
+    case 'spot-review-retest':
+      retestSpotReview(value);
+      break;
+    case 'spot-review-file':
+      fileSpotReview();
+      break;
+    case 'spot-review-restart':
+      openSpotReview(true);
       break;
     case 'scope':
       openScope();
