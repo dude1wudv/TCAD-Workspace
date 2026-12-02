@@ -58,7 +58,7 @@ import { readingScheduleEntryHtml, readingScheduleHtml, scheduleCountText } from
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { checkRepeatTrials, createRepeatTrials, repeatTrialConditions, repeatTrialRows } from './repeat-trials.js';
 import { repeatTrialsEntryHtml, repeatTrialsHtml, syncRepeatTrialRecords } from './repeat-trials-view.js';
-import { reviewNotebookHtml, reviewNotebookMessage } from './review-notebook.js';
+import { reviewNotebookHtml, syncReviewNotebook } from './review-notebook.js';
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
 import { createSpotReview, decodeSpotReview, reviewSpotReview, spotReviewDecisions, spotReviewIds } from './spot-review.js';
 import { spotReviewEntryHtml, spotReviewHtml } from './spot-review-view.js';
@@ -2658,7 +2658,7 @@ game.addEventListener('change', (event) => {
     attempt.hypothesisNotes = Array.from(game.querySelectorAll('input[name="review-hypothesis"]:checked'), (input) => input.value);
     attempt.notebookChecked = false;
     updateDraft();
-    game.querySelector('#review-notebook-status').textContent = '';
+    syncReviewNotebook(game.querySelector('#review-notebook'), currentCase(), attempt, lang);
     game.querySelector('[data-action="check-notebook"]').disabled = !attempt.hypothesisNotes.length;
   } else if (name === 'handoff-evidence') {
     game.querySelector('#handoff-note').textContent = '';
@@ -2952,10 +2952,17 @@ document.addEventListener('click', (event) => {
       game.querySelector('#controls-title').focus();
       break;
     case 'check-notebook':
+      if (attempt.notebookChecked) break;
       attempt.notebookChecked = true;
       updateDraft();
-      game.querySelector('#review-notebook-status').textContent = reviewNotebookMessage(attempt.hypothesisNotes, attempt.records, lang);
+      syncReviewNotebook(game.querySelector('#review-notebook'), caseFile, attempt, lang);
       break;
+    case 'toggle-notebook-evidence': {
+      const tables = game.querySelector('#notebook-tables');
+      tables.hidden = !tables.hidden;
+      button.setAttribute('aria-expanded', String(!tables.hidden));
+      break;
+    }
     case 'read-marker':
       selectReadMarker(value);
       break;

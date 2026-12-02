@@ -525,6 +525,14 @@ a.archive-stage:hover { background: var(--surface); }
 .review-notebook-content p, #review-notebook-status { color: var(--muted); }
 .review-notebook-content .button.ghost { justify-self: start; max-inline-size: 100%; text-align: center; }
 #review-notebook-status:empty { margin-block: 0; }
+#review-notebook-evidence:empty { display: none; }
+#review-notebook-evidence .text-button { text-decoration: underline; text-underline-offset: .2em; }
+.notebook-table { border-block-start: 1px solid var(--line); }
+.notebook-table caption { padding-block: 4px 8px; }
+.notebook-table :is(th, td) { padding-inline: 4px; }
+.notebook-table :is(th, td):nth-child(n + 2) { text-align: end; }
+.notebook-table td:last-child { font: inherit; }
+.notebook-table [data-fits="false"] td:last-child { color: var(--accent); font-weight: 650; }
 
 .weekly-challenge { overflow-wrap: anywhere; }
 .weekly-challenge .lab-navigation { align-items: center; flex-wrap: wrap; gap: 4px 12px; }

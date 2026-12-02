@@ -73,6 +73,10 @@ export function candidatesFor(records) {
     .map(({ id }) => id)
 }
 
+export function recheckPredictedReading(modelId, experimentId) {
+  return models.find(({ id }) => id === modelId)?.readings[experimentId]
+}
+
 export function judgeRecheck(sample, records, answerId) {
   if (records.length === 0 || !sample.answers.some(({ id }) => id === answerId)) {
     return 'incomplete'
