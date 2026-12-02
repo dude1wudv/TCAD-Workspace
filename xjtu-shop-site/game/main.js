@@ -1,6 +1,8 @@
 import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
+import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
+import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { evaluateReadTime, readTimeChoices, readTimeRounds } from './read-time-practice.js';
 import { readTimePracticeEntryHtml, readTimePracticeHtml } from './read-time-practice-view.js';
@@ -140,6 +142,7 @@ const settings = {
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
+  conflictFiled: 'flip-archive-conflict-filed-v1',
   finalDraft: 'flip-archive-final-draft-v1',
   weekly: 'flip-archive-weekly-v1',
   weeklyDraft: 'flip-archive-weekly-draft-v1',
@@ -179,6 +182,7 @@ const preferredTheme = stored(settings.theme) || stored('xjtu-status-theme');
 const savedProgress = Number(stored(settings.progress));
 let completed = Number.isInteger(savedProgress) && savedProgress >= 0 && savedProgress <= cases.length ? savedProgress : 0;
 let handoffFiled = stored(settings.handoff) === '1';
+let conflictFiled = stored(settings.conflictFiled) === '1';
 const reviewed = new Set((stored(settings.rechecks) || '').split(',').filter((id) => rechecks.some((sample) => sample.id === id)));
 const finalRecords = new Set();
 const unsavedDrafts = new Map();
@@ -190,6 +194,7 @@ let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefer
   ? 'dark' : 'light';
 let sound = stored(settings.sound) === 'on';
 let attempt = null;
+let conflictAttempt = null;
 let practiceAttempt = null;
 let practiceCompleted = savedPracticeProgress();
 let weeklyAttempt = null;
@@ -425,6 +430,7 @@ function handoffHtml() {
       <p class="handoff-note" id="handoff-note" role="status"></p>
       <div class="handoff-actions"><button class="button primary" type="button" data-action="seal-handoff" disabled>${t('handoffCheck')}</button></div>`}
     </div>
+    ${conflictEntryHtml(conflictFiled, lang)}
   </section>`;
 }
 
@@ -718,7 +724,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
+  if (conflictAttempt) game.innerHTML = conflictHtml(conflictAttempt, lang);
+  else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   redraw(animate);
@@ -729,6 +736,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#handoff-title', '#handoff-note', '#final-predict-title', '#review-prediction-feedback',
       '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary',
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
+      '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
     ].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
@@ -786,6 +794,37 @@ function returnFromPractice() {
   render({ focus: '[data-action="practice-open"]' });
 }
 
+function openConflict(restart = false) {
+  if (completed !== cases.length) return;
+  conflictFiled ||= stored(settings.conflictFiled) === '1';
+  conflictAttempt = conflictFiled && !restart
+    ? { selected: 'repeat', result: evaluateConflictTest('repeat'), finding: 'keep', decision: 'filed' }
+    : { selected: null, result: null, finding: null, decision: null };
+  render({ focus: 'h1', top: true });
+}
+
+function runConflictTest() {
+  if (!conflictAttempt || conflictAttempt.result) return;
+  const result = evaluateConflictTest(conflictAttempt.selected);
+  if (!result) return;
+  conflictAttempt.result = result;
+  if (result.comparable) play(testAudio);
+  render({ focus: result.comparable ? '#conflict-finding-title' : '#conflict-outcome' });
+}
+
+function fileConflict() {
+  if (!conflictAttempt?.result?.comparable || !conflictAttempt.finding || conflictAttempt.decision === 'filed') return;
+  if (conflictAttempt.finding === 'keep') {
+    conflictAttempt.decision = 'filed';
+    conflictFiled = true;
+    save(settings.conflictFiled, '1');
+    play(closeAudio);
+  } else {
+    conflictAttempt.decision = 'revise';
+  }
+  render({ focus: '#conflict-outcome' });
+}
+
 function openFinalTest() {
   if (completed !== cases.length) return;
   const saved = attempt?.finalTest ? null : readFinalDraft();
@@ -808,6 +847,7 @@ function openFinalTest() {
 function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
   attempt = null;
+  conflictAttempt = null;
   practiceAttempt = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
@@ -951,12 +991,23 @@ game.addEventListener('change', (event) => {
   } else if (name === 'read-practice-time' && practiceAttempt && readTimeChoices.includes(Number(value))) {
     practiceAttempt.selected = Number(value);
     game.querySelector('[data-action="practice-read"]').disabled = false;
+  } else if (name === 'conflict-test' && conflictAttempt && conflictTests.includes(value)) {
+    conflictAttempt.selected = value;
+    game.querySelector('[data-action="conflict-run"]').disabled = false;
+  } else if (name === 'conflict-finding' && conflictAttempt && conflictFindings.includes(value)) {
+    conflictAttempt.finding = value;
+    if (conflictAttempt.decision === 'revise') {
+      conflictAttempt.decision = null;
+      render({ focus: 'input[name="conflict-finding"]:checked' });
+    } else {
+      game.querySelector('[data-action="conflict-file"]').disabled = false;
+    }
   }
 });
 
 document.addEventListener('click', (event) => {
   const returning = event.target.closest('[data-return]');
-  if (returning && (attempt || weeklyAttempt || practiceAttempt) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+  if (returning && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
     showArchive();
     return;
@@ -1035,6 +1086,27 @@ document.addEventListener('click', (event) => {
       render({ focus: '#handoff-note' });
       break;
     }
+    case 'conflict-open':
+      openConflict();
+      break;
+    case 'conflict-back':
+      conflictAttempt = null;
+      render({ focus: '[data-action="conflict-open"]' });
+      break;
+    case 'conflict-run':
+      runConflictTest();
+      break;
+    case 'conflict-retry':
+      conflictAttempt.selected = null;
+      conflictAttempt.result = null;
+      render({ focus: '#conflict-test-title' });
+      break;
+    case 'conflict-file':
+      fileConflict();
+      break;
+    case 'conflict-restart':
+      openConflict(true);
+      break;
     case 'reset':
       openCase(attempt.index, attempt.review, true);
       break;
