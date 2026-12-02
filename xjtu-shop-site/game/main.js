@@ -2,6 +2,8 @@ import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { archiveIndexHtml } from './archive-index.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
+import { conditionAxes } from './condition-grid.js';
+import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
@@ -143,6 +145,7 @@ const settings = {
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
+  conditionGrid: 'flip-archive-condition-grid-v1',
   conflictFiled: 'flip-archive-conflict-filed-v1',
   finalDraft: 'flip-archive-final-draft-v1',
   weekly: 'flip-archive-weekly-v1',
@@ -183,6 +186,8 @@ const preferredTheme = stored(settings.theme) || stored('xjtu-status-theme');
 const savedProgress = Number(stored(settings.progress));
 let completed = Number.isInteger(savedProgress) && savedProgress >= 0 && savedProgress <= cases.length ? savedProgress : 0;
 let handoffFiled = stored(settings.handoff) === '1';
+const savedMatrixChoice = stored(settings.conditionGrid);
+let matrixSavedPrediction = ['0', '1'].includes(savedMatrixChoice) ? Number(savedMatrixChoice) : null;
 let conflictFiled = stored(settings.conflictFiled) === '1';
 const reviewed = new Set((stored(settings.rechecks) || '').split(',').filter((id) => rechecks.some((sample) => sample.id === id)));
 const finalRecords = new Set();
@@ -195,6 +200,7 @@ let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefer
   ? 'dark' : 'light';
 let sound = stored(settings.sound) === 'on';
 let attempt = null;
+let matrixAttempt = null;
 let conflictAttempt = null;
 let practiceAttempt = null;
 let practiceCompleted = savedPracticeProgress();
@@ -361,6 +367,7 @@ function archiveHtml() {
     ...(practiceUnlocked && { practice: practiceCompleted === readTimeRounds.length ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
+      matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
       conflict: conflictFiled ? 'complete' : 'ready',
       rechecks: reviewed.size === rechecks.length ? 'complete' : 'ready',
       final: finalDraft ? 'draft' : recordedFinals.length === finalTestBaselines.length ? 'complete' : 'ready',
@@ -446,6 +453,7 @@ function handoffHtml() {
       <p class="handoff-note" id="handoff-note" role="status"></p>
       <div class="handoff-actions"><button class="button primary" type="button" data-action="seal-handoff" disabled>${t('handoffCheck')}</button></div>`}
     </div>
+    ${conditionGridEntryHtml(matrixSavedPrediction !== null, lang)}
     ${conflictEntryHtml(conflictFiled, lang)}
   </section>`;
 }
@@ -740,7 +748,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (conflictAttempt) game.innerHTML = conflictHtml(conflictAttempt, lang);
+  if (matrixAttempt) game.innerHTML = conditionGridHtml(matrixAttempt, lang);
+  else if (conflictAttempt) game.innerHTML = conflictHtml(conflictAttempt, lang);
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
@@ -753,6 +762,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary',
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
+      '#condition-entry', '#matrix-outcome',
     ].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
@@ -810,6 +820,32 @@ function returnFromPractice() {
   render({ focus: '[data-action="practice-open"]' });
 }
 
+function openMatrix(restart = false) {
+  if (completed !== cases.length) return;
+  const prediction = restart ? null : matrixSavedPrediction;
+  matrixAttempt = { prediction, tested: prediction !== null, axis: 'location' };
+  render({ focus: 'h1', top: true });
+}
+
+function runMatrix() {
+  if (!matrixAttempt || matrixAttempt.tested || matrixAttempt.prediction === null) return;
+  matrixAttempt.tested = true;
+  matrixSavedPrediction = matrixAttempt.prediction;
+  save(settings.conditionGrid, matrixSavedPrediction);
+  play(testAudio);
+  render({ focus: '#matrix-outcome' });
+}
+
+function compareMatrix(axis) {
+  if (!matrixAttempt?.tested || !conditionAxes.includes(axis) || matrixAttempt.axis === axis) return;
+  matrixAttempt.axis = axis;
+  for (const button of game.querySelectorAll('[data-action="matrix-compare"]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.value === axis));
+  }
+  game.querySelector('.condition-table').dataset.axis = axis;
+  game.querySelector('#matrix-comparison').innerHTML = conditionComparisonHtml(axis, lang);
+}
+
 function openConflict(restart = false) {
   if (completed !== cases.length) return;
   conflictFiled ||= stored(settings.conflictFiled) === '1';
@@ -863,6 +899,7 @@ function openFinalTest() {
 function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
   attempt = null;
+  matrixAttempt = null;
   conflictAttempt = null;
   practiceAttempt = null;
   weeklyAttempt = null;
@@ -1007,6 +1044,9 @@ game.addEventListener('change', (event) => {
   } else if (name === 'read-practice-time' && practiceAttempt && readTimeChoices.includes(Number(value))) {
     practiceAttempt.selected = Number(value);
     game.querySelector('[data-action="practice-read"]').disabled = false;
+  } else if (name === 'matrix-prediction' && matrixAttempt && ['0', '1'].includes(value)) {
+    matrixAttempt.prediction = Number(value);
+    game.querySelector('[data-action="matrix-run"]').disabled = false;
   } else if (name === 'conflict-test' && conflictAttempt && conflictTests.includes(value)) {
     conflictAttempt.selected = value;
     game.querySelector('[data-action="conflict-run"]').disabled = false;
@@ -1033,7 +1073,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1114,6 +1154,22 @@ document.addEventListener('click', (event) => {
     }
     case 'conflict-open':
       openConflict();
+      break;
+    case 'matrix-open':
+      openMatrix();
+      break;
+    case 'matrix-back':
+      matrixAttempt = null;
+      render({ focus: '#condition-entry' });
+      break;
+    case 'matrix-run':
+      runMatrix();
+      break;
+    case 'matrix-compare':
+      compareMatrix(value);
+      break;
+    case 'matrix-restart':
+      openMatrix(true);
       break;
     case 'conflict-back':
       conflictAttempt = null;

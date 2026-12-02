@@ -2,6 +2,7 @@ const sections = [
   { key: 'cases', href: '#archive-title', zh: '案件档案', en: 'Case files' },
   { key: 'practice', href: '#read-practice-entry', zh: '读数练习', en: 'Read time practice' },
   { key: 'handoff', href: '#handoff-title', zh: '结案交接', en: 'Case handoff' },
+  { key: 'matrix', href: '#condition-entry', zh: '条件对照表', en: 'Condition grid' },
   { key: 'conflict', href: '#conflict-entry', zh: '复测冲突', en: 'Conflicting readings' },
   { key: 'rechecks', href: '#rechecks-title', zh: '盲样复核', en: 'Blind review' },
   { key: 'final', href: '#final-entry', zh: '最后一测', en: 'Final test' },
