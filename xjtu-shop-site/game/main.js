@@ -4,6 +4,8 @@ import { createArchiveHearing, reviewArchiveHearing } from './archive-hearing.js
 import { archiveHearingEntryHtml, archiveHearingHtml, syncHearingPreview } from './archive-hearing-view.js';
 import { archiveIndexHtml, nextArchiveStage, secondaryArchiveDraft } from './archive-index.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
+import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
+import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
 import { chargeChoices, decodeChargeWindow, evaluateChargeWindow } from './charge-window.js';
 import { chargeWindowEntryHtml, chargeWindowHtml } from './charge-window-view.js';
 import { canFileChipDefense, chipDefenseCells, chipDefenseEdge, chipDefenseMapIds, chipDefenseMaps, chipDefenseSize, decodeChipDefense } from './chip-defense.js';
@@ -93,6 +95,7 @@ const copy = {
     records: '实验记录', noRecords: '执行实验后，读数和波形会收录在这里。',
     wave: '示意波形', reset: '重试本案', advisor: '研究助手',
     readTimes: '读数时刻对照', revisitReadTimes: '复看第二案波形', schematicTime: '示意时间 →',
+    sourceAudit: '追查这组读数的来源',
     practiceReadTimes: '试做读数时刻练习',
     readTimesCaption: '两次命中条件相同，只改变读取时刻。',
     earlyMarker: '提前读落在波形下探时，读出',
@@ -150,6 +153,7 @@ const copy = {
     records: 'Test records', noRecords: 'Readings and waveforms appear here after each test.',
     wave: 'Illustrative waveform', reset: 'Retry this case', advisor: 'Research assistant',
     readTimes: 'Compare read times', revisitReadTimes: 'Revisit the case two waveform', schematicTime: 'Illustrative time →',
+    sourceAudit: 'Trace these readings',
     practiceReadTimes: 'Try read time practice',
     readTimesCaption: 'Both tests use the same hit and change only the read time.',
     earlyMarker: 'The early read lands in the dip and gives',
@@ -192,6 +196,7 @@ const settings = {
   theme: 'xjtu-theme',
   progress: 'flip-archive-progress-v1',
   readTimePractice: 'flip-archive-read-time-practice-v1',
+  sourceAudit: 'flip-archive-source-audit-v1',
   readingSchedule: 'flip-archive-reading-schedule-v1',
   waveAlignment: 'flip-archive-wave-alignment-v1',
   repeatTrials: 'flip-archive-repeat-trials-v1',
@@ -290,6 +295,8 @@ let repeatTrialsFiled = stored(settings.repeatTrials) === '1';
 let repeatTrialsAttempt = null;
 let readContrastSaved = decodeReadContrast(stored(settings.readContrast));
 let readContrastAttempt = null;
+let sourceAuditSave = decodeSourceAudit(stored(settings.sourceAudit));
+let sourceAuditSession = null;
 let archiveHearingFiled = stored(settings.archiveHearing) === '1';
 let archiveHearingAttempt = null;
 let modelShiftSaved = decodeModelShift(stored(settings.modelShift));
@@ -504,6 +511,7 @@ function mastheadHtml() {
 function archiveHtml() {
   const allDone = completed === cases.length;
   const practiceUnlocked = completed > readComparisonIndex;
+  const sourceAuditProgress = sourceAuditSave.draft ? 'draft' : sourceAuditSave.filed ? 'complete' : 'ready';
   const finalDraft = allDone ? readFinalDraft() : null;
   const recordedFinals = allDone ? finalTestBaselines.filter(({ id }) => hasFinalRecord(id)) : [];
   const weekly = weeklyUnlocked() ? getWeeklyChallenge() : null;
@@ -513,6 +521,7 @@ function archiveHtml() {
     cases: allDone ? 'complete' : 'ready',
     ...(practiceUnlocked && { practice: practiceCompleted === readTimeRounds.length ? 'complete' : 'ready' }),
     ...(chipDefenseUnlocked() && { chipDefense: chipDefenseProgress() }),
+    ...(practiceUnlocked && { sourceAudit: sourceAuditProgress }),
     ...(scheduleUnlocked() && { schedule: scheduleRecord ? 'complete' : 'ready' }),
     ...(waveUnlocked() && { waveAlignment: waveFiled ? 'complete' : 'ready' }),
     ...(repeatTrialsUnlocked() && { repeatTrials: repeatTrialsFiled ? 'complete' : 'ready' }),
@@ -592,6 +601,7 @@ function archiveHtml() {
     ${practiceUnlocked ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
     ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
     ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang) : ''}
+    ${practiceUnlocked ? sourceAuditEntryHtml(sourceAuditProgress, lang) : ''}
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
     ${waveUnlocked() ? waveAlignmentEntryHtml(waveFiled, lang) : ''}
     ${repeatTrialsUnlocked() ? repeatTrialsEntryHtml(repeatTrialsFiled, lang) : ''}
@@ -815,7 +825,10 @@ function readComparisonHtml(records) {
       </button>`).join('')}
     </div>
     <p id="read-marker-note" role="status">${readMarkerNote(markers.find(({ sample }) => sample === active))}</p>
-    ${completed > readComparisonIndex ? `<button class="text-button" type="button" data-action="practice-open" data-value="comparison">${t('practiceReadTimes')} <span aria-hidden="true">↗</span></button>` : ''}
+    ${completed > readComparisonIndex ? `<div class="read-comparison-actions">
+      <button class="text-button" type="button" data-action="practice-open" data-value="comparison">${t('practiceReadTimes')} <span aria-hidden="true">↗</span></button>
+      <button class="text-button" type="button" data-action="source-audit-open" data-value="comparison">${t('sourceAudit')} <span aria-hidden="true">↗</span></button>
+    </div>` : ''}
   </section>`;
 }
 
@@ -902,6 +915,14 @@ function caseHtml(caseFile) {
 
 function redraw(animate) {
   observer?.disconnect();
+  const sourceWave = game.querySelector('#source-audit-wave');
+  if (sourceWave) {
+    const paint = () => drawReadComparison(sourceWave, ...sourceAuditRecords);
+    paint();
+    observer = new ResizeObserver(paint);
+    observer.observe(sourceWave);
+    return;
+  }
   const alignment = game.querySelector('.wave-alignment-canvas');
   if (alignment) {
     syncWaveAlignment(game, waveAttempt, lang);
@@ -988,6 +1009,11 @@ function render({ focus, top = false, animate = false } = {}) {
   else if (modelShiftAttempt) game.innerHTML = modelShiftHtml(modelShiftAttempt, lang);
   else if (archiveHearingAttempt) game.innerHTML = archiveHearingHtml(archiveHearingAttempt, lang);
   else if (readContrastAttempt) game.innerHTML = readContrastHtml(readContrastAttempt, lang);
+  else if (sourceAuditSession) {
+    const { filed, error } = sourceAuditSession;
+    const draft = filed ? createSourceAuditDraft() : sourceAuditSave.draft ?? createSourceAuditDraft();
+    game.innerHTML = sourceAuditHtml(draft, filed, error, lang);
+  }
   else if (repeatTrialsAttempt) game.innerHTML = repeatTrialsHtml(repeatTrialsAttempt, lang);
   else if (waveAttempt) game.innerHTML = waveAlignmentHtml(waveAttempt, lang);
   else if (pairedReviewAttempt) game.innerHTML = pairedReviewHtml(pairedReviewAttempt, lang);
@@ -1013,6 +1039,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#handoff-title', '#handoff-note', '#final-predict-title', '#review-prediction-feedback',
       '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary',
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
+      '#source-audit-entry', '#source-audit-error', '#source-audit-outcome', '[data-action="source-audit-open"][data-value="comparison"]',
       '#schedule-entry', '#schedule-board-title', '#schedule-outcome',
       '#wave-alignment-entry', '#wave-align-outcome',
       '#repeat-trials-entry', '#repeat-trials-outcome', '[name="repeat-trials-condition"]', '[name="repeat-trials-record"][value="F"]',
@@ -1056,6 +1083,42 @@ function revisitReadTimes() {
   const records = caseFile.required.map((id) => caseFile.experiments.find((experiment) => experiment.id === id));
   attempt = { index: readComparisonIndex, records, result: 'pass', archivedReadTimes: true };
   render({ focus: '#read-comparison-title' });
+}
+
+function openSourceAudit(fromComparison) {
+  if (completed <= readComparisonIndex) return;
+  sourceAuditSession = { fromComparison, filed: sourceAuditSave.filed && !sourceAuditSave.draft, error: false };
+  render({ focus: 'h1', top: true });
+}
+
+function saveSourceAudit(draft, filed = sourceAuditSave.filed) {
+  sourceAuditSave = { draft, filed };
+  save(settings.sourceAudit, JSON.stringify(sourceAuditSave));
+}
+
+function toggleSourceAuditMaterial(material) {
+  if (!sourceAuditSession || sourceAuditSession.filed || !sourceAuditControls.includes(material)) return;
+  const draft = sourceAuditSave.draft ?? createSourceAuditDraft();
+  const hidden = draft.hidden.includes(material) ? draft.hidden.filter((id) => id !== material) : [...draft.hidden, material];
+  const inspected = draft.inspected.includes(material) ? draft.inspected : [...draft.inspected, material];
+  saveSourceAudit({ ...draft, hidden, inspected });
+  sourceAuditSession.error = false;
+  render({ focus: `[data-action="source-audit-toggle"][data-value="${material}"]` });
+}
+
+function fileSourceAudit() {
+  const draft = sourceAuditSave.draft;
+  if (!sourceAuditSession || sourceAuditSession.filed || draft?.inspected.length !== sourceAuditControls.length || !draft.answer) return;
+  if (!canFileSourceAudit(draft)) {
+    sourceAuditSession.error = true;
+    render({ focus: '#source-audit-error' });
+    return;
+  }
+  saveSourceAudit(null, true);
+  sourceAuditSession.filed = true;
+  sourceAuditSession.error = false;
+  play(closeAudio);
+  render({ focus: '#source-audit-outcome' });
 }
 
 function openReadTimePractice(fromComparison) {
@@ -2243,6 +2306,7 @@ function showArchive(reviews = false) {
   waveAttempt = null;
   repeatTrialsAttempt = null;
   readContrastAttempt = null;
+  sourceAuditSession = null;
   archiveHearingAttempt = null;
   modelShiftAttempt = null;
   holdoutAttempt = null;
@@ -2390,6 +2454,13 @@ game.addEventListener('change', (event) => {
     attempt.answer = value;
     updateDraft();
     game.querySelector('[data-action="submit"]').disabled = false;
+  } else if (name === 'source-audit-answer' && sourceAuditSession && !sourceAuditSession.filed) {
+    const draft = sourceAuditSave.draft;
+    if (draft?.inspected.length !== sourceAuditControls.length || !sourceAuditAnswers.includes(value)) return;
+    saveSourceAudit({ ...draft, answer: value });
+    sourceAuditSession.error = false;
+    game.querySelector('#source-audit-error')?.remove();
+    game.querySelector('[data-action="source-audit-file"]').disabled = false;
   } else if (name === 'review-hypothesis') {
     attempt.hypothesisNotes = Array.from(game.querySelectorAll('input[name="review-hypothesis"]:checked'), (input) => input.value);
     attempt.notebookChecked = false;
@@ -2503,7 +2574,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || preservationMode || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2660,6 +2731,27 @@ document.addEventListener('click', (event) => {
       break;
     case 'revisit-read-times':
       revisitReadTimes();
+      break;
+    case 'source-audit-open':
+      openSourceAudit(value === 'comparison');
+      break;
+    case 'source-audit-back': {
+      const fromComparison = sourceAuditSession?.fromComparison;
+      sourceAuditSession = null;
+      render({ focus: fromComparison ? '[data-action="source-audit-open"][data-value="comparison"]' : '#source-audit-entry' });
+      break;
+    }
+    case 'source-audit-toggle':
+      toggleSourceAuditMaterial(value);
+      break;
+    case 'source-audit-file':
+      fileSourceAudit();
+      break;
+    case 'source-audit-restart':
+      if (sourceAuditSession?.filed) {
+        sourceAuditSession.filed = false;
+        render({ focus: 'h1', top: true });
+      }
       break;
     case 'practice-open':
       openReadTimePractice(value === 'comparison');
