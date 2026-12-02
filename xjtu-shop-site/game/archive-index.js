@@ -1,6 +1,7 @@
 const sections = [
   { key: 'cases', href: '#archive-title', zh: '案件档案', en: 'Case files' },
   { key: 'practice', href: '#read-practice-entry', zh: '读数练习', en: 'Read time practice' },
+  { key: 'schedule', href: '#schedule-entry', zh: '读数排程', en: 'Reading schedule' },
   { key: 'handoff', href: '#handoff-title', zh: '结案交接', en: 'Case handoff' },
   { key: 'matrix', href: '#condition-entry', zh: '条件对照表', en: 'Condition grid' },
   { key: 'pairedReview', href: '#paired-review-entry', zh: '配对复核', en: 'Paired review' },

@@ -11,6 +11,8 @@ import { isLocationPair, pairCandidates, pairFindingFor, pairFindings } from './
 import { pairedReviewEntryHtml, pairedReviewHtml } from './paired-review-view.js';
 import { evaluateReadTime, readTimeChoices, readTimeRounds } from './read-time-practice.js';
 import { readTimePracticeEntryHtml, readTimePracticeHtml } from './read-time-practice-view.js';
+import { canRunReadingSchedule, decodeReadingSchedule, encodeReadingSchedule, evaluateReadingSchedule, scheduleChoices, scheduleTimes } from './reading-schedule.js';
+import { readingScheduleEntryHtml, readingScheduleHtml, scheduleCountText } from './reading-schedule-view.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { reviewNotebookHtml, reviewNotebookMessage } from './review-notebook.js';
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
@@ -144,6 +146,7 @@ const settings = {
   theme: 'xjtu-theme',
   progress: 'flip-archive-progress-v1',
   readTimePractice: 'flip-archive-read-time-practice-v1',
+  readingSchedule: 'flip-archive-reading-schedule-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -210,6 +213,8 @@ let pairedReviewAttempt = null;
 let conflictAttempt = null;
 let practiceAttempt = null;
 let practiceCompleted = savedPracticeProgress();
+let scheduleRecord = decodeReadingSchedule(stored(settings.readingSchedule));
+let scheduleAttempt = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let observer;
@@ -225,6 +230,7 @@ const text = (value) => value[lang];
 const caseNumber = (index) => String(index + 1).padStart(2, '0');
 const currentCase = () => attempt.finalTest ?? (attempt.review ? rechecks : cases)[attempt.index];
 const readComparisonIndex = cases.findIndex(({ id }) => id === 'early-read');
+const scheduleUnlocked = () => completed > readComparisonIndex && practiceCompleted === readTimeRounds.length;
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -371,6 +377,7 @@ function archiveHtml() {
   const indexProgress = {
     cases: allDone ? 'complete' : 'ready',
     ...(practiceUnlocked && { practice: practiceCompleted === readTimeRounds.length ? 'complete' : 'ready' }),
+    ...(scheduleUnlocked() && { schedule: scheduleRecord ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -419,6 +426,7 @@ function archiveHtml() {
       </button>`).join('')}</div>
     ${practiceUnlocked ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
     ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
+    ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -759,6 +767,7 @@ function render({ focus, top = false, animate = false } = {}) {
   if (pairedReviewAttempt) game.innerHTML = pairedReviewHtml(pairedReviewAttempt, lang);
   else if (matrixAttempt) game.innerHTML = conditionGridHtml(matrixAttempt, lang);
   else if (conflictAttempt) game.innerHTML = conflictHtml(conflictAttempt, lang);
+  else if (scheduleAttempt) game.innerHTML = readingScheduleHtml(scheduleAttempt, lang);
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
@@ -770,6 +779,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#handoff-title', '#handoff-note', '#final-predict-title', '#review-prediction-feedback',
       '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary',
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
+      '#schedule-entry', '#schedule-board-title', '#schedule-outcome',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -828,6 +838,47 @@ function returnFromPractice() {
   if (!practiceAttempt) return;
   practiceAttempt = null;
   render({ focus: '[data-action="practice-open"]' });
+}
+
+function openReadingSchedule(restart = false) {
+  if (!scheduleUnlocked()) return;
+  const record = restart ? null : scheduleRecord;
+  attempt = null;
+  practiceAttempt = null;
+  scheduleAttempt = {
+    plan: record ? [...record] : scheduleTimes.map(() => ''),
+    result: record ? evaluateReadingSchedule(record) : null,
+  };
+  render({ focus: 'h1', top: true });
+}
+
+function updateReadingSlot(select) {
+  if (!scheduleAttempt || scheduleAttempt.result) return;
+  const index = Number(select.dataset.slot);
+  if (!Number.isInteger(index) || index < 0 || index >= scheduleTimes.length
+    || !scheduleChoices.includes(select.value)) return;
+
+  const { plan } = scheduleAttempt;
+  plan[index] = select.value;
+  select.closest('.schedule-slot').dataset.sample = select.value;
+  game.querySelector('#schedule-count').textContent = scheduleCountText(plan, lang);
+  game.querySelector('[data-action="schedule-run"]').disabled = !canRunReadingSchedule(plan);
+}
+
+function runReadingSchedule() {
+  if (!scheduleAttempt || scheduleAttempt.result) return;
+  const result = evaluateReadingSchedule(scheduleAttempt.plan);
+  if (!result) return;
+
+  scheduleAttempt.result = result;
+  if (result.outcome === 'proved') {
+    scheduleRecord = [...scheduleAttempt.plan];
+    save(settings.readingSchedule, encodeReadingSchedule(scheduleRecord));
+    play(closeAudio);
+  } else {
+    play(testAudio);
+  }
+  render({ focus: '#schedule-outcome' });
 }
 
 function openMatrix(restart = false) {
@@ -956,6 +1007,7 @@ function showArchive(reviews = false) {
   pairedReviewAttempt = null;
   conflictAttempt = null;
   practiceAttempt = null;
+  scheduleAttempt = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1098,6 +1150,8 @@ game.addEventListener('change', (event) => {
   } else if (name === 'read-practice-time' && practiceAttempt && readTimeChoices.includes(Number(value))) {
     practiceAttempt.selected = Number(value);
     game.querySelector('[data-action="practice-read"]').disabled = false;
+  } else if (name === 'schedule-slot') {
+    updateReadingSlot(event.target);
   } else if (name === 'matrix-prediction' && matrixAttempt && ['0', '1'].includes(value)) {
     matrixAttempt.prediction = Number(value);
     game.querySelector('[data-action="matrix-run"]').disabled = false;
@@ -1142,7 +1196,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1317,6 +1371,25 @@ document.addEventListener('click', (event) => {
       break;
     case 'practice-restart':
       setPracticeRound(0);
+      break;
+    case 'schedule-open':
+      openReadingSchedule();
+      break;
+    case 'schedule-back':
+      scheduleAttempt = null;
+      render({ focus: '#schedule-entry' });
+      break;
+    case 'schedule-run':
+      runReadingSchedule();
+      break;
+    case 'schedule-edit':
+      if (scheduleAttempt?.result) {
+        scheduleAttempt.result = null;
+        render({ focus: '#schedule-board-title' });
+      }
+      break;
+    case 'schedule-restart':
+      openReadingSchedule(true);
       break;
     case 'scope':
       openScope();

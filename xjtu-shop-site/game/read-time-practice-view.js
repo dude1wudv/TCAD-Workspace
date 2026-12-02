@@ -23,6 +23,7 @@ const copy = {
     retry: '换个时刻重试',
     next: '下一题',
     restart: '从第一题再练',
+    schedule: '进入读数排程',
   },
   en: {
     title: 'Read time practice',
@@ -46,6 +47,7 @@ const copy = {
     retry: 'Try another time',
     next: 'Next round',
     restart: 'Start again',
+    schedule: 'Open reading schedule',
   },
 };
 
@@ -119,6 +121,7 @@ function practiceResultHtml({ outcome, readings }, selected, lastRound, c) {
     </ul>
     <p class="decision${split ? ' pass' : ''}" id="read-practice-outcome" tabindex="-1" role="status">${c[outcome]}</p>
     <div class="read-practice-actions">
-      <button class="button primary" type="button" data-action="${action}">${label}</button>
+      ${split && lastRound ? `<button class="button primary" type="button" data-action="schedule-open">${c.schedule}</button>` : ''}
+      <button class="button ${split && lastRound ? 'ghost' : 'primary'}" type="button" data-action="${action}">${label}</button>
     </div>`;
 }
