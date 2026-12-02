@@ -13,7 +13,7 @@ const copy = {
     missing: '缺失', conflict: '冲突', restored: '已补回',
     feedback: '读数有冲突', revise: '请对照标有「冲突」的读数，调整样本认领。',
     outcome: '已归档', result: '三张卡的样本身份已确认，缺失格已标记为「已补回」。',
-    submit: '核对并归档', next: '试下一题', saved: '回看最近归档', resume: '回到草稿',
+    submit: '核对并归档', next: '试下一题', saved: '回看最近归档', resume: '回到草稿', columns: '找回列标题 →',
   },
   en: {
     title: 'Missing pages', back: 'Blind review',
@@ -26,7 +26,7 @@ const copy = {
     missing: 'Missing', conflict: 'Conflict', restored: 'Restored',
     feedback: 'Conflicting readings', revise: 'Compare the readings marked “Conflict” with the matrix and adjust the assignments.',
     outcome: 'Filed', result: 'All three samples are confirmed. Recovered readings are marked “Restored”.',
-    submit: 'Check and file', next: 'Try the next puzzle', saved: 'View latest filing', resume: 'Return to draft',
+    submit: 'Check and file', next: 'Try the next puzzle', saved: 'View latest filing', resume: 'Return to draft', columns: 'Recover column titles →',
   },
 };
 
@@ -107,7 +107,8 @@ export function missingPageHtml(state, save, lang) {
     <div class="missing-page-actions">
       ${hasConflicts ? `<div class="decision" id="missing-page-feedback" tabindex="-1"><h3>${c.feedback}</h3><p>${c.revise}</p></div>` : ''}
       ${filed ? `<div class="decision pass" id="missing-page-outcome" tabindex="-1"><h3>${c.outcome}</h3><p>${c.result}</p></div>
-        <button class="button primary" type="button" data-action="missing-page-next">${save.draft ? c.resume : c.next}</button>` :
+        <button class="button primary" type="button" data-action="missing-page-next">${save.draft ? c.resume : c.next}</button>
+        <button class="text-button" type="button" data-action="column-title-open">${c.columns}</button>` :
         `<button class="button primary" type="button" data-action="missing-page-submit"${canSubmit ? '' : ' disabled'}>${c.submit}</button>`}
     </div>
   </div>`;

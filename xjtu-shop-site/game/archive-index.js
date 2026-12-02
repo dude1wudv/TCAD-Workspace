@@ -34,6 +34,7 @@ const groups = [
     id: 'challenges', zh: '盲样与周挑战', en: 'Blind and weekly challenges', stages: [
       { key: 'rechecks', href: '#rechecks-title', action: 'review-list', gate: 'allCases', zh: '盲样复核', en: 'Blind review' },
       { key: 'missingPage', href: '#missing-page-entry', action: 'missing-page-open', gate: 'allCases', optional: true, zh: '缺页归档', en: 'Missing pages' },
+      { key: 'columnTitle', href: '#column-title-entry', action: 'column-title-open', after: 'missingPage', optional: true, zh: '找回列标题', en: 'Restore column titles' },
       { key: 'final', href: '#final-entry', action: 'final-test', gate: 'allCases', zh: '最后一测', en: 'Final test' },
       { key: 'weekly', href: '#weekly-entry', action: 'weekly-open', gate: 'allReviews', zh: '本周双样本', en: 'Weekly samples' },
     ],

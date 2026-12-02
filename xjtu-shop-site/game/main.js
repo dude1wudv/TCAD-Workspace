@@ -12,6 +12,8 @@ import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
+import { columnTitleEvidence, columnTitlePuzzles, decodeColumnTitle } from './column-title.js';
+import { columnTitleEntryHtml, columnTitleHtml } from './column-title-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { createHoldout, holdoutRecordIds, reviewHoldout } from './holdout.js';
 import { holdoutEntryHtml, holdoutHtml } from './holdout-view.js';
@@ -195,6 +197,7 @@ const settings = {
   probeCalibration: 'flip-archive-probe-calibration-v1',
   chipDefense: 'flip-archive-chip-defense-v1',
   missingPage: 'flip-archive-missing-page-v1',
+  columnTitle: 'flip-archive-column-title-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -291,6 +294,8 @@ const chipDefenseSave = decodeChipDefense(stored(settings.chipDefense));
 let chipDefenseSession = null;
 const missingPageSave = decodeMissingPage(stored(settings.missingPage));
 let missingPageSession = null;
+const columnTitleSave = decodeColumnTitle(stored(settings.columnTitle));
+let columnTitleSession = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
@@ -330,6 +335,8 @@ const chipDefenseProgress = () => {
   return chipDefenseMapIds.some((id) => chipDefenseSave.drafts[id] || chipDefenseSave.filed[id]) ? 'draft' : 'ready';
 };
 const missingPageProgress = () => missingPageSave.draft ? 'draft' : missingPageSave.completed.length ? 'complete' : 'ready';
+const columnTitleUnlocked = () => completed === cases.length && missingPageSave.completed.length > 0;
+const columnTitleProgress = () => columnTitleSave.draft ? 'draft' : columnTitleSave.completed.length ? 'complete' : 'ready';
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -492,6 +499,7 @@ function archiveHtml() {
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       missingPage: missingPageProgress(),
+      ...(columnTitleUnlocked() && { columnTitle: columnTitleProgress() }),
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
       ...(matrixSavedPrediction !== null && { pairedReview: pairedReviewRecord ? 'complete' : 'ready' }),
       conflict: conflictFiled ? 'complete' : 'ready',
@@ -570,6 +578,7 @@ function archiveHtml() {
         <span class="file-arrow" aria-hidden="true">↗</span>
       </button>`).join('')}</div>
     ${missingPageEntryHtml(missingPageProgress(), lang)}
+    ${columnTitleUnlocked() ? columnTitleEntryHtml(columnTitleProgress(), lang) : ''}
     <button class="file final-entry" id="final-entry" type="button" data-action="final-test" aria-describedby="final-record-summary">
       <span class="file-copy"><strong>${t(finalDraft ? 'finalResume' : 'finalTest')}</strong><small ${finalDraft ? 'class="file-draft"' : ''}>${finalDraft ? finalDraftMessage(finalDraft.predictions) : t('finalEntry')}</small></span>
       <span class="file-arrow" aria-hidden="true">↗</span>
@@ -910,7 +919,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (missingPageSession) game.innerHTML = missingPageHtml(missingPageSession, missingPageSave, lang);
+  if (columnTitleSession) game.innerHTML = columnTitleHtml(columnTitleSession, columnTitleSave, lang);
+  else if (missingPageSession) game.innerHTML = missingPageHtml(missingPageSession, missingPageSave, lang);
   else if (chipDefenseSession) game.innerHTML = chipDefenseHtml(chipDefenseSession, chipDefenseSave, lang);
   else if (probeCalibrationMode) {
     const { draft, filed } = probeCalibrationSave;
@@ -956,6 +966,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#probe-calibration-entry', '#probe-calibration-evidence', '#probe-calibration-outcome',
       '#chip-defense-entry', '#chip-defense-results', '#chip-defense-outcome',
       '#missing-page-entry', '#missing-page-feedback', '#missing-page-outcome',
+      '#column-title-entry', '#column-title-evidence', '#column-title-feedback', '#column-title-outcome',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1691,6 +1702,99 @@ function nextMissingPage() {
   showMissingPage(draft);
 }
 
+function newColumnTitleDraft(puzzleId) {
+  return { puzzleId, selected: null, opened: false, order: null };
+}
+
+function showColumnTitle(draft, filed = false) {
+  missingPageSession = null;
+  columnTitleSession = { ...draft, checked: false, filed };
+  render({ focus: filed ? '#column-title-outcome' : 'h1', top: !filed });
+}
+
+function showSavedColumnTitle() {
+  const saved = columnTitleSave.completed.at(-1);
+  if (!saved) return;
+  const puzzle = columnTitlePuzzles.find(({ id }) => id === saved.puzzleId);
+  showColumnTitle({ puzzleId: puzzle.id, selected: saved.recordId, opened: true, order: puzzle.order }, true);
+}
+
+function openColumnTitle() {
+  if (!columnTitleUnlocked()) return;
+  if (columnTitleSave.completed.length && !columnTitleSave.draft) showSavedColumnTitle();
+  else showColumnTitle(columnTitleSave.draft ?? newColumnTitleDraft(columnTitlePuzzles[0].id));
+}
+
+function saveColumnTitle() {
+  const { puzzleId, selected, opened, order, filed } = columnTitleSession;
+  columnTitleSave.draft = filed ? null : { puzzleId, selected, opened, order };
+  save(settings.columnTitle, JSON.stringify(columnTitleSave));
+}
+
+function selectColumnTitleRecord(recordId) {
+  const state = columnTitleSession;
+  if (!state || state.opened || !columnTitleEvidence(state.puzzleId, recordId)) return;
+  state.selected = recordId;
+  saveColumnTitle();
+  render({ focus: `[data-action="column-title-record"][data-value="${recordId}"]` });
+}
+
+function revealColumnTitle() {
+  const state = columnTitleSession;
+  if (!state || state.opened || !state.selected) return;
+  state.opened = true;
+  saveColumnTitle();
+  play(testAudio);
+  render({ focus: '#column-title-evidence' });
+}
+
+function selectColumnTitleOrder(order) {
+  const state = columnTitleSession;
+  if (!state?.opened || state.filed || !columnTitleEvidence(state.puzzleId, state.selected).decisive ||
+      !['forward', 'reverse'].includes(order)) return;
+  state.order = order;
+  state.checked = false;
+  saveColumnTitle();
+  render({ focus: `[data-action="column-title-order"][data-value="${order}"]` });
+}
+
+function submitColumnTitle() {
+  const state = columnTitleSession;
+  if (!state?.opened || state.filed || !state.order || !columnTitleEvidence(state.puzzleId, state.selected).decisive) return;
+  const puzzle = columnTitlePuzzles.find(({ id }) => id === state.puzzleId);
+  if (state.order !== puzzle.order) {
+    state.checked = true;
+    render({ focus: '#column-title-feedback' });
+    return;
+  }
+  state.filed = true;
+  columnTitleSave.completed = columnTitleSave.completed.filter(({ puzzleId }) => puzzleId !== puzzle.id);
+  columnTitleSave.completed.push({ puzzleId: puzzle.id, recordId: state.selected });
+  saveColumnTitle();
+  play(closeAudio);
+  render({ focus: '#column-title-outcome' });
+}
+
+function retryColumnTitle() {
+  const state = columnTitleSession;
+  if (!state?.opened || state.filed || columnTitleEvidence(state.puzzleId, state.selected).decisive) return;
+  showColumnTitle(newColumnTitleDraft(state.puzzleId));
+  saveColumnTitle();
+}
+
+function nextColumnTitle() {
+  if (!columnTitleSession?.filed) return;
+  if (columnTitleSave.draft) {
+    showColumnTitle(columnTitleSave.draft);
+    return;
+  }
+  const current = columnTitlePuzzles.findIndex(({ id }) => id === columnTitleSession.puzzleId);
+  const puzzle = columnTitlePuzzles.find(({ id }) => !columnTitleSave.completed.some(({ puzzleId }) => puzzleId === id))
+    ?? columnTitlePuzzles[(current + 1) % columnTitlePuzzles.length];
+  showColumnTitle(newColumnTitleDraft(puzzle.id));
+  saveColumnTitle();
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1831,6 +1935,7 @@ function showArchive(reviews = false) {
   probeCalibrationMode = null;
   chipDefenseSession = null;
   missingPageSession = null;
+  columnTitleSession = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -2071,7 +2176,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2506,6 +2611,34 @@ document.addEventListener('click', (event) => {
       break;
     case 'missing-page-saved':
       showSavedMissingPage();
+      break;
+    case 'column-title-open':
+      openColumnTitle();
+      break;
+    case 'column-title-back':
+      columnTitleSession = null;
+      render({ focus: '#column-title-entry' });
+      break;
+    case 'column-title-record':
+      selectColumnTitleRecord(value);
+      break;
+    case 'column-title-reveal':
+      revealColumnTitle();
+      break;
+    case 'column-title-order':
+      selectColumnTitleOrder(value);
+      break;
+    case 'column-title-submit':
+      submitColumnTitle();
+      break;
+    case 'column-title-retry':
+      retryColumnTitle();
+      break;
+    case 'column-title-next':
+      nextColumnTitle();
+      break;
+    case 'column-title-saved':
+      showSavedColumnTitle();
       break;
     case 'scope':
       openScope();
