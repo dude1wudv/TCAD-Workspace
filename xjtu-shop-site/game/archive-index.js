@@ -17,6 +17,7 @@ const groups = [
       { key: 'chargeWindow', href: '#charge-window-entry', action: 'charge-window-open', after: 'holdout', zh: '下一发打哪里？', en: 'Where to Test Next?' },
       { key: 'spotReview', href: '#spot-review-entry', action: 'spot-review-open', after: 'chargeWindow', zh: '双点复核', en: 'Two-site review' },
       { key: 'pairedProbe', href: '#paired-probe-entry', action: 'paired-probe-open', after: 'spotReview', zh: '一线两探针', en: 'One scale, two probes' },
+      { key: 'orderTrial', href: '#order-trial-entry', action: 'order-trial-open', after: 'pairedProbe', zh: '换序试验', en: 'Order of events' },
     ],
   },
   {

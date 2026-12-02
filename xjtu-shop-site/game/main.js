@@ -15,6 +15,8 @@ import { createHoldout, holdoutRecordIds, reviewHoldout } from './holdout.js';
 import { holdoutEntryHtml, holdoutHtml } from './holdout-view.js';
 import { createModelShift, decodeModelShift, modelShiftDispositions, modelShiftTickets, reviewModelShift } from './model-shift.js';
 import { modelShiftEntryHtml, modelShiftHtml } from './model-shift-view.js';
+import { decodeOrderTrial, orderTrialCases, orderTrialGoalReached, runOrderTrial } from './order-trial.js';
+import { orderTrialEntryHtml, orderTrialHtml } from './order-trial-view.js';
 import { decodePairedProbe, evaluatePairedProbe, initialPairedCharge, pairedProbeCharges, pairedProbeScenes } from './paired-probe.js';
 import { pairedProbeEntryHtml, pairedProbeHtml, syncPairedProbePreview } from './paired-probe-view.js';
 import { isLocationPair, pairCandidates, pairFindingFor, pairFindings } from './paired-review.js';
@@ -180,6 +182,10 @@ const settings = {
     near: 'flip-archive-paired-probe-near-v1',
     far: 'flip-archive-paired-probe-far-v1',
   },
+  orderTrial: {
+    compare: 'flip-archive-order-trial-compare-v1',
+    exhaust: 'flip-archive-order-trial-exhaust-v1',
+  },
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -267,6 +273,9 @@ let spotReviewAttempt = null;
 const pairedProbeRecords = Object.fromEntries(pairedProbeScenes.map((scene) =>
   [scene, decodePairedProbe(scene, stored(settings.pairedProbe[scene]))]));
 let pairedProbeSession = null;
+const orderTrialRecords = Object.fromEntries(orderTrialCases.map((caseId) =>
+  [caseId, decodeOrderTrial(caseId, stored(settings.orderTrial[caseId]))]));
+let orderTrialSession = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
@@ -283,6 +292,7 @@ const text = (value) => value[lang];
 const caseNumber = (index) => String(index + 1).padStart(2, '0');
 const currentCase = () => attempt.finalTest ?? (attempt.review ? rechecks : cases)[attempt.index];
 const currentPairedProbe = () => pairedProbeSession.attempts[pairedProbeSession.scene];
+const currentOrderTrial = () => orderTrialSession?.attempts[orderTrialSession.caseId];
 const readComparisonIndex = cases.findIndex(({ id }) => id === 'early-read');
 const scheduleUnlocked = () => completed > readComparisonIndex && practiceCompleted === readTimeRounds.length;
 const waveUnlocked = () => scheduleUnlocked() && scheduleRecord !== null;
@@ -294,6 +304,8 @@ const holdoutUnlocked = () => modelShiftUnlocked() && modelShiftSaved !== null;
 const chargeWindowUnlocked = () => holdoutUnlocked() && holdoutFiled;
 const spotReviewUnlocked = () => chargeWindowUnlocked() && chargeWindowSaved !== null;
 const pairedProbeUnlocked = () => spotReviewUnlocked() && spotReviewSaved !== null;
+const pairedProbeComplete = () => pairedProbeScenes.every((scene) => pairedProbeRecords[scene] !== null);
+const orderTrialUnlocked = () => pairedProbeUnlocked() && pairedProbeComplete();
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -449,7 +461,8 @@ function archiveHtml() {
     ...(holdoutUnlocked() && { holdout: holdoutFiled ? 'complete' : 'ready' }),
     ...(chargeWindowUnlocked() && { chargeWindow: chargeWindowSaved ? 'complete' : 'ready' }),
     ...(spotReviewUnlocked() && { spotReview: spotReviewSaved ? 'complete' : 'ready' }),
-    ...(pairedProbeUnlocked() && { pairedProbe: pairedProbeScenes.every((scene) => pairedProbeRecords[scene] !== null) ? 'complete' : 'ready' }),
+    ...(pairedProbeUnlocked() && { pairedProbe: pairedProbeComplete() ? 'complete' : 'ready' }),
+    ...(orderTrialUnlocked() && { orderTrial: orderTrialCases.every((caseId) => orderTrialRecords[caseId] !== null) ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -516,6 +529,7 @@ function archiveHtml() {
     ${chargeWindowUnlocked() ? chargeWindowEntryHtml(chargeWindowSaved, lang) : ''}
     ${spotReviewUnlocked() ? spotReviewEntryHtml(spotReviewSaved, lang) : ''}
     ${pairedProbeUnlocked() ? pairedProbeEntryHtml(pairedProbeRecords, lang) : ''}
+    ${orderTrialUnlocked() ? orderTrialEntryHtml(orderTrialRecords, lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -866,7 +880,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (pairedProbeSession) game.innerHTML = pairedProbeHtml(currentPairedProbe(), pairedProbeRecords, lang);
+  if (orderTrialSession) game.innerHTML = orderTrialHtml(currentOrderTrial(), orderTrialRecords, lang);
+  else if (pairedProbeSession) game.innerHTML = pairedProbeHtml(currentPairedProbe(), pairedProbeRecords, lang);
   else if (spotReviewAttempt) game.innerHTML = spotReviewHtml(spotReviewAttempt, lang);
   else if (chargeWindowAttempt) game.innerHTML = chargeWindowHtml({ ...chargeWindowAttempt, best: chargeWindowSaved }, lang);
   else if (holdoutAttempt) game.innerHTML = holdoutHtml(holdoutAttempt, lang);
@@ -901,6 +916,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#charge-window-entry', '#charge-window-outcome',
       '#spot-review-entry', '#spot-review-error', '#spot-review-outcome', '#spot-review-observed-A', '#spot-review-observed-B',
       '#paired-probe-entry', '#paired-probe-outcome',
+      '#order-trial-entry', '#order-trial-result', '#order-trial-evidence', '#order-trial-outcome',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1324,6 +1340,71 @@ function restartPairedProbe() {
   render({ focus: '#paired-probe-charge' });
 }
 
+function createOrderTrialAttempt(caseId, record = null) {
+  return { caseId, position: 1, result: null, evidence: record ? [...record] : [], filed: record !== null };
+}
+
+function openOrderTrial() {
+  if (!orderTrialUnlocked()) return;
+  const caseId = orderTrialCases.find((id) => orderTrialRecords[id] === null) ?? orderTrialCases[0];
+  const attempts = Object.fromEntries(orderTrialCases.map((id) => [id, createOrderTrialAttempt(id, orderTrialRecords[id])]));
+  orderTrialSession = { caseId, attempts };
+  render({ focus: 'h1', top: true });
+}
+
+function switchOrderTrial(caseId) {
+  if (!orderTrialSession || !orderTrialCases.includes(caseId) || orderTrialSession.caseId === caseId) return;
+  if (caseId === 'exhaust' && orderTrialRecords.compare === null) return;
+  orderTrialSession.caseId = caseId;
+  render({ focus: `[data-action="order-trial-switch"][data-value="${caseId}"]` });
+}
+
+function moveOrderTrial(delta) {
+  const state = currentOrderTrial();
+  if (!state || state.filed || (delta !== -1 && delta !== 1)) return;
+  const position = state.position + delta;
+  if (position < 0 || position > 2) return;
+  state.position = position;
+  state.result = null;
+  render({ focus: `[data-action="order-trial-move"][data-value="${delta}"]` });
+}
+
+function runCurrentOrderTrial() {
+  const state = currentOrderTrial();
+  if (!state || state.filed || state.result) return;
+  state.result = runOrderTrial(state.caseId, state.position);
+  play(testAudio);
+  render({ focus: '#order-trial-result' });
+}
+
+function pinOrderTrial() {
+  const state = currentOrderTrial();
+  if (!state?.result || state.filed || state.evidence.includes(state.result.position)) return;
+  state.evidence.push(state.result.position);
+  render({ focus: '#order-trial-evidence' });
+}
+
+function fileOrderTrial() {
+  const state = currentOrderTrial();
+  if (!state || state.filed || !orderTrialGoalReached(state.caseId, state.evidence)) return;
+  state.filed = true;
+  if (orderTrialRecords[state.caseId] === null) {
+    orderTrialRecords[state.caseId] = [...state.evidence];
+    save(settings.orderTrial[state.caseId], JSON.stringify(state.evidence));
+  }
+  play(closeAudio);
+  render({ focus: '#order-trial-outcome' });
+}
+
+function resetOrderTrial(showSaved = false) {
+  if (!orderTrialSession) return;
+  const { caseId, attempts } = orderTrialSession;
+  const record = orderTrialRecords[caseId];
+  if (showSaved && record === null) return;
+  attempts[caseId] = createOrderTrialAttempt(caseId, showSaved ? record : null);
+  render({ focus: showSaved ? '#order-trial-outcome' : '[data-action="order-trial-run"]' });
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1460,6 +1541,7 @@ function showArchive(reviews = false) {
   chargeWindowAttempt = null;
   spotReviewAttempt = null;
   pairedProbeSession = null;
+  orderTrialSession = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1694,7 +1776,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2035,6 +2117,34 @@ document.addEventListener('click', (event) => {
       break;
     case 'paired-probe-restart':
       restartPairedProbe();
+      break;
+    case 'order-trial-open':
+      openOrderTrial();
+      break;
+    case 'order-trial-back':
+      orderTrialSession = null;
+      render({ focus: '#order-trial-entry' });
+      break;
+    case 'order-trial-switch':
+      switchOrderTrial(value);
+      break;
+    case 'order-trial-move':
+      moveOrderTrial(Number(value));
+      break;
+    case 'order-trial-run':
+      runCurrentOrderTrial();
+      break;
+    case 'order-trial-pin':
+      pinOrderTrial();
+      break;
+    case 'order-trial-file':
+      fileOrderTrial();
+      break;
+    case 'order-trial-restart':
+      resetOrderTrial();
+      break;
+    case 'order-trial-saved':
+      resetOrderTrial(true);
       break;
     case 'scope':
       openScope();
