@@ -4,6 +4,8 @@ import { cases, judgeCase, runExperiment } from './cases.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
+import { getWeeklyChallenge, getWeeklyHypotheses, getWeeklyResult } from './weekly.js';
+import { weeklyEntryHtml, weeklyHtml } from './weekly-view.js';
 import cover from './assets/cover.webp';
 import bench from './assets/bench.webp';
 import section from './assets/section.webp';
@@ -130,6 +132,7 @@ const settings = {
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
   finalDraft: 'flip-archive-final-draft-v1',
+  weekly: 'flip-archive-weekly-v1',
   draft: 'flip-archive-draft-v1',
   sound: 'flip-archive-sound-v1',
 };
@@ -164,12 +167,14 @@ let handoffFiled = stored(settings.handoff) === '1';
 const reviewed = new Set((stored(settings.rechecks) || '').split(',').filter((id) => rechecks.some((sample) => sample.id === id)));
 const finalRecords = new Set();
 const unsavedDrafts = new Map();
+const unsavedWeekly = new Map();
 let unsavedFinalDraft;
 let lang = getLang('zh');
 let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefers-color-scheme: dark)').matches)
   ? 'dark' : 'light';
 let sound = stored(settings.sound) === 'on';
 let attempt = null;
+let weeklyAttempt = null;
 let observer;
 const testAudio = new Audio(experimentSound);
 const closeAudio = new Audio(closedSound);
@@ -193,6 +198,16 @@ const latestHit = () => attempt.finalTest && attempt.records.length === 1 ? null
 const finalRecordKey = (id) => `${settings.finalRecord}-${id}`;
 const hasFinalRecord = (id) => finalRecords.has(id) || stored(finalRecordKey(id)) === '1';
 const draftKey = (caseFile) => `${settings.draft}-${caseFile.id}`;
+const weeklyKey = ({ week }) => `${settings.weekly}:${week}`;
+const weeklyUnlocked = () => completed === cases.length && reviewed.size === rechecks.length;
+
+function readWeeklyRecord(challenge) {
+  const key = weeklyKey(challenge);
+  const selected = unsavedWeekly.get(key) ?? stored(key);
+  const readings = getWeeklyResult(challenge, selected);
+  const matches = readings && getWeeklyHypotheses(challenge, readings);
+  return matches ? { selected, readings, matches, outcome: 'filed' } : null;
+}
 
 function readFinalDraft() {
   const raw = unsavedFinalDraft ?? stored(settings.finalDraft);
@@ -274,6 +289,7 @@ function mastheadHtml() {
 function archiveHtml() {
   const allDone = completed === cases.length;
   const finalDraft = allDone ? readFinalDraft() : null;
+  const weekly = weeklyUnlocked() ? getWeeklyChallenge() : null;
   const caseDrafts = cases.map((entry, index) => index <= completed ? readDraft(entry, false) : null);
   const reviewDrafts = allDone ? rechecks.map((entry) => readDraft(entry, true)) : [];
   const activeDraft = [
@@ -325,6 +341,7 @@ function archiveHtml() {
       <span class="file-arrow" aria-hidden="true">↗</span>
     </button>
     ${finalRecordsHtml()}
+    ${weekly ? weeklyEntryHtml(weekly, Boolean(readWeeklyRecord(weekly)), lang) : ''}
   </section>` : ''}`;
 }
 
@@ -632,11 +649,12 @@ function applyPreferences() {
 
 function render({ focus, top = false, animate = false } = {}) {
   applyPreferences();
-  game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
+  if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
+  else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   redraw(animate);
   if (top) window.scrollTo(0, 0);
   if (focus) {
-    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title', '#handoff-title', '#handoff-note', '#final-predict-title'].includes(focus);
+    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title', '#handoff-title', '#handoff-note', '#final-predict-title', '#weekly-outcome', '#weekly-conditions-title'].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
 }
@@ -678,7 +696,44 @@ function openFinalTest() {
 
 function showArchive(reviews = false) {
   attempt = null;
+  weeklyAttempt = null;
   render({ focus: reviews ? '#rechecks-title' : 'h1', top: !reviews });
+}
+
+function openWeekly() {
+  if (!weeklyUnlocked()) return;
+  const challenge = getWeeklyChallenge();
+  attempt = null;
+  weeklyAttempt = { challenge, ...readWeeklyRecord(challenge) };
+  render({ focus: 'h1', top: true });
+}
+
+function runWeekly() {
+  if (!weeklyAttempt || weeklyAttempt.readings) return;
+  const { challenge, selected } = weeklyAttempt;
+  const readings = getWeeklyResult(challenge, selected);
+  if (!readings) return;
+  weeklyAttempt.readings = readings;
+  weeklyAttempt.outcome = readings[0] === readings[1] ? 'equal' : 'compare';
+  play(testAudio);
+  render({ focus: '#weekly-outcome' });
+}
+
+function checkWeekly() {
+  if (!weeklyAttempt?.readings || weeklyAttempt.matches) return;
+  const { challenge, readings, assignment, selected } = weeklyAttempt;
+  const matches = getWeeklyHypotheses(challenge, readings);
+  if (!matches || !challenge.hypotheses.some(({ id }) => id === assignment)) return;
+  if (matches[0].id === assignment) {
+    const key = weeklyKey(challenge);
+    if (!save(key, selected)) unsavedWeekly.set(key, selected);
+    weeklyAttempt.matches = matches;
+    weeklyAttempt.outcome = 'filed';
+    play(closeAudio);
+  } else {
+    weeklyAttempt.outcome = 'wrong';
+  }
+  render({ focus: '#weekly-outcome' });
 }
 
 function openScope() {
@@ -741,12 +796,18 @@ game.addEventListener('change', (event) => {
   } else if (name === 'handoff-evidence') {
     game.querySelector('#handoff-note').textContent = '';
     game.querySelector('[data-action="seal-handoff"]').disabled = false;
+  } else if (name === 'weekly-condition') {
+    weeklyAttempt.selected = value;
+    game.querySelector('[data-action="weekly-run"]').disabled = false;
+  } else if (name === 'weekly-assignment') {
+    weeklyAttempt.assignment = value;
+    game.querySelector('[data-action="weekly-check"]').disabled = false;
   }
 });
 
 document.addEventListener('click', (event) => {
   const returning = event.target.closest('[data-return]');
-  if (returning && attempt && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+  if (returning && (attempt || weeklyAttempt) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
     showArchive();
     return;
@@ -780,6 +841,21 @@ document.addEventListener('click', (event) => {
       break;
     case 'final-test':
       openFinalTest();
+      break;
+    case 'weekly-open':
+      openWeekly();
+      break;
+    case 'weekly-run':
+      runWeekly();
+      break;
+    case 'weekly-retry':
+      if (weeklyAttempt?.outcome === 'equal') {
+        weeklyAttempt = { challenge: weeklyAttempt.challenge };
+        render({ focus: '#weekly-conditions-title' });
+      }
+      break;
+    case 'weekly-check':
+      checkWeekly();
       break;
     case 'archive':
       showArchive();

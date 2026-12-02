@@ -1,0 +1,89 @@
+const copy = {
+  zh: {
+    title: '本周双样本', archive: '盲样复核', filed: '本周已归档',
+    intro: '两份匿名样本分别符合下列两种解释。用同一个条件各测一次，再根据读数分辨它们。',
+    entry: '给两份匿名样本做同一次实验。', startDate: '本周起始日（UTC）',
+    known: '已有记录：近处、高强度命中时，两份都读出 0。',
+    choose: '选一个实验条件', tested: '本次实验条件', run: '同时测两份', evidence: '两份样本读数',
+    samples: ['样本甲', '样本乙'], read: '读出', waiting: '待测',
+    question: '哪种解释符合样本甲？',
+    explains: '另一种解释归给样本乙。',
+    compare: '两份读数不同。现在可以为它们配对解释。',
+    equal: '这次两份读数相同。换个条件，找出能区分它们的一测。',
+    wrong: '这组配对与读数不符。再核对读数，换一种解释试试。',
+    check: '核对配对', retry: '换个条件重试',
+  },
+  en: {
+    title: 'Weekly sample pair', archive: 'Blind sample review', filed: 'This week is filed',
+    intro: 'The two anonymous samples each fit one of the explanations below. Test both under the same condition, then use the readings to tell them apart.',
+    entry: 'Run one test on two anonymous samples.', startDate: 'Week starting (UTC)',
+    known: 'Known result: a strong nearby hit gives a reading of 0 in both samples.',
+    choose: 'Choose a test condition', tested: 'Test condition used', run: 'Test both samples', evidence: 'Readings for both samples',
+    samples: ['Sample X', 'Sample Y'], read: 'Read', waiting: 'Awaiting test',
+    question: 'Which explanation fits sample X?',
+    explains: 'The other explanation goes with sample Y.',
+    compare: 'The readings differ. Match each sample to its explanation.',
+    equal: 'Both samples gave the same reading. Try a condition that tells them apart.',
+    wrong: 'That match conflicts with the readings. Check them again and try the other explanation.',
+    check: 'Check the match', retry: 'Try another condition',
+  },
+};
+
+export function weeklyEntryHtml({ week }, filed, lang) {
+  const c = copy[lang];
+  return `<button class="file weekly-entry" type="button" data-action="weekly-open">
+    <span class="file-copy"><strong>${c.title}</strong><small ${filed ? 'class="file-draft"' : ''}>${filed ? c.filed : c.entry}</small></span>
+    <span class="weekly-date">${week}</span><span class="file-arrow" aria-hidden="true">↗</span>
+  </button>`;
+}
+
+export function weeklyHtml(session, lang) {
+  const { challenge, selected, readings, assignment, outcome, matches } = session;
+  const c = copy[lang];
+  const canMatch = outcome === 'compare' || outcome === 'wrong';
+  const tested = readings && challenge.options.find(({ id }) => id === selected);
+  const button = (action, label, enabled = true) => `<button class="button primary" type="button" data-action="${action}" ${enabled ? '' : 'disabled'}>${label}</button>`;
+  return `<div class="weekly-challenge">
+    <div class="lab-heading">
+      <div class="lab-navigation">
+        <button type="button" class="text-button" data-action="review-list">← ${c.archive}</button>
+        <span class="weekly-date">${c.startDate} · <time datetime="${challenge.week}">${challenge.week}</time></span>
+      </div>
+      <h1 tabindex="-1">${c.title}</h1>
+      <p>${c.intro}</p>
+    </div>
+    <div class="weekly-grid">
+      <section class="panel weekly-stage" aria-labelledby="weekly-conditions-title">
+        <div class="panel-heading"><h2 id="weekly-conditions-title" tabindex="-1">${tested ? c.tested : c.choose}</h2></div>
+        <p class="weekly-baseline">${c.known}</p>
+        ${tested ? `<p class="option-copy"><strong>${tested.label[lang]}</strong><small>${tested.detail[lang]}</small></p>`
+          : `<fieldset class="options" aria-labelledby="weekly-conditions-title">
+          ${challenge.options.map(({ id, label, detail }) => `<label class="option">
+            <input type="radio" name="weekly-condition" value="${id}" ${selected === id ? 'checked' : ''}>
+            <span class="option-copy"><strong>${label[lang]}</strong><small>${detail[lang]}</small></span>
+          </label>`).join('')}
+        </fieldset>
+        <div class="weekly-actions">${button('weekly-run', c.run, Boolean(selected))}</div>`}
+      </section>
+      <section class="panel weekly-stage" aria-labelledby="weekly-evidence-title">
+        <div class="panel-heading"><h2 id="weekly-evidence-title" tabindex="-1">${c.evidence}</h2></div>
+        <div class="weekly-samples">${c.samples.map((label, index) => `<div class="weekly-sample">
+          <h3>${label}</h3><span>${readings ? c.read : c.waiting}</span>
+          <strong class="weekly-bit" data-bit="${readings?.[index] ?? ''}">${readings?.[index] ?? '—'}</strong>
+        </div>`).join('')}</div>
+        ${outcome ? `<p class="decision weekly-outcome ${matches ? 'pass' : ''}" id="weekly-outcome" role="status" tabindex="-1">${c[outcome]}</p>` : ''}
+        ${matches ? `<ul class="weekly-matches">${matches.map(({ label }, index) => `<li><strong>${c.samples[index]}</strong> ${label[lang]}</li>`).join('')}</ul>`
+          : outcome === 'equal' ? `<div class="weekly-actions">${button('weekly-retry', c.retry)}</div>`
+          : `<fieldset class="options weekly-answers" aria-describedby="weekly-explains" ${canMatch ? '' : 'disabled'}>
+            <legend>${c.question}</legend>
+            ${challenge.hypotheses.map(({ id, label }) => `<label class="option">
+              <input type="radio" name="weekly-assignment" value="${id}" ${assignment === id ? 'checked' : ''}>
+              <span>${label[lang]}</span>
+            </label>`).join('')}
+            <p id="weekly-explains">${c.explains}</p>
+          </fieldset>
+          ${canMatch ? `<div class="weekly-actions">${button('weekly-check', c.check, Boolean(assignment))}</div>` : ''}`}
+      </section>
+    </div>
+  </div>`;
+}
