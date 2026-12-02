@@ -115,7 +115,7 @@ export function showImpact(canvas, experiment, reducedMotion) {
   impactAnimations.set(canvas, cancel);
 }
 
-export function drawWave(canvas, experiment) {
+function paintWave(canvas, experiment, records = [experiment], activeSample) {
   const surface = prepareCanvas(canvas);
   if (!surface || !experiment) return;
 
@@ -129,7 +129,6 @@ export function drawWave(canvas, experiment) {
   const high = .27 * height;
   const low = .73 * height;
   const early = experiment.sample === 'early';
-  const sampleX = (early ? .58 : .82) * width;
   const observed = experiment.reading === 1 ? high : low;
   const opposite = observed === high ? low : high;
   const recovering = experiment.wave === 'recover';
@@ -137,6 +136,12 @@ export function drawWave(canvas, experiment) {
   // An early sample sees the transient level. A normal sample sees the recovered level.
   const transient = recovering && !early ? opposite : observed;
   const initial = stable || (recovering && !early) ? observed : opposite;
+  const markers = records.map((record, index) => ({
+    x: (record.sample === 'early' ? .58 : .82) * width,
+    y: record.reading === 1 ? high : low,
+    color: index === 0 ? sampleColor : themeColor(style, '--wave-secondary-color', '#358984'),
+    active: record.sample === activeSample,
+  }));
 
   context.save();
   context.strokeStyle = gridColor;
@@ -148,13 +153,16 @@ export function drawWave(canvas, experiment) {
   context.lineTo(right, low);
   context.stroke();
 
-  context.strokeStyle = sampleColor;
-  context.globalAlpha = .58;
-  context.setLineDash([3, 4]);
-  context.beginPath();
-  context.moveTo(sampleX, .12 * height);
-  context.lineTo(sampleX, .88 * height);
-  context.stroke();
+  for (const { x, color, active } of markers) {
+    context.strokeStyle = color;
+    context.globalAlpha = active ? 1 : .58;
+    context.lineWidth = active ? 2 : 1;
+    context.setLineDash(active ? [] : [3, 4]);
+    context.beginPath();
+    context.moveTo(x, .12 * height);
+    context.lineTo(x, .88 * height);
+    context.stroke();
+  }
 
   context.setLineDash([]);
   context.globalAlpha = 1;
@@ -175,9 +183,19 @@ export function drawWave(canvas, experiment) {
   context.lineTo(right, recovering ? initial : observed);
   context.stroke();
 
-  context.fillStyle = sampleColor;
-  context.beginPath();
-  context.arc(sampleX, observed, Math.min(3.5, height * .07), 0, Math.PI * 2);
-  context.fill();
+  for (const { x, y, color, active } of markers) {
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(x, y, active ? Math.min(5, height * .10) : Math.min(3.5, height * .07), 0, Math.PI * 2);
+    context.fill();
+  }
   context.restore();
+}
+
+export function drawWave(canvas, experiment) {
+  paintWave(canvas, experiment);
+}
+
+export function drawReadComparison(canvas, earlyRecord, normalRecord, activeSample) {
+  paintWave(canvas, earlyRecord, [earlyRecord, normalRecord], activeSample);
 }

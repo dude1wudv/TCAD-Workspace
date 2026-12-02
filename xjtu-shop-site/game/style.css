@@ -199,6 +199,36 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .decision p { color: var(--ink); font-size: .87rem; }
 .decision .record-outcome { margin-top: 7px; font-size: .8rem; }
 
+.read-comparison { margin: 16px 0; padding-top: 12px; border-block-start: 1px solid var(--line); }
+.read-comparison h3 { margin: 0 0 9px; font: 650 1.18rem var(--serif); }
+.read-plot {
+  --wave-color: #f2c68c;
+  --wave-grid-color: #5c5145;
+  --wave-sample-color: #f2c68c;
+  --wave-secondary-color: #83cee0;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  padding: 8px 12px;
+  color: #e7dac9;
+  background: #201c17;
+  border: 1px solid #4b4033;
+  border-radius: 5px;
+}
+.read-axis { position: relative; font: 650 .78rem var(--mono); }
+.read-axis span { position: absolute; transform: translateY(-50%); }
+.read-axis span:first-child { top: 27%; }
+.read-axis span:last-child { top: 73%; }
+#read-comparison-wave { display: block; width: 100%; height: clamp(100px, 19vw, 152px); }
+.read-time { grid-column: 2; justify-self: end; font-size: .72rem; }
+.read-caption { margin-top: 6px; color: var(--muted); font-size: .75rem; }
+.read-markers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 10px 0 8px; }
+.read-marker { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); text-align: start; font-size: .82rem; }
+.read-marker strong { color: var(--accent); font: 650 1rem var(--mono); }
+.read-marker.normal strong { color: var(--evidence); }
+.read-marker:hover, .read-marker[aria-pressed="true"] { outline: 1px solid var(--accent); outline-offset: -1px; background: var(--accent-soft); }
+.read-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#read-marker-note { color: var(--muted); font-size: .82rem; }
+
 dialog { width: min(670px, 100% - 30px); max-height: 90dvh; padding: 0; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--surface); }
 dialog::backdrop { background: rgb(26 22 17 / 70%); }
 .scope-content { padding: 14px 19px 20px; }

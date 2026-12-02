@@ -3,7 +3,7 @@ import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks } from './recheck.js';
-import { drawWave, points, showImpact } from './visual.js';
+import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
 import cover from './assets/cover.webp';
 import bench from './assets/bench.webp';
 import section from './assets/section.webp';
@@ -30,6 +30,10 @@ const copy = {
     run: '执行所选实验', finished: '两次实验已完成', sealed: '本次实验记录已归档',
     records: '实验记录', noRecords: '执行实验后，读数和波形会收录在这里。',
     wave: '示意波形', reset: '重试本案', advisor: '研究助手',
+    readTimes: '读数时刻对照', revisitReadTimes: '复看第二案波形', schematicTime: '示意时间 →',
+    readTimesCaption: '两次命中条件相同，只改变读取时刻。',
+    earlyMarker: '提前读落在波形下探时，读出',
+    normalMarker: '按时读落在波形回升后，读出',
     advisorTitle: '助手的离线建议',
     verdict: '提交判断', choose: '做完两次实验后，用记录选出你的结论。',
     submit: '提交结论', missing: '还缺一组对照', wrong: '再看两条读数', solved: '结案',
@@ -75,6 +79,10 @@ const copy = {
     run: 'Run selected test', finished: 'Both tests complete', sealed: 'Test records archived',
     records: 'Test records', noRecords: 'Readings and waveforms appear here after each test.',
     wave: 'Illustrative waveform', reset: 'Retry this case', advisor: 'Research assistant',
+    readTimes: 'Compare read times', revisitReadTimes: 'Revisit the case two waveform', schematicTime: 'Illustrative time →',
+    readTimesCaption: 'Both tests use the same hit and change only the read time.',
+    earlyMarker: 'The early read lands in the dip and gives',
+    normalMarker: 'The on-time read lands after recovery and gives',
     advisorTitle: 'Offline research suggestion',
     verdict: 'Make a finding', choose: 'Run both tests and use their records to choose your conclusion.',
     submit: 'Submit finding', missing: 'One comparison is missing', wrong: 'Check both readings', solved: 'Case closed',
@@ -158,6 +166,8 @@ const t = (key) => copy[lang][key];
 const text = (value) => value[lang];
 const caseNumber = (index) => String(index + 1).padStart(2, '0');
 const currentCase = () => attempt.finalTest ?? (attempt.review ? rechecks : cases)[attempt.index];
+const readComparisonIndex = cases.findIndex(({ id }) => id === 'early-read');
+const activeReadMarker = () => attempt.readMarker ?? 'early';
 const canRun = () => attempt.records.length < 2 && attempt.result !== 'pass';
 const readyToRun = () => attempt.selected && !attempt.predictions?.includes(null);
 const latestHit = () => attempt.finalTest && attempt.records.length === 1 ? null : attempt.records.at(-1);
@@ -239,6 +249,7 @@ function archiveHtml() {
         <span class="file-copy"><small ${caseDrafts[index] ? 'class="file-draft"' : ''}>${t(caseDrafts[index] ? 'draftReady' : index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
         <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
       </button>`).join('')}</div>
+    ${completed > readComparisonIndex ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>` : ''}
   </section>
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
     <div class="section-title"><h2 id="rechecks-title" tabindex="-1">${t('rechecks')}</h2><span>${reviewed.size} / ${rechecks.length} ${t('verified')}</span></div>
@@ -393,6 +404,47 @@ function finalFeedbackHtml(trial) {
   </section>`;
 }
 
+function readMarkerNote(record) {
+  return `${t(record.sample === 'early' ? 'earlyMarker' : 'normalMarker')} ${record.reading}${lang === 'zh' ? '。' : '.'}`;
+}
+
+function readComparisonHtml(records) {
+  const markers = ['early', 'normal'].map((sample) => records.find((record) => record.sample === sample));
+  const active = activeReadMarker();
+  return `<section class="read-comparison" aria-labelledby="read-comparison-title">
+    <h3 id="read-comparison-title" tabindex="-1">${t('readTimes')}</h3>
+    <div class="read-plot" aria-hidden="true">
+      <div class="read-axis"><span>1</span><span>0</span></div>
+      <canvas id="read-comparison-wave"></canvas>
+      <span class="read-time">${t('schematicTime')}</span>
+    </div>
+    <p class="read-caption">${t('wave')} · ${t('readTimesCaption')}</p>
+    <div class="read-markers" role="group" aria-label="${t('readTimes')}">
+      ${markers.map((record) => `<button class="read-marker ${record.sample}" type="button" data-action="read-marker" data-value="${record.sample}" aria-pressed="${record.sample === active}">
+        <span>${t(record.sample)}</span><strong>${record.reading}</strong>
+      </button>`).join('')}
+    </div>
+    <p id="read-marker-note" role="status">${readMarkerNote(markers.find(({ sample }) => sample === active))}</p>
+  </section>`;
+}
+
+function paintReadComparison(canvas) {
+  const early = attempt.records.find(({ id }) => id === 'hit-early');
+  const normal = attempt.records.find(({ id }) => id === 'hit-normal');
+  drawReadComparison(canvas, early, normal, activeReadMarker());
+}
+
+function selectReadMarker(sample) {
+  const canvas = game.querySelector('#read-comparison-wave');
+  const record = attempt.records.find((item) => item.sample === sample);
+  attempt.readMarker = sample;
+  paintReadComparison(canvas);
+  for (const button of game.querySelectorAll('.read-marker')) {
+    button.setAttribute('aria-pressed', button.dataset.value === sample);
+  }
+  game.querySelector('#read-marker-note').textContent = readMarkerNote(record);
+}
+
 function verdictHtml(caseFile) {
   const { records, answer, result, index, review } = attempt;
   const solved = result === 'pass';
@@ -425,6 +477,7 @@ function verdictHtml(caseFile) {
     </fieldset>
     <button type="button" class="button primary run-button" data-action="submit" ${answer ? '' : 'disabled'}>${t('submit')}</button>` : ''}
     ${!result && !canAnswer ? `<p class="empty-records">${t(review ? 'chooseTest' : 'choose')}</p>` : ''}
+    ${solved && caseFile === cases[readComparisonIndex] ? readComparisonHtml(records) : ''}
     ${solved && !review && index + 1 < cases.length ? `<button type="button" class="button primary" data-action="open" data-value="${index + 1}">${t('next')} <span aria-hidden="true">↗</span></button>` : ''}
     ${solved && (review || index === cases.length - 1) ? `<button type="button" class="button primary" data-action="review-list">${t(review ? 'rechecks' : 'tryRechecks')}</button>` : ''}
     ${canContinue ? `<button type="button" class="button primary" data-action="continue-review">${t('continueReview')}</button>` : ''}
@@ -434,12 +487,12 @@ function verdictHtml(caseFile) {
 }
 
 function caseHtml(caseFile) {
-  const { finalTest, index, review } = attempt;
+  const { finalTest, index, review, archivedReadTimes } = attempt;
   return `<div class="lab-heading">
     <div class="lab-navigation">
       <button type="button" class="text-button" data-action="${finalTest ? 'review-list' : 'archive'}">← ${t(finalTest ? 'rechecks' : 'archive')}</button>
-      ${finalTest ? '' : `<p class="eyebrow">${review ? t('rechecks') : `${t('case')} ${caseNumber(index)} / ${caseNumber(cases.length - 1)}`}</p>
-      <button type="button" class="text-button" data-action="reset">${t('reset')}</button>`}
+      ${finalTest ? '' : `<p class="eyebrow">${review ? t('rechecks') : `${t('case')} ${caseNumber(index)} / ${caseNumber(cases.length - 1)}`}</p>`}
+      ${finalTest || archivedReadTimes ? '' : `<button type="button" class="text-button" data-action="reset">${t('reset')}</button>`}
     </div>
     <h1 tabindex="-1">${finalTest ? t('finalTest') : text(caseFile.title)}</h1>
     <p>${finalTest ? t('finalIntro') : `${text(caseFile.brief)} ${text(caseFile.mission)}`}</p>
@@ -455,16 +508,19 @@ function redraw(animate) {
   const impact = game.querySelector('.impact');
   if (!impact) return;
   const waves = Array.from(game.querySelectorAll('.wave'));
+  const readComparison = game.querySelector('#read-comparison-wave');
   const last = latestHit();
   showImpact(impact, last, !animate || reducedMotion.matches);
   const paintWave = (canvas) => drawWave(canvas, attempt.records.find(({ id }) => id === canvas.dataset.wave));
   waves.forEach(paintWave);
+  if (readComparison) paintReadComparison(readComparison);
 
   observer = new ResizeObserver((entries) => {
     for (const { target, contentRect } of entries) {
       const size = `${contentRect.width}/${contentRect.height}`;
       if (target.dataset.size && target.dataset.size !== size) {
         if (target === impact) showImpact(impact, last, true);
+        else if (target === readComparison) paintReadComparison(target);
         else paintWave(target);
       }
       target.dataset.size = size;
@@ -472,6 +528,7 @@ function redraw(animate) {
   });
   observer.observe(impact);
   waves.forEach((canvas) => observer.observe(canvas));
+  if (readComparison) observer.observe(readComparison);
 }
 
 function applyPreferences() {
@@ -489,7 +546,7 @@ function render({ focus, top = false, animate = false } = {}) {
   redraw(animate);
   if (top) window.scrollTo(0, 0);
   if (focus) {
-    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title'].includes(focus);
+    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title'].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
 }
@@ -500,6 +557,14 @@ function openCase(index, review = false, reset = false) {
   if (reset) writeDraft(caseFile);
   attempt = { index, review, records: [], selected: null, answer: null, result: null, hint: false, ...readDraft(caseFile, review) };
   render({ focus: 'h1', top: true });
+}
+
+function revisitReadTimes() {
+  if (completed <= readComparisonIndex) return;
+  const caseFile = cases[readComparisonIndex];
+  const records = caseFile.required.map((id) => caseFile.experiments.find((experiment) => experiment.id === id));
+  attempt = { index: readComparisonIndex, records, result: 'pass', archivedReadTimes: true };
+  render({ focus: '#read-comparison-title' });
 }
 
 function openFinalTest() {
@@ -631,6 +696,12 @@ document.addEventListener('click', (event) => {
       break;
     case 'continue-review':
       game.querySelector('#controls-title').focus();
+      break;
+    case 'read-marker':
+      selectReadMarker(value);
+      break;
+    case 'revisit-read-times':
+      revisitReadTimes();
       break;
     case 'scope':
       openScope();
