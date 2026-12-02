@@ -15,6 +15,8 @@ import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { createHoldout, holdoutRecordIds, reviewHoldout } from './holdout.js';
 import { holdoutEntryHtml, holdoutHtml } from './holdout-view.js';
+import { decodeMissingPage, missingPageConflicts, missingPagePuzzles, missingPageReference } from './missing-page.js';
+import { missingPageEntryHtml, missingPageHtml } from './missing-page-view.js';
 import { createModelShift, decodeModelShift, modelShiftDispositions, modelShiftTickets, reviewModelShift } from './model-shift.js';
 import { modelShiftEntryHtml, modelShiftHtml } from './model-shift-view.js';
 import { decodeOrderTrial, orderTrialCases, orderTrialGoalReached, runOrderTrial } from './order-trial.js';
@@ -192,6 +194,7 @@ const settings = {
   },
   probeCalibration: 'flip-archive-probe-calibration-v1',
   chipDefense: 'flip-archive-chip-defense-v1',
+  missingPage: 'flip-archive-missing-page-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -286,6 +289,8 @@ let probeCalibrationSave = decodeProbeCalibration(stored(settings.probeCalibrati
 let probeCalibrationMode = null;
 const chipDefenseSave = decodeChipDefense(stored(settings.chipDefense));
 let chipDefenseSession = null;
+const missingPageSave = decodeMissingPage(stored(settings.missingPage));
+let missingPageSession = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
@@ -324,6 +329,7 @@ const chipDefenseProgress = () => {
   if (chipDefenseMapIds.every((id) => chipDefenseSave.filed[id] !== null)) return 'complete';
   return chipDefenseMapIds.some((id) => chipDefenseSave.drafts[id] || chipDefenseSave.filed[id]) ? 'draft' : 'ready';
 };
+const missingPageProgress = () => missingPageSave.draft ? 'draft' : missingPageSave.completed.length ? 'complete' : 'ready';
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -485,6 +491,7 @@ function archiveHtml() {
     ...(probeCalibrationUnlocked() && { probeCalibration: probeCalibrationProgress() }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
+      missingPage: missingPageProgress(),
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
       ...(matrixSavedPrediction !== null && { pairedReview: pairedReviewRecord ? 'complete' : 'ready' }),
       conflict: conflictFiled ? 'complete' : 'ready',
@@ -562,6 +569,7 @@ function archiveHtml() {
         <span class="file-copy"><small ${reviewDrafts[index] ? 'class="file-draft"' : ''}>${t(reviewDrafts[index] ? 'draftReady' : reviewed.has(sample.id) ? 'verified' : 'ready')}</small><strong>${text(sample.title)}</strong></span>
         <span class="file-arrow" aria-hidden="true">↗</span>
       </button>`).join('')}</div>
+    ${missingPageEntryHtml(missingPageProgress(), lang)}
     <button class="file final-entry" id="final-entry" type="button" data-action="final-test" aria-describedby="final-record-summary">
       <span class="file-copy"><strong>${t(finalDraft ? 'finalResume' : 'finalTest')}</strong><small ${finalDraft ? 'class="file-draft"' : ''}>${finalDraft ? finalDraftMessage(finalDraft.predictions) : t('finalEntry')}</small></span>
       <span class="file-arrow" aria-hidden="true">↗</span>
@@ -902,7 +910,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (chipDefenseSession) game.innerHTML = chipDefenseHtml(chipDefenseSession, chipDefenseSave, lang);
+  if (missingPageSession) game.innerHTML = missingPageHtml(missingPageSession, missingPageSave, lang);
+  else if (chipDefenseSession) game.innerHTML = chipDefenseHtml(chipDefenseSession, chipDefenseSave, lang);
   else if (probeCalibrationMode) {
     const { draft, filed } = probeCalibrationSave;
     const activeDraft = probeCalibrationMode === 'work' ? draft ?? createProbeCalibration() : draft;
@@ -946,6 +955,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#order-trial-entry', '#order-trial-result', '#order-trial-evidence', '#order-trial-outcome',
       '#probe-calibration-entry', '#probe-calibration-evidence', '#probe-calibration-outcome',
       '#chip-defense-entry', '#chip-defense-results', '#chip-defense-outcome',
+      '#missing-page-entry', '#missing-page-feedback', '#missing-page-outcome',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1610,6 +1620,77 @@ function showChipDefense(mode) {
   render({ focus: mode === 'saved' ? '#chip-defense-outcome' : chipDefenseCellSelector(chipDefenseSession.cursor), top: mode === 'work' });
 }
 
+function newMissingPageDraft(puzzleId) {
+  return { puzzleId, picks: missingPageReference.map(() => null) };
+}
+
+function showMissingPage(draft, filed = false) {
+  missingPageSession = { ...draft, checked: false, filed, swap: null };
+  render({ focus: filed ? '#missing-page-outcome' : 'h1', top: !filed });
+}
+
+function showSavedMissingPage() {
+  const puzzle = missingPagePuzzles.find(({ id }) => id === missingPageSave.completed.at(-1));
+  if (puzzle) showMissingPage({ puzzleId: puzzle.id, picks: puzzle.answer }, true);
+}
+
+function openMissingPage() {
+  if (completed !== cases.length) return;
+  if (missingPageSave.completed.length && !missingPageSave.draft) showSavedMissingPage();
+  else showMissingPage(missingPageSave.draft ?? newMissingPageDraft(missingPagePuzzles[0].id));
+}
+
+function saveMissingPageDraft(draft) {
+  missingPageSave.draft = draft;
+  save(settings.missingPage, JSON.stringify(missingPageSave));
+}
+
+function assignMissingPage(row, value) {
+  const state = missingPageSession;
+  if (!state || state.filed || !Object.hasOwn(state.picks, row)) return;
+  const pick = value || null;
+  if (pick !== null && !missingPageReference.some(({ id }) => id === pick)) return;
+  const picks = [...state.picks];
+  const from = pick !== null ? picks.indexOf(pick) : -1;
+  if (from !== -1 && from !== row) picks[from] = picks[row];
+  picks[row] = pick;
+  state.picks = picks;
+  state.swap = from !== -1 && from !== row ? { from, to: row } : null;
+  state.checked = false;
+  saveMissingPageDraft({ puzzleId: state.puzzleId, picks });
+  render({ focus: `select[data-missing-page-row="${row}"]` });
+}
+
+function submitMissingPage() {
+  const state = missingPageSession;
+  if (!state || state.filed || state.picks.includes(null)) return;
+  state.checked = true;
+  state.swap = null;
+  if (missingPageConflicts(state.puzzleId, state.picks).some((columns) => columns.length)) {
+    render({ focus: '#missing-page-feedback' });
+    return;
+  }
+  state.filed = true;
+  missingPageSave.completed = [...missingPageSave.completed.filter((id) => id !== state.puzzleId), state.puzzleId];
+  saveMissingPageDraft(null);
+  play(closeAudio);
+  render({ focus: '#missing-page-outcome' });
+}
+
+function nextMissingPage() {
+  if (!missingPageSession?.filed) return;
+  if (missingPageSave.draft) {
+    showMissingPage(missingPageSave.draft);
+    return;
+  }
+  const current = missingPagePuzzles.findIndex(({ id }) => id === missingPageSession.puzzleId);
+  const puzzle = missingPagePuzzles.find(({ id }) => !missingPageSave.completed.includes(id))
+    ?? missingPagePuzzles[(current + 1) % missingPagePuzzles.length];
+  const draft = newMissingPageDraft(puzzle.id);
+  saveMissingPageDraft(draft);
+  showMissingPage(draft);
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1749,6 +1830,7 @@ function showArchive(reviews = false) {
   orderTrialSession = null;
   probeCalibrationMode = null;
   chipDefenseSession = null;
+  missingPageSession = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1860,6 +1942,10 @@ game.addEventListener('input', (event) => {
 });
 
 game.addEventListener('change', (event) => {
+  if (event.target.matches('select[data-missing-page-row]')) {
+    assignMissingPage(Number(event.target.dataset.missingPageRow), event.target.value);
+    return;
+  }
   const { name, value, dataset } = event.target;
   if (name === 'experiment') {
     selectExperiment(value);
@@ -1985,7 +2071,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2404,6 +2490,22 @@ document.addEventListener('click', (event) => {
       break;
     case 'chip-defense-saved':
       showChipDefense('saved');
+      break;
+    case 'missing-page-open':
+      openMissingPage();
+      break;
+    case 'missing-page-back':
+      missingPageSession = null;
+      render({ focus: '#missing-page-entry' });
+      break;
+    case 'missing-page-submit':
+      submitMissingPage();
+      break;
+    case 'missing-page-next':
+      nextMissingPage();
+      break;
+    case 'missing-page-saved':
+      showSavedMissingPage();
       break;
     case 'scope':
       openScope();
