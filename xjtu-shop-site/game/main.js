@@ -2,7 +2,7 @@ import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { createArchiveHearing, reviewArchiveHearing } from './archive-hearing.js';
 import { archiveHearingEntryHtml, archiveHearingHtml, syncHearingPreview } from './archive-hearing-view.js';
-import { archiveIndexHtml } from './archive-index.js';
+import { archiveIndexHtml, nextArchiveStage } from './archive-index.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
@@ -46,6 +46,7 @@ const copy = {
     mute: '关闭音效', unmute: '开启音效', soundOn: '有声', soundOff: '静音',
     category: 'DRAM 实验推理', story: '一格内存从 1 变成了 0。你有两次实验机会，找出它为什么翻转。',
     start: '调查第一案', resume: '继续调查', resumeReview: '继续复核',
+    routes: '查看档案路线', openActivity: (title) => `进入${title}`, resumeActivity: (title) => `继续${title}`,
     draftReady: '有未完记录', testsRun: '已做实验',
     learn: '认识存储格', archive: '案件档案', closedCount: '已结案', closed: '已结案',
     locked: '待解锁', ready: '可调查', case: '案件',
@@ -102,6 +103,7 @@ const copy = {
     mute: 'Mute sound', unmute: 'Turn sound on', soundOn: 'Sound on', soundOff: 'Muted',
     category: 'A DRAM MYSTERY', story: 'One memory cell went from 1 to 0. You have two tests to find out why.',
     start: 'Investigate case one', resume: 'Resume investigation', resumeReview: 'Resume review',
+    routes: 'View archive routes', openActivity: (title) => `Open ${title}`, resumeActivity: (title) => `Resume ${title}`,
     draftReady: 'In progress', testsRun: 'Tests run',
     learn: 'Meet the memory cell', archive: 'Case files', closedCount: 'closed', closed: 'Closed',
     locked: 'Locked', ready: 'Ready', case: 'Case',
@@ -243,6 +245,7 @@ let modelShiftSaved = decodeModelShift(stored(settings.modelShift));
 let modelShiftAttempt = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
+let archiveFutureExpanded = new Set();
 let observer;
 const testAudio = new Audio(experimentSound);
 const closeAudio = new Audio(closedSound);
@@ -430,10 +433,17 @@ function archiveHtml() {
     ...caseDrafts.map((draft, index) => ({ draft, index, action: 'open', title: cases[index].title })),
     ...reviewDrafts.map((draft, index) => ({ draft, index, action: 'recheck', title: rechecks[index].title })),
   ].filter(({ draft }) => draft).sort((a, b) => b.draft.updated - a.draft.updated)[0];
-  let heading = allDone ? 'tryRechecks' : completed ? 'resume' : 'start';
-  const primaryAction = activeDraft?.action ?? (allDone ? 'review-list' : 'open');
-  const primaryIndex = activeDraft?.index ?? completed;
-  if (activeDraft) heading = primaryAction === 'recheck' ? 'resumeReview' : 'resume';
+  const draftSection = activeDraft ? (activeDraft.action === 'recheck' ? 'rechecks' : 'cases') : null;
+  if (draftSection) indexProgress[draftSection] = 'draft';
+  const nextStage = nextArchiveStage(indexProgress, draftSection);
+  const activity = allDone && !activeDraft ? nextStage : null;
+  const nextReview = activity?.key === 'rechecks' ? rechecks.findIndex(({ id }) => !reviewed.has(id)) : -1;
+  const activityAction = nextReview >= 0 ? 'recheck' : activity?.action;
+  const primaryAction = activeDraft?.action ?? activityAction ?? (allDone ? 'review-list' : 'open');
+  const primaryIndex = activeDraft?.index ?? (nextReview >= 0 ? nextReview : completed);
+  const heading = activeDraft ? (primaryAction === 'recheck' ? 'resumeReview' : 'resume')
+    : allDone ? 'tryRechecks' : completed ? 'resume' : 'start';
+  const coverLabel = activity ? t(indexProgress[activity.key] === 'draft' ? 'resumeActivity' : 'openActivity')(text(activity)) : t(heading);
   const destination = activeDraft?.title ?? (completed && !allDone ? cases[completed].title : null);
 
   return `<section class="cover" style="--cover-image:url('${cover}')">
@@ -443,15 +453,16 @@ function archiveHtml() {
       <p>${t('story')}</p>
       <div class="cover-actions">
         <div>
-          <button class="button primary" type="button" data-action="${primaryAction}" data-value="${primaryIndex}" ${destination ? 'aria-describedby="cover-destination"' : ''}>${t(heading)} <span aria-hidden="true">↗</span></button>
+          <button class="button primary" type="button" data-action="${primaryAction}" data-value="${primaryIndex}" ${destination ? 'aria-describedby="cover-destination"' : ''}>${coverLabel} <span aria-hidden="true">↗</span></button>
           ${destination ? `<p class="cover-destination" id="cover-destination"><strong>${text(destination)}</strong>
             ${activeDraft ? `<span>${t('testsRun')} ${activeDraft.draft.records.length} / 2</span>` : ''}</p>` : ''}
         </div>
         <button class="button ghost" type="button" data-action="scope">${t('learn')}</button>
+        <a class="button ghost cover-route-link" href="#archive-index-label" data-archive-jump>${t('routes')}</a>
       </div>
     </div>
   </section>
-  ${archiveIndexHtml(indexProgress, lang)}
+  ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded)}
   <section class="archive" aria-labelledby="archive-title">
     <div class="section-title"><h2 id="archive-title" tabindex="-1">${t('archive')}</h2><span>${completed} / ${cases.length} ${t('closedCount')}</span></div>
     <div class="files">${cases.map((entry, index) => `
@@ -808,6 +819,10 @@ function applyPreferences() {
 
 function render({ focus, top = false, animate = false } = {}) {
   applyPreferences();
+  const visibleRoutes = game.querySelector('.archive-index');
+  if (visibleRoutes) {
+    archiveFutureExpanded = new Set(Array.from(visibleRoutes.querySelectorAll('details[open]'), ({ dataset }) => dataset.archiveFuture));
+  }
   const visibleHistory = game.querySelector('.weekly-history');
   if (visibleHistory) weeklyHistoryOpen = visibleHistory.open;
   const visibleNotebook = game.querySelector('#review-notebook');

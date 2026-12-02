@@ -1,39 +1,98 @@
-const sections = [
-  { key: 'cases', href: '#archive-title', zh: '案件档案', en: 'Case files' },
-  { key: 'practice', href: '#read-practice-entry', zh: '读数练习', en: 'Read time practice' },
-  { key: 'schedule', href: '#schedule-entry', zh: '读数排程', en: 'Reading schedule' },
-  { key: 'waveAlignment', href: '#wave-alignment-entry', zh: '波形对齐台', en: 'Wave alignment' },
-  { key: 'repeatTrials', href: '#repeat-trials-entry', zh: '重复试验', en: 'Repeat trials' },
-  { key: 'readContrast', href: '#read-contrast-entry', zh: '读时对照', en: 'Read-time comparison' },
-  { key: 'archiveHearing', href: '#archive-hearing-entry', zh: '档案听证', en: 'Archive hearing' },
-  { key: 'modelShift', href: '#model-shift-entry', zh: '模型值班', en: 'Model triage' },
-  { key: 'handoff', href: '#handoff-title', zh: '结案交接', en: 'Case handoff' },
-  { key: 'matrix', href: '#condition-entry', zh: '条件对照表', en: 'Condition grid' },
-  { key: 'pairedReview', href: '#paired-review-entry', zh: '配对复核', en: 'Paired review' },
-  { key: 'conflict', href: '#conflict-entry', zh: '复测冲突', en: 'Conflicting readings' },
-  { key: 'rechecks', href: '#rechecks-title', zh: '盲样复核', en: 'Blind review' },
-  { key: 'final', href: '#final-entry', zh: '最后一测', en: 'Final test' },
-  { key: 'weekly', href: '#weekly-entry', zh: '本周双样本', en: 'Weekly samples' },
+const groups = [
+  {
+    id: 'investigation', zh: '主线调查', en: 'Case investigation', stages: [
+      { key: 'cases', href: '#archive-title', zh: '案件档案', en: 'Case files' },
+    ],
+  },
+  {
+    id: 'evidence', zh: '证据工作台', en: 'Evidence workbench', stages: [
+      { key: 'practice', href: '#read-practice-entry', action: 'practice-open', gate: 'secondCase', zh: '读数练习', en: 'Read time practice' },
+      { key: 'schedule', href: '#schedule-entry', action: 'schedule-open', after: 'practice', zh: '读数排程', en: 'Reading schedule' },
+      { key: 'waveAlignment', href: '#wave-alignment-entry', action: 'wave-open', after: 'schedule', zh: '波形对齐台', en: 'Wave alignment' },
+      { key: 'repeatTrials', href: '#repeat-trials-entry', action: 'repeat-trials-open', after: 'waveAlignment', zh: '重复试验', en: 'Repeat trials' },
+      { key: 'readContrast', href: '#read-contrast-entry', action: 'read-contrast-open', after: 'repeatTrials', zh: '读时对照', en: 'Read-time comparison' },
+      { key: 'archiveHearing', href: '#archive-hearing-entry', action: 'archive-hearing-open', after: 'readContrast', zh: '档案听证', en: 'Archive hearing' },
+      { key: 'modelShift', href: '#model-shift-entry', action: 'model-shift-open', after: 'archiveHearing', zh: '模型值班', en: 'Model triage' },
+    ],
+  },
+  {
+    id: 'verification', zh: '复核与交接', en: 'Verification and handoff', stages: [
+      { key: 'handoff', href: '#handoff-title', action: 'handoff', gate: 'allCases', zh: '结案交接', en: 'Case handoff' },
+      { key: 'matrix', href: '#condition-entry', action: 'matrix-open', gate: 'allCases', zh: '条件对照表', en: 'Condition grid' },
+      { key: 'pairedReview', href: '#paired-review-entry', action: 'pair-open', after: 'matrix', zh: '配对复核', en: 'Paired review' },
+      { key: 'conflict', href: '#conflict-entry', action: 'conflict-open', gate: 'allCases', zh: '复测冲突', en: 'Conflicting readings' },
+    ],
+  },
+  {
+    id: 'challenges', zh: '盲样与周挑战', en: 'Blind and weekly challenges', stages: [
+      { key: 'rechecks', href: '#rechecks-title', action: 'review-list', gate: 'allCases', zh: '盲样复核', en: 'Blind review' },
+      { key: 'final', href: '#final-entry', action: 'final-test', gate: 'allCases', zh: '最后一测', en: 'Final test' },
+      { key: 'weekly', href: '#weekly-entry', action: 'weekly-open', gate: 'allReviews', zh: '本周双样本', en: 'Weekly samples' },
+    ],
+  },
 ];
 
+const stages = groups.flatMap((group) => group.stages);
+const stageByKey = Object.fromEntries(stages.map((stage) => [stage.key, stage]));
+
 const copy = {
-  zh: { title: '档案索引', next: '下一步' },
-  en: { title: 'Archive index', next: 'Next' },
+  zh: {
+    title: '档案路线', next: '下一步', resume: '续玩', draft: '有草稿', complete: '已完成',
+    secondCase: '第二案结案后开放', allCases: '三案结案后开放', allReviews: '复核三份盲样后开放',
+    after: (name) => `完成「${name}」后开放`,
+    future: (count) => `其余 ${count} 个待解锁关卡`,
+  },
+  en: {
+    title: 'Archive routes', next: 'Next', resume: 'Resume', draft: 'Draft', complete: 'Complete',
+    secondCase: 'Opens after case two', allCases: 'Opens after all three cases', allReviews: 'Opens after reviewing all three samples',
+    after: (name) => `Opens after ${name}`,
+    future: (count) => `${count} more locked activities`,
+  },
 };
 
-export function archiveIndexHtml(progress, lang) {
-  if (!Object.hasOwn(progress, 'practice')) return '';
+export function nextArchiveStage(progress, draftSection) {
+  if (draftSection) return stageByKey[draftSection];
+  if (progress.cases !== 'complete') return stageByKey.cases;
+  return ['weekly', 'final'].map((key) => stageByKey[key]).find(({ key }) => progress[key] === 'draft')
+    ?? stages.find(({ key }) => progress[key] === 'ready');
+}
 
-  const unlocked = sections.filter(({ key }) => Object.hasOwn(progress, key));
-  const next = ['weekly', 'final'].find((key) => Object.hasOwn(progress, key) && progress[key] === 'draft')
-    ?? unlocked.find(({ key }) => key !== 'cases' && progress[key] !== 'complete')?.key;
+function stageHtml(stage, status, next, lang, c) {
+  const { key, href, gate, after } = stage;
+  if (!status) {
+    const prerequisite = gate ? c[gate] : c.after(stageByKey[after][lang]);
+    return `<li data-archive-stage="${key}"><span class="archive-stage archive-stage-locked">
+      <strong>${stage[lang]}</strong><small>${prerequisite}</small>
+    </span></li>`;
+  }
+
+  return `<li data-archive-stage="${key}"><a class="archive-stage" href="${href}" data-archive-jump>
+    <span>${stage[lang]}</span>
+    ${next ? `<span class="archive-index-next">${status === 'draft' ? c.resume : c.next}</span>`
+      : status === 'draft' || status === 'complete' ? `<small class="archive-index-status">${c[status]}</small>` : ''}
+  </a></li>`;
+}
+
+export function archiveIndexHtml(progress, lang, next, expanded) {
   const c = copy[lang];
-
   return `<nav class="archive-index" aria-labelledby="archive-index-label">
-    <span class="archive-index-label" id="archive-index-label">${c.title}</span>
-    <ul class="archive-index-list">
-      ${unlocked.map((section) => `<li><a href="${section.href}" data-archive-jump>${section[lang]}${section.key === next
-        ? ` <span class="archive-index-next">${c.next}</span>` : ''}</a></li>`).join('')}
-    </ul>
+    <div class="archive-index-heading"><h2 class="archive-index-label" id="archive-index-label" tabindex="-1">${c.title}</h2></div>
+    ${groups.map((group) => {
+      const available = group.stages.filter(({ key }) => Object.hasOwn(progress, key));
+      const [upcoming, ...future] = group.stages.filter(({ key }) => !Object.hasOwn(progress, key));
+      return `<section class="archive-index-group" aria-labelledby="archive-route-${group.id}">
+        <h3 id="archive-route-${group.id}">${group[lang]}</h3>
+        <div>
+          <ul class="archive-index-list">
+            ${available.map((stage) => stageHtml(stage, progress[stage.key], stage.key === next?.key, lang, c)).join('')}
+            ${upcoming ? stageHtml(upcoming, null, false, lang, c) : ''}
+          </ul>
+          ${future.length ? `<details class="archive-index-future" data-archive-future="${group.id}"${expanded.has(group.id) ? ' open' : ''}>
+            <summary>${c.future(future.length)}</summary>
+            <ul class="archive-index-list">${future.map((stage) => stageHtml(stage, null, false, lang, c)).join('')}</ul>
+          </details>` : ''}
+        </div>
+      </section>`;
+    }).join('')}
   </nav>`;
 }
