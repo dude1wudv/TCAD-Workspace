@@ -103,6 +103,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
   text-decoration: none;
   overflow-wrap: anywhere;
 }
+.cover .cover-resume-draft { max-inline-size: 100%; overflow-wrap: anywhere; text-align: start; }
 .cover :focus-visible { outline-color: #f9ca89; }
 
 .archive-index {

@@ -68,6 +68,16 @@ export function nextArchiveStage(progress, draftSection) {
     ?? stages.find(({ key, optional }) => !optional && progress[key] === 'ready');
 }
 
+export function secondaryArchiveDraft(progress, primaryAction, resumeValues = {}) {
+  return stages.find(({ key, action }) => {
+    if (!action || action === primaryAction || key === 'rechecks' || !Object.hasOwn(progress, key)) return false;
+    if (!Object.hasOwn(resumeValues, key)) return progress[key] === 'draft';
+
+    const value = resumeValues[key];
+    return typeof value === 'string' && value.length > 0;
+  });
+}
+
 function stageHtml(stage, status, next, lang, c) {
   const { key, href, gate, after } = stage;
   if (!status) {

@@ -2,7 +2,7 @@ import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { createArchiveHearing, reviewArchiveHearing } from './archive-hearing.js';
 import { archiveHearingEntryHtml, archiveHearingHtml, syncHearingPreview } from './archive-hearing-view.js';
-import { archiveIndexHtml, nextArchiveStage } from './archive-index.js';
+import { archiveIndexHtml, nextArchiveStage, secondaryArchiveDraft } from './archive-index.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { chargeChoices, decodeChargeWindow, evaluateChargeWindow } from './charge-window.js';
 import { chargeWindowEntryHtml, chargeWindowHtml } from './charge-window-view.js';
@@ -355,6 +355,8 @@ const orderTrialComplete = () => orderTrialCases.every((caseId) => orderTrialRec
 const probeCalibrationUnlocked = () => orderTrialUnlocked() && orderTrialComplete();
 const probeCalibrationProgress = () => probeCalibrationSave.filed ? 'complete' : probeCalibrationSave.draft ? 'draft' : 'ready';
 const chipDefenseUnlocked = () => completed >= 2;
+const chipDefenseDraftMap = () => chipDefenseMapIds.find((id) => chipDefenseSave.drafts[id] !== null &&
+  (id !== 'coverage' || chipDefenseSave.filed.shared !== null));
 const preservationProgress = () => preservationSave.draft ? 'draft' : preservationSave.filed ? 'complete' : 'ready';
 const chipDefenseProgress = () => {
   if (chipDefenseMapIds.every((id) => chipDefenseSave.filed[id] !== null)) return 'complete';
@@ -550,6 +552,11 @@ function archiveHtml() {
   const nextReview = activity?.key === 'rechecks' ? rechecks.findIndex(({ id }) => !reviewed.has(id)) : -1;
   const activityAction = nextReview >= 0 ? 'recheck' : activity?.action;
   const primaryAction = activeDraft?.action ?? activityAction ?? (allDone ? 'review-list' : 'open');
+  const resumeValues = {
+    chipDefense: chipDefenseDraftMap(),
+    probeCalibration: probeCalibrationSave.draft ? 'draft' : null,
+  };
+  const resumeStage = secondaryArchiveDraft(indexProgress, primaryAction, resumeValues);
   const primaryIndex = activeDraft?.index ?? (nextReview >= 0 ? nextReview : completed);
   const heading = activeDraft ? (primaryAction === 'recheck' ? 'resumeReview' : 'resume')
     : allDone ? 'tryRechecks' : completed ? 'resume' : 'start';
@@ -567,6 +574,7 @@ function archiveHtml() {
           ${destination ? `<p class="cover-destination" id="cover-destination"><strong>${text(destination)}</strong>
             ${activeDraft ? `<span>${t('testsRun')} ${activeDraft.draft.records.length} / 2</span>` : ''}</p>` : ''}
         </div>
+        ${resumeStage ? `<button class="button ghost cover-resume-draft" type="button" data-action="${resumeStage.action}" data-value="${resumeValues[resumeStage.key] ?? ''}">${t('resumeActivity')(text(resumeStage))} <span aria-hidden="true">↗</span></button>` : ''}
         <button class="button ghost" type="button" data-action="scope">${t('learn')}</button>
         <a class="button ghost cover-route-link" href="#archive-index-label" data-archive-jump>${t('routes')}</a>
       </div>
@@ -1642,10 +1650,11 @@ function createChipDefenseSession(mapId, mode = 'resume') {
   };
 }
 
-function openChipDefense() {
+function openChipDefense(resumeMap) {
   if (!chipDefenseUnlocked()) return;
-  const mapId = chipDefenseMapIds.find((id) => chipDefenseSave.filed[id] === null)
-    ?? chipDefenseMapIds.find((id) => chipDefenseSave.drafts[id] !== null) ?? chipDefenseMapIds[0];
+  const draftMap = chipDefenseDraftMap();
+  const mapId = (resumeMap === draftMap ? draftMap : null)
+    ?? chipDefenseMapIds.find((id) => chipDefenseSave.filed[id] === null) ?? draftMap ?? chipDefenseMapIds[0];
   chipDefenseSession = createChipDefenseSession(mapId);
   render({ focus: 'h1', top: true });
 }
@@ -2903,7 +2912,7 @@ document.addEventListener('click', (event) => {
       showProbeCalibration('filed');
       break;
     case 'chip-defense-open':
-      openChipDefense();
+      openChipDefense(value);
       break;
     case 'preservation-open':
       openPreservation();
