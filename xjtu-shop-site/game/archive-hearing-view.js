@@ -25,7 +25,7 @@ const copy = {
     pair: (near, far) => `近端 ${near} / 远端 ${far}`,
     atTime: (time, pair) => `时刻 ${time} 读到 ${pair}。`,
     noCitation: '还没有引用任何读点。',
-    file: '送审并归档', restart: '重新练习', filed: '报告已归档',
+    file: '送审并归档', restart: '重新练习', filed: '报告已归档', next: '进入模型值班',
     filedNote: '报告覆盖这批教学记录的试验条件及引用读点。',
     localClock: '甲乙的命中时刻分属两套本地时钟。用各自的命中时刻归零，再比较读时。',
     wrongLocation: ({ id }) => `记录 ${id} 用的是远端命中。近端试验的统计要移出这条记录。`,
@@ -58,7 +58,7 @@ const copy = {
     pair: (near, far) => `Near ${near} / far ${far}`,
     atTime: (time, pair) => `Time ${time} read ${pair}.`,
     noCitation: 'No read times are cited yet.',
-    file: 'Review and file', restart: 'Start again', filed: 'Report filed',
+    file: 'Review and file', restart: 'Start again', filed: 'Report filed', next: 'Continue to model triage',
     filedNote: 'This report covers the cited read times and conditions in these teaching records.',
     localClock: 'The two records show different hit times on their local clocks. Set time zero at each hit to compare the read times.',
     wrongLocation: ({ id }) => `Record ${id} used a far hit. Remove it from the near-hit count.`,
@@ -157,7 +157,8 @@ export function archiveHearingHtml(state, lang) {
         <p>${c.filedNote}</p>
       </div>` : ''}
       <div class="hearing-actions">
-        ${state.filed ? `<button class="button ghost" type="button" data-action="archive-hearing-restart">${c.restart}</button>`
+        ${state.filed ? `<button class="button primary" type="button" data-action="model-shift-open">${c.next} <span aria-hidden="true">↗</span></button>
+          <button class="button ghost" type="button" data-action="archive-hearing-restart">${c.restart}</button>`
           : `<button class="button primary" type="button" data-action="archive-hearing-file">${c.file}</button>`}
       </div>
     </div>

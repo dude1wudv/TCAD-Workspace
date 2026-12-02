@@ -6,6 +6,7 @@ const sections = [
   { key: 'repeatTrials', href: '#repeat-trials-entry', zh: '重复试验', en: 'Repeat trials' },
   { key: 'readContrast', href: '#read-contrast-entry', zh: '读时对照', en: 'Read-time comparison' },
   { key: 'archiveHearing', href: '#archive-hearing-entry', zh: '档案听证', en: 'Archive hearing' },
+  { key: 'modelShift', href: '#model-shift-entry', zh: '模型值班', en: 'Model triage' },
   { key: 'handoff', href: '#handoff-title', zh: '结案交接', en: 'Case handoff' },
   { key: 'matrix', href: '#condition-entry', zh: '条件对照表', en: 'Condition grid' },
   { key: 'pairedReview', href: '#paired-review-entry', zh: '配对复核', en: 'Paired review' },

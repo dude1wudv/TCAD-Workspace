@@ -9,6 +9,8 @@ import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } fr
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
+import { createModelShift, decodeModelShift, modelShiftDispositions, modelShiftTickets, reviewModelShift } from './model-shift.js';
+import { modelShiftEntryHtml, modelShiftHtml } from './model-shift-view.js';
 import { isLocationPair, pairCandidates, pairFindingFor, pairFindings } from './paired-review.js';
 import { pairedReviewEntryHtml, pairedReviewHtml } from './paired-review-view.js';
 import { canFileReadContrast, canRunReadContrast, decodeReadContrast, evaluateReadContrast } from './read-contrast.js';
@@ -160,6 +162,7 @@ const settings = {
   repeatTrials: 'flip-archive-repeat-trials-v1',
   readContrast: 'flip-archive-read-contrast-v1',
   archiveHearing: 'flip-archive-hearing-v1',
+  modelShift: 'flip-archive-model-shift-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -236,6 +239,8 @@ let readContrastSaved = decodeReadContrast(stored(settings.readContrast));
 let readContrastAttempt = null;
 let archiveHearingFiled = stored(settings.archiveHearing) === '1';
 let archiveHearingAttempt = null;
+let modelShiftSaved = decodeModelShift(stored(settings.modelShift));
+let modelShiftAttempt = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let observer;
@@ -256,6 +261,7 @@ const waveUnlocked = () => scheduleUnlocked() && scheduleRecord !== null;
 const repeatTrialsUnlocked = () => waveUnlocked() && waveFiled;
 const readContrastUnlocked = () => repeatTrialsUnlocked() && repeatTrialsFiled;
 const archiveHearingUnlocked = () => readContrastUnlocked() && readContrastSaved !== null;
+const modelShiftUnlocked = () => archiveHearingUnlocked() && archiveHearingFiled;
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -407,6 +413,7 @@ function archiveHtml() {
     ...(repeatTrialsUnlocked() && { repeatTrials: repeatTrialsFiled ? 'complete' : 'ready' }),
     ...(readContrastUnlocked() && { readContrast: readContrastSaved ? 'complete' : 'ready' }),
     ...(archiveHearingUnlocked() && { archiveHearing: archiveHearingFiled ? 'complete' : 'ready' }),
+    ...(modelShiftUnlocked() && { modelShift: modelShiftSaved ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -460,6 +467,7 @@ function archiveHtml() {
     ${repeatTrialsUnlocked() ? repeatTrialsEntryHtml(repeatTrialsFiled, lang) : ''}
     ${readContrastUnlocked() ? readContrastEntryHtml(Boolean(readContrastSaved), lang) : ''}
     ${archiveHearingUnlocked() ? archiveHearingEntryHtml(archiveHearingFiled, lang) : ''}
+    ${modelShiftUnlocked() ? modelShiftEntryHtml(Boolean(modelShiftSaved), lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -806,7 +814,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (archiveHearingAttempt) game.innerHTML = archiveHearingHtml(archiveHearingAttempt, lang);
+  if (modelShiftAttempt) game.innerHTML = modelShiftHtml(modelShiftAttempt, lang);
+  else if (archiveHearingAttempt) game.innerHTML = archiveHearingHtml(archiveHearingAttempt, lang);
   else if (readContrastAttempt) game.innerHTML = readContrastHtml(readContrastAttempt, lang);
   else if (repeatTrialsAttempt) game.innerHTML = repeatTrialsHtml(repeatTrialsAttempt, lang);
   else if (waveAttempt) game.innerHTML = waveAlignmentHtml(waveAttempt, lang);
@@ -830,6 +839,8 @@ function render({ focus, top = false, animate = false } = {}) {
       '#repeat-trials-entry', '#repeat-trials-outcome', '[name="repeat-trials-condition"]', '[name="repeat-trials-record"][value="F"]',
       '#read-contrast-entry', '#read-contrast-outcome', '#read-contrast-record-0', '#read-contrast-record-1', '[name="read-contrast-first"]',
       '#archive-hearing-entry', '#archive-hearing-outcome', '#hearing-clock-error', '#hearing-trial-error', '#hearing-scope-error',
+      '#model-shift-entry', '#model-shift-error', '#model-shift-outcome',
+      '#model-shift-observed-A', '#model-shift-observed-B', '#model-shift-observed-C',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1097,6 +1108,37 @@ function fileArchiveHearing() {
   render({ focus: '#archive-hearing-outcome' });
 }
 
+function openModelShift(restart = false) {
+  if (!modelShiftUnlocked()) return;
+  archiveHearingAttempt = null;
+  modelShiftAttempt = createModelShift(restart ? null : modelShiftSaved);
+  render({ focus: 'h1', top: true });
+}
+
+function runModelShift(id) {
+  const state = modelShiftAttempt;
+  if (!state || state.filed || state.retest || !modelShiftTickets.some((ticket) => ticket.id === id)) return;
+  state.retest = id;
+  state.error = null;
+  play(testAudio);
+  render({ focus: `#model-shift-observed-${id}` });
+}
+
+function fileModelShift() {
+  const state = modelShiftAttempt;
+  if (!state || state.filed) return;
+  state.error = reviewModelShift(state);
+  if (state.error) {
+    render({ focus: '#model-shift-error' });
+    return;
+  }
+  state.filed = true;
+  modelShiftSaved = state.retest;
+  save(settings.modelShift, modelShiftSaved);
+  play(closeAudio);
+  render({ focus: '#model-shift-outcome' });
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1228,6 +1270,7 @@ function showArchive(reviews = false) {
   repeatTrialsAttempt = null;
   readContrastAttempt = null;
   archiveHearingAttempt = null;
+  modelShiftAttempt = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1376,6 +1419,11 @@ game.addEventListener('change', (event) => {
     game.querySelector('[data-action="read-contrast-run"]').disabled = !canRunReadContrast(state);
   } else if (name === 'hearing-clock' || name === 'hearing-trial' || name === 'hearing-citation') {
     changeArchiveHearing(event.target);
+  } else if (name === 'model-shift-disposition' && modelShiftAttempt && !modelShiftAttempt.filed) {
+    if (!modelShiftDispositions.includes(value)) return;
+    modelShiftAttempt.dispositions[dataset.ticket] = value;
+    modelShiftAttempt.error = null;
+    game.querySelector('#model-shift-error')?.remove();
   } else if (name === 'weekly-condition') {
     weeklyAttempt.selected = value;
     updateWeeklyDraft();
@@ -1439,7 +1487,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1706,6 +1754,22 @@ document.addEventListener('click', (event) => {
       break;
     case 'archive-hearing-restart':
       openArchiveHearing(true);
+      break;
+    case 'model-shift-open':
+      openModelShift();
+      break;
+    case 'model-shift-back':
+      modelShiftAttempt = null;
+      render({ focus: '#model-shift-entry' });
+      break;
+    case 'model-shift-run':
+      runModelShift(value);
+      break;
+    case 'model-shift-file':
+      fileModelShift();
+      break;
+    case 'model-shift-restart':
+      openModelShift(true);
       break;
     case 'scope':
       openScope();

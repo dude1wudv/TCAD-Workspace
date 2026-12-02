@@ -142,7 +142,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
   font-size: .73rem;
   font-weight: 650;
 }
-:is(#archive-title, #read-practice-entry, #schedule-entry, #wave-alignment-entry, #repeat-trials-entry, #read-contrast-entry, #archive-hearing-entry, #handoff-title, #condition-entry, #paired-review-entry, #conflict-entry, #rechecks-title, #final-entry, #weekly-entry) {
+:is(#archive-title, #read-practice-entry, #schedule-entry, #wave-alignment-entry, #repeat-trials-entry, #read-contrast-entry, #archive-hearing-entry, #model-shift-entry, #handoff-title, #condition-entry, #paired-review-entry, #conflict-entry, #rechecks-title, #final-entry, #weekly-entry) {
   scroll-margin-block-start: 16px;
 }
 .archive { margin-block: 33px 6px; }
@@ -166,18 +166,19 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .rechecks > p { max-width: 62ch; margin: -2px 0 14px; color: var(--muted); font-size: .88rem; }
 .rechecks .files { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .final-entry, .archive .weekly-entry { width: 100%; min-height: 68px; border-block-end: 1px solid var(--line); }
-.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry), .file.condition-entry, .file.paired-review-entry, .file.conflict-entry {
+.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry), .file.condition-entry, .file.paired-review-entry, .file.conflict-entry {
   inline-size: 100%;
   min-block-size: 56px;
   border-block: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry) { border-inline-end: 0; }
+.archive :is(.read-practice-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry) { border-inline-end: 0; }
 .archive .read-practice-entry + .schedule-entry,
 .archive .schedule-entry + .wave-alignment-entry,
 .archive .wave-alignment-entry + .repeat-trials-entry,
 .archive .repeat-trials-entry + .read-contrast-entry,
-.archive .read-contrast-entry + .archive-hearing-entry { border-block-start: 0; }
+.archive .read-contrast-entry + .archive-hearing-entry,
+.archive .archive-hearing-entry + .model-shift-entry { border-block-start: 0; }
 .file.condition-entry, .file.paired-review-entry, .file.conflict-entry { margin-block-start: 12px; border-inline-end: 0; }
 :is(.file.condition-entry, .file.paired-review-entry) + :is(.file.paired-review-entry, .file.conflict-entry) {
   margin-block-start: 0;
@@ -213,7 +214,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .readout small { color: var(--muted); margin-inline-start: auto; }
 .readout b, .record-meta b { color: var(--ink); font: 700 1.12rem var(--mono); margin-inline-start: 3px; }
 .readout [data-bit="0"], .record-meta [data-bit="0"] { color: var(--accent); }
-.budget { flex-shrink: 0; padding: 4px 9px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.budget, .model-shift-budget { flex-shrink: 0; padding: 4px 9px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: .82rem; font-variant-numeric: tabular-nums; }
 .options, .repeat-trials-fieldset, .hearing-options { display: grid; gap: 7px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .option, .repeat-trials-option, .repeat-trials-record, .hearing-option { display: flex; align-items: center; gap: 11px; padding: 10px 11px; min-height: 49px; border: 1px solid var(--line); border-radius: 5px; font-size: .89rem; cursor: pointer; }
 :is(.option, .repeat-trials-option, .repeat-trials-record, .hearing-option):has(input:enabled):hover,
@@ -298,7 +299,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
   overflow-wrap: anywhere;
 }
 .review-prediction > label { display: block; margin-block-end: 6px; }
-#review-prediction, .read-contrast-plan select {
+#review-prediction, .read-contrast-plan select, .model-shift-ticket-controls select {
   display: block;
   inline-size: min(100%, 20rem);
   min-inline-size: 0;
@@ -389,7 +390,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
   padding-block: 8px;
   font-size: .87rem;
 }
-.weekly-grid, .read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout {
+.weekly-grid, .read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout, .model-shift-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
   gap: 16px;
@@ -464,11 +465,11 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 }
 .weekly-replay-bit { font: 650 .95rem var(--mono); }
 
-.read-practice, .conflict, .condition-grid, .paired-review, .reading-schedule, .wave-alignment, .repeat-trials, .read-contrast, .archive-hearing { overflow-wrap: anywhere; }
-:is(.read-practice, .conflict, .condition-grid, .paired-review, .reading-schedule, .wave-alignment, .repeat-trials, .read-contrast, .archive-hearing) .lab-navigation { align-items: center; flex-wrap: wrap; gap: 4px 12px; }
-:is(.read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout) > .panel { display: grid; gap: 10px; }
-:is(.read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout) > .panel > .panel-heading,
-:is(.read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout) .decision { margin-block-end: 0; }
+.read-practice, .conflict, .condition-grid, .paired-review, .reading-schedule, .wave-alignment, .repeat-trials, .read-contrast, .archive-hearing, .model-shift { overflow-wrap: anywhere; }
+:is(.read-practice, .conflict, .condition-grid, .paired-review, .reading-schedule, .wave-alignment, .repeat-trials, .read-contrast, .archive-hearing, .model-shift) .lab-navigation { align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+:is(.read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout, .model-shift-layout) > .panel { display: grid; gap: 10px; }
+:is(.read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout, .model-shift-layout) > .panel > .panel-heading,
+:is(.read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout, .model-shift-layout) .decision { margin-block-end: 0; }
 .read-practice-evidence > p, .read-practice-grid > .panel > p:not(.decision) {
   color: var(--muted);
   font-size: .84rem;
@@ -559,12 +560,12 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 }
 .read-practice-bit { font: 700 1.6rem/1 var(--mono); }
 .read-practice-bit[data-bit="0"] { color: var(--accent); }
-.read-practice-actions, .conflict-actions, .condition-actions, .condition-compare-controls, .pair-actions, .repeat-trials-actions, .read-contrast-actions, .hearing-actions {
+.read-practice-actions, .conflict-actions, .condition-actions, .condition-compare-controls, .pair-actions, .repeat-trials-actions, .read-contrast-actions, .hearing-actions, .model-shift-actions, .model-shift-ticket-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-:is(.read-practice-actions, .conflict-actions, .condition-actions, .condition-compare-controls, .pair-actions, .repeat-trials-actions, .read-contrast-actions, .hearing-actions) .button {
+:is(.read-practice-actions, .conflict-actions, .condition-actions, .condition-compare-controls, .pair-actions, .repeat-trials-actions, .read-contrast-actions, .hearing-actions, .model-shift-actions, .model-shift-ticket-controls) .button {
   min-inline-size: 44px;
   max-inline-size: 100%;
 }
@@ -576,7 +577,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
   color: var(--muted);
   font-size: .84rem;
 }
-.conflict-records, .pair-ledger, .read-contrast-records, .hearing-wave-records {
+.conflict-records, .pair-ledger, .read-contrast-records, .hearing-wave-records, .model-shift-ledger {
   margin: 0;
   padding: 0;
   border-block-start: 1px solid var(--line);
@@ -664,7 +665,8 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .pair-reading[data-bit="0"] { color: var(--accent); }
 .pair-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .pair-step > h3 { font-size: .92rem; }
-.pair-actions .button, .repeat-trials-actions .button, .read-contrast-actions .button, .hearing-actions .button { text-align: center; white-space: normal; }
+.pair-actions .button, .repeat-trials-actions .button, .read-contrast-actions .button, .hearing-actions .button,
+:is(.model-shift-actions, .model-shift-ticket-controls) .button { text-align: center; white-space: normal; }
 
 .repeat-trials-fieldset > legend, .hearing-options > legend { max-inline-size: 100%; padding: 0; margin-block-end: 7px; font-weight: 700; }
 .repeat-trials-brief legend { font-size: .89rem; }
@@ -687,7 +689,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 
 .read-contrast-plan { display: grid; gap: 8px; }
 .read-contrast-plan > label { display: grid; gap: 4px; }
-.read-contrast-plan > label > span { font-size: .87rem; font-weight: 650; }
+.read-contrast-plan > label > span, .model-shift-ticket-controls > label > span { font-size: .87rem; font-weight: 650; }
 .read-contrast-plan select { inline-size: 100%; }
 .read-contrast-record {
   display: grid;
@@ -738,6 +740,42 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .hearing-preview p { font-size: .87rem; }
 .archive-hearing .decision { margin-block-end: 0; }
 .hearing-preview > .decision { margin-block-start: 8px; }
+
+.model-shift-rules {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 1.15rem;
+  font-size: .87rem;
+}
+.model-shift-budget { justify-self: start; }
+.model-shift-ticket {
+  display: grid;
+  gap: 8px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--line);
+}
+.model-shift-ticket-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.model-shift-ticket-heading h3 { font-size: .95rem; }
+.model-shift-reading { font: 700 .9rem var(--mono); }
+.model-shift-detail { color: var(--muted); font-size: .84rem; }
+.model-shift-detail strong { color: var(--ink); }
+.model-shift-observation { padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+.model-shift-ticket-controls { align-items: end; }
+.model-shift-ticket-controls > label {
+  display: grid;
+  flex: 1 1 15rem;
+  min-inline-size: 0;
+  gap: 4px;
+}
+.model-shift-ticket-controls select { inline-size: 100%; font-size: 1rem; }
+.model-shift-ticket-controls .button:disabled { color: var(--muted); background: transparent; }
 
 .wave-alignment-layout {
   display: grid;
@@ -1027,7 +1065,7 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
   .final-records { padding-inline: 9px; }
   #weekly-history-summary { padding-inline: 9px; }
   .lab { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'board' 'controls' 'records' 'verdict'; gap: 10px; }
-  .weekly-grid, .read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .weekly-grid, .read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout, .model-shift-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .weekly-replay-content, .hearing-review { grid-template-columns: minmax(0, 1fr); }
   #weekly-replay-result:not(:empty) { margin-block-start: 8px; }
   .lab-column { display: contents; }
