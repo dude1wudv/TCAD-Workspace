@@ -2080,3 +2080,19 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
 @media (max-width: 380px) {
   .partial-filing:lang(en) .three-column-slots label { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+
+.column-handoff-quote {
+  margin: 0;
+  padding: 7px 10px;
+  border-inline-start: 2px solid var(--accent);
+  background: var(--quiet);
+  font: 650 1.1rem/1.4 var(--serif);
+}
+.column-handoff-context { margin-block: 8px; color: var(--muted); font-size: .86rem; }
+.column-handoff-sources { margin: 4px 0 0; }
+.column-handoff-sources > div { padding-block: 8px; border-block-start: 1px solid var(--line); }
+.column-handoff-sources dt { color: var(--accent); font-weight: 650; }
+.column-handoff-sources dd { margin: 2px 0 0; font-size: .88rem; }
+.column-handoff-choices { display: grid; gap: 6px; }
+.column-handoff-choices > .button { justify-content: start; min-width: 0; text-align: start; }
+.column-handoff .decision h2 { margin-block-end: 4px; }

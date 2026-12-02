@@ -1,4 +1,5 @@
 import { columnAuditOrders, columnAuditPuzzle, decodeColumnAuditDraft } from './column-audit.js';
+import { columnHandoffPuzzle, decodeColumnHandoffDraft, validColumnHandoffFiling } from './column-handoff.js';
 import { decodePartialFilingDraft, partialFilingPuzzle, validPartialFilingOrder } from './partial-filing.js';
 import { columnTitleReference, decodeThreeColumnDraft, getThreeColumnPuzzle, threeColumnPuzzles, validThreeColumnFiling } from './three-column.js';
 const cases = [
@@ -11,7 +12,7 @@ export const columnTitlePuzzles = cases.map(({ id, title, conditions: ids, order
   ...columnTitleReference(ids),
 }));
 
-export const columnTitleSequence = [...columnTitlePuzzles, ...threeColumnPuzzles, columnAuditPuzzle, partialFilingPuzzle];
+export const columnTitleSequence = [...columnTitlePuzzles, ...threeColumnPuzzles, columnAuditPuzzle, partialFilingPuzzle, columnHandoffPuzzle];
 
 export function nextColumnTitlePuzzle(completed, currentId) {
   const current = columnTitleSequence.findIndex(({ id }) => id === currentId);
@@ -29,6 +30,7 @@ export function columnTitleEvidence(puzzleId, recordId) {
 }
 
 function decodeDraft(draft) {
+  if (draft?.puzzleId === columnHandoffPuzzle.id) return decodeColumnHandoffDraft(draft);
   if (draft?.puzzleId === partialFilingPuzzle.id) return decodePartialFilingDraft(draft);
   if (draft?.puzzleId === columnAuditPuzzle.id) return decodeColumnAuditDraft(draft);
   if (getThreeColumnPuzzle(draft?.puzzleId)) return decodeThreeColumnDraft(draft);
@@ -59,6 +61,10 @@ export function decodeColumnTitle(raw) {
         if (saved.recordId && columnAuditOrders(saved.recordId).length === 1) filing = { puzzleId, recordId: saved.recordId };
       } else if (puzzleId === partialFilingPuzzle.id) {
         if (validPartialFilingOrder(saved.order)) filing = { puzzleId, order: saved.order };
+      } else if (puzzleId === columnHandoffPuzzle.id) {
+        if (validColumnHandoffFiling(saved.verdictId, saved.evidenceId)) {
+          filing = { puzzleId, verdictId: saved.verdictId, evidenceId: saved.evidenceId };
+        }
       } else if (columnTitleEvidence(puzzleId, saved?.recordId)?.decisive) {
         filing = { puzzleId, recordId: saved.recordId };
       }

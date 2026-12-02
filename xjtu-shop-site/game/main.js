@@ -14,6 +14,8 @@ import { conflictFindings, conflictTests, evaluateConflictTest } from './conflic
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { columnAuditOrders, columnAuditOriginal, columnAuditPuzzle, newColumnAuditDraft } from './column-audit.js';
 import { columnAuditHtml } from './column-audit-view.js';
+import { columnHandoffEvidence, columnHandoffPuzzle, columnHandoffVerdicts, newColumnHandoffDraft, validColumnHandoffFiling } from './column-handoff.js';
+import { columnHandoffHtml } from './column-handoff-view.js';
 import { columnTitleEvidence, columnTitlePuzzles, decodeColumnTitle, nextColumnTitlePuzzle } from './column-title.js';
 import { columnTitleEntryHtml, columnTitleHtml } from './column-title-view.js';
 import { getThreeColumnPuzzle, newThreeColumnDraft, threeColumnOrders, threeColumnReadings } from './three-column.js';
@@ -925,7 +927,9 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (columnTitleSession?.puzzleId === partialFilingPuzzle.id) {
+  if (columnTitleSession?.puzzleId === columnHandoffPuzzle.id) {
+    game.innerHTML = columnHandoffHtml(columnTitleSession, columnTitleSave, lang);
+  } else if (columnTitleSession?.puzzleId === partialFilingPuzzle.id) {
     game.innerHTML = partialFilingHtml(columnTitleSession, columnTitleSave, lang);
   } else if (columnTitleSession?.puzzleId === columnAuditPuzzle.id) {
     game.innerHTML = columnAuditHtml(columnTitleSession, columnTitleSave, lang);
@@ -1717,6 +1721,7 @@ function nextMissingPage() {
 }
 
 function newColumnTitleDraft(puzzleId) {
+  if (puzzleId === columnHandoffPuzzle.id) return newColumnHandoffDraft();
   if (puzzleId === partialFilingPuzzle.id) return newPartialFilingDraft();
   if (puzzleId === columnAuditPuzzle.id) return newColumnAuditDraft();
   if (getThreeColumnPuzzle(puzzleId)) return newThreeColumnDraft(puzzleId);
@@ -1732,6 +1737,10 @@ function showColumnTitle(draft, filed = false) {
 function showSavedColumnTitle() {
   const saved = columnTitleSave.completed.at(-1);
   if (!saved) return;
+  if (saved.puzzleId === columnHandoffPuzzle.id) {
+    showColumnTitle(saved, true);
+    return;
+  }
   if (saved.puzzleId === partialFilingPuzzle.id) {
     showColumnTitle({ ...newPartialFilingDraft(), order: saved.order }, true);
     return;
@@ -1756,9 +1765,19 @@ function openColumnTitle() {
 }
 
 function saveColumnTitle() {
-  const { puzzleId, selected, opened, order, filed } = columnTitleSession;
-  columnTitleSave.draft = filed ? null : { puzzleId, selected, opened, order };
+  const { puzzleId, selected, opened, order, filed, verdictId, evidenceId } = columnTitleSession;
+  const draft = puzzleId === columnHandoffPuzzle.id ? { puzzleId, verdictId, evidenceId } : { puzzleId, selected, opened, order };
+  columnTitleSave.draft = filed ? null : draft;
   save(settings.columnTitle, JSON.stringify(columnTitleSave));
+}
+
+function selectColumnHandoff(field, options, action, value) {
+  const state = columnTitleSession;
+  if (state?.puzzleId !== columnHandoffPuzzle.id || state.filed || !options.includes(value)) return;
+  state[field] = value;
+  state.checked = false;
+  saveColumnTitle();
+  render({ focus: `[data-action="${action}"][data-value="${value}"]` });
 }
 
 function selectColumnTitleRecord(recordId) {
@@ -1827,11 +1846,17 @@ function selectThreeColumn(slot, value) {
 
 function submitColumnTitle() {
   const state = columnTitleSession;
-  if (!state?.opened || state.filed) return;
+  if (!state || state.filed) return;
   const { puzzleId, order } = state;
+  if (puzzleId !== columnHandoffPuzzle.id && !state.opened) return;
   let filing;
   let matches;
-  if (puzzleId === partialFilingPuzzle.id) {
+  if (puzzleId === columnHandoffPuzzle.id) {
+    const { verdictId, evidenceId } = state;
+    if (!verdictId || !evidenceId) return;
+    matches = validColumnHandoffFiling(verdictId, evidenceId);
+    filing = { puzzleId, verdictId, evidenceId };
+  } else if (puzzleId === partialFilingPuzzle.id) {
     if (order.includes(null)) return;
     matches = validPartialFilingOrder(order);
     filing = { puzzleId, order };
@@ -2718,6 +2743,12 @@ document.addEventListener('click', (event) => {
       break;
     case 'column-title-order':
       selectColumnTitleOrder(value);
+      break;
+    case 'column-handoff-verdict':
+      selectColumnHandoff('verdictId', columnHandoffVerdicts, action, value);
+      break;
+    case 'column-handoff-evidence':
+      selectColumnHandoff('evidenceId', columnHandoffEvidence, action, value);
       break;
     case 'column-title-submit':
       submitColumnTitle();
