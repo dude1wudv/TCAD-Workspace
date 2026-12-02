@@ -504,6 +504,8 @@ a.archive-stage:hover { background: var(--surface); }
 .decision h3 { font-size: 1rem; margin-bottom: 4px; }
 .decision p { color: var(--ink); font-size: .87rem; }
 .decision .record-outcome { margin-top: 7px; font-size: .8rem; }
+.decision .final-supported { margin-block-start: 8px; font-weight: 650; }
+.final-replay-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .review-notebook { margin-block-end: 12px; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
 .review-notebook > summary {

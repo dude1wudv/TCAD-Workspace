@@ -134,9 +134,10 @@ const copy = {
     finalFinish: '最后一测已完成', finalRun: '执行最后一测',
     finalPredict: '分别预测读数', finalFeedback: '核对预测', finalGuess: '你的预测', finalExpected: '按解释推算', hypothesis: '解释',
     finalSplit: '这一测分清了两种解释', finalTie: '这一测还分不清两种解释',
-    finalTieNote: '两种解释对这个条件给出相同的读数。下次试试让它们给出不同读数的条件。',
+    finalTieNote: (condition, reading) => `「${condition}」下，两种解释都预期读出 ${reading}，实测也是 ${reading}。换一个条件再试。`,
+    finalSplitNote: (condition, observed, ruledOut) => `「${condition}」下，两种解释的预期分别是 ${observed} 和 ${ruledOut}。实测读出 ${observed}，因此排除预期读出 ${ruledOut} 的解释。`,
     finalMatched: '两项预测都符合各自的解释。', finalMismatch: '有预测与对应的解释不符。',
-    finalReplay: '再来一局',
+    finalReplay: '再来一局', finalRetrySetup: '重试这组起始条件',
     finalRecords: '实验设计记录', finalRecorded: '已记录', finalPending: '待完成',
     finalEarned: '已写入实验设计记录。', finalAlready: '这组对照已收录。',
     finalGoal: '选出能分清两种解释的实验，并正确预测两项读数，即可收录这组对照。',
@@ -200,9 +201,10 @@ const copy = {
     finalFinish: 'Final test complete', finalRun: 'Run the final test',
     finalPredict: 'Predict each reading', finalFeedback: 'Check your predictions', finalGuess: 'Your guess', finalExpected: 'Expected', hypothesis: 'Explanation',
     finalSplit: 'This test told the two explanations apart', finalTie: 'Both explanations still fit',
-    finalTieNote: 'Both explanations predict the same reading here. Try a condition where they predict different readings.',
+    finalTieNote: (condition, reading) => `For “${condition}”, both explanations predict ${reading}, which matches the observed reading. Try a different condition.`,
+    finalSplitNote: (condition, observed, ruledOut) => `For “${condition}”, one explanation predicts ${observed} and the other predicts ${ruledOut}. The observed ${observed} rules out the explanation that predicted ${ruledOut}.`,
     finalMatched: 'Both predictions match their explanations.', finalMismatch: 'At least one prediction differs from its explanation.',
-    finalReplay: 'Play another round',
+    finalReplay: 'Play another round', finalRetrySetup: 'Retry this setup',
     finalRecords: 'Test design records', finalRecorded: 'Recorded', finalPending: 'Pending',
     finalEarned: 'Added to your test design records.', finalAlready: 'You already have a record for this setup.',
     finalGoal: 'Choose a test that tells the explanations apart and predict both readings correctly to record this setup.',
@@ -879,13 +881,18 @@ function finalFeedbackHtml(trial) {
   const { records, predictions, finalFeedback, newFinalRecord } = attempt;
   if (!finalFeedback) return '';
   const { expected, separates, supported, accurate } = finalFeedback;
+  const { label, reading } = records.at(-1);
+  const reason = separates
+    ? t('finalSplitNote')(text(label), reading, expected.find((bit) => bit !== reading))
+    : t('finalTieNote')(text(label), reading);
 
   return `<section class="panel verdict" aria-labelledby="verdict-title">
     <div class="panel-heading"><h2 id="verdict-title">${t('finalFeedback')}</h2></div>
     ${comparisonHtml(trial.incident, records)}
     <div class="decision ${separates && accurate ? 'pass' : ''}" role="status" tabindex="-1">
       <h3>${t(separates ? 'finalSplit' : 'finalTie')}</h3>
-      <p>${separates ? text(supported.label) : t('finalTieNote')}</p>
+      <p class="final-reading-reason">${reason}</p>
+      ${separates ? `<p class="final-supported">${text(supported.label)}</p>` : ''}
       <p class="record-outcome">${t(newFinalRecord ? 'finalEarned' : hasFinalRecord(trial.setupId) ? 'finalAlready' : 'finalGoal')}</p>
     </div>
     <p class="verdict-note">${t(accurate ? 'finalMatched' : 'finalMismatch')}</p>
@@ -895,7 +902,10 @@ function finalFeedbackHtml(trial) {
         <th scope="row">${text(label)}</th><td>${predictions[index]}</td><td>${expected[index]}</td>
       </tr>`).join('')}</tbody>
     </table>
-    <button type="button" class="button primary" data-action="final-test">${t('finalReplay')} <span aria-hidden="true">↗</span></button>
+    <div class="final-replay-actions">
+      ${separates ? '' : `<button type="button" class="button primary" data-action="retry-final-test">${t('finalRetrySetup')}</button>`}
+      <button type="button" class="button ${separates ? 'primary' : 'ghost'}" data-action="final-test">${t('finalReplay')} <span aria-hidden="true">↗</span></button>
+    </div>
   </section>`;
 }
 
@@ -2429,8 +2439,12 @@ function fileConflict() {
   render({ focus: '#conflict-outcome' });
 }
 
-function openFinalTest() {
+function openFinalTest(retrySame = false) {
   if (completed !== cases.length) return;
+  if (retrySame) {
+    if (attempt?.finalFeedback?.separates === false) startFinalTest(attempt.finalTest);
+    return;
+  }
   const saved = attempt?.finalTest ? null : readFinalDraft();
   if (saved) {
     attempt = { finalTest: saved.trial, records: [saved.trial.baseline], selected: saved.selected, predictions: saved.predictions };
@@ -2443,7 +2457,10 @@ function openFinalTest() {
   const pending = rotation.find(({ id }) => !hasFinalRecord(id));
   const hasRecords = finalTestBaselines.some(({ id }) => hasFinalRecord(id));
   const baseline = previous || hasRecords ? pending ?? rotation[0] : null;
-  const trial = createFinalTest(baseline?.id);
+  startFinalTest(createFinalTest(baseline?.id));
+}
+
+function startFinalTest(trial) {
   attempt = { finalTest: trial, records: [trial.baseline], selected: null, predictions: [null, null] };
   render({ focus: 'h1', top: true });
 }
@@ -2814,6 +2831,9 @@ document.addEventListener('click', (event) => {
       break;
     case 'final-test':
       openFinalTest();
+      break;
+    case 'retry-final-test':
+      openFinalTest(true);
       break;
     case 'weekly-open':
       openWeekly();
