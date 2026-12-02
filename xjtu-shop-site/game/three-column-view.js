@@ -1,4 +1,5 @@
-import { threeColumnOrders, threeColumnPuzzle, threeColumnReadings } from './three-column.js';
+import { columnTitleNextLabel } from './column-title-view.js';
+import { getThreeColumnPuzzle, threeColumnOrders, threeColumnReadings } from './three-column.js';
 
 const copy = {
   zh: {
@@ -9,13 +10,16 @@ const copy = {
     candidates: (count) => `还有 ${count} 种顺序符合读数。`,
     another: '再查一条记录缩小范围。', compare: '对照矩阵里同一样本的读数，确认每列对应的条件。',
     ambiguous: '两次查阅后仍有多种顺序',
-    explain: '样本 C 的三格读数相同，另一条记录只确定了一列。重开时，找两条能区分不同列的记录。',
+    repeated: (first, second, other) =>
+      `${first}和${second}的三格读数完全相同。重开时可换查${other}，它在仍可互换的两列中读数不同。`,
+    uniform: (sample) => `${sample}的三格读数相同。`,
+    limited: '两次查阅只确定了一列，另外两列仍可互换。重开时，找两条能区分不同列的记录。',
     retry: '重开这份', order: '填写三列标题', choose: '选择条件', submit: '核对并归档',
     moved: (from, to) => `标题移到了${to}，${from}已清空。`,
     swapped: (from, to) => `${from}和${to}交换了标题。`,
     incorrect: '列顺序与读数不符', revise: '请核对两条已查阅的记录，再调整标题。',
     filed: '列标题已归档', result: '两条记录共同确定了三列标题。',
-    next: '回到第一份', saved: '回看最近归档', resume: '回到草稿',
+    saved: '回看最近归档',
   },
   en: {
     title: 'Restore column titles', back: 'Blind review', matrix: 'Condition matrix', sample: 'Sample', records: 'Sealed records',
@@ -25,13 +29,16 @@ const copy = {
     candidates: (count) => `${count} column ${count === 1 ? 'order fits' : 'orders fit'} the readings.`,
     another: 'Open one more record to narrow it down.', compare: 'Use the same sample rows in the matrix to match each column to its condition.',
     ambiguous: 'More than one order still fits',
-    explain: 'All three readings for Sample C are equal. The other record identifies just one column. On retry, look for two records that distinguish different columns.',
+    repeated: (first, second, other) =>
+      `${first} and ${second} have identical readings. On retry, you can open ${other}, which has different readings for the two columns that could still swap.`,
+    uniform: (sample) => `All three readings for ${sample} are equal. `,
+    limited: 'The two records identify just one column. The other two could still be swapped. On retry, look for records that distinguish different columns.',
     retry: 'Restart this puzzle', order: 'Assign the three column titles', choose: 'Choose a condition', submit: 'Check and file',
     moved: (from, to) => `The title moved to the ${to.toLowerCase()}. The ${from.toLowerCase()} is now blank.`,
     swapped: (from, to) => `The ${from.toLowerCase()} and ${to.toLowerCase()} swapped titles.`,
     incorrect: 'The order conflicts with the readings', revise: 'Compare both opened records with the matrix, then adjust the titles.',
     filed: 'Column titles filed', result: 'Together, the two records identify all three column titles.',
-    next: 'Return to the first puzzle', saved: 'View latest filing', resume: 'Return to draft',
+    saved: 'View latest filing',
   },
 };
 
@@ -56,18 +63,26 @@ function recordsHtml(records, state, remaining, c, lang) {
     <button class="button primary" type="button" data-action="column-title-reveal" aria-describedby="three-column-budget"${!remaining || selected === null || opened.includes(selected) ? ' disabled' : ''}>${c.reveal}</button>`;
 }
 
-function evidenceHtml(opened, headings, candidates, remaining, filed, c, lang) {
-  const rows = opened.map((id) => {
-    const { title } = threeColumnPuzzle.records.find((record) => record.id === id);
-    return `<tr data-three-column-record="${id}"><th scope="row">${title[lang]}</th>${threeColumnReadings(id).map((value, index) =>
-      `<td class="column-title-bit" data-column-title-reading="${index}" data-value="${value}">${value}</td>`).join('')}</tr>`;
-  }).join('');
+function evidenceHtml(puzzleId, opened, headings, candidates, filed, c, lang) {
+  const rows = opened.map(({ id, title }) => `<tr data-three-column-record="${id}"><th scope="row">${title[lang]}</th>${threeColumnReadings(puzzleId, id).map((value, index) =>
+    `<td class="column-title-bit" data-column-title-reading="${index}" data-value="${value}">${value}</td>`).join('')}</tr>`).join('');
 
   return `<div class="column-title-matrix three-column-evidence" id="column-title-evidence" tabindex="-1" role="group" aria-labelledby="three-column-evidence-title">
     <h2 id="three-column-evidence-title">${c.evidence}</h2>
     ${tableHtml(headings, rows, c.sample)}
-    ${filed ? '' : `<p id="three-column-clue">${c.candidates(candidates)} ${remaining ? c.another : ''} ${c.compare}</p>`}
+    ${filed ? '' : `<p id="three-column-clue">${c.candidates(candidates)} ${opened.length === 1 ? c.another : ''} ${c.compare}</p>`}
   </div>`;
+}
+
+function ambiguousHtml(records, opened, c, lang) {
+  const [first, second] = opened;
+  const repeated = first.readings.every((reading, index) => reading === second.readings[index]);
+  const uniform = opened.find(({ readings }) => readings.every((reading) => reading === readings[0]));
+  const other = records.find(({ id }) => id !== first.id && id !== second.id);
+  const explanation = repeated ? c.repeated(first.title[lang], second.title[lang], other.title[lang])
+    : `${uniform ? c.uniform(uniform.title[lang]) : ''}${c.limited}`;
+  return `<div class="decision" id="column-title-feedback" tabindex="-1"><h3>${c.ambiguous}</h3><p>${explanation}</p></div>
+    <button class="button primary" type="button" data-action="column-title-retry">${c.retry}</button>`;
 }
 
 function orderHtml(columns, { order, checked, swap }, c) {
@@ -91,15 +106,16 @@ function orderHtml(columns, { order, checked, swap }, c) {
 
 export function threeColumnHtml(state, save, lang) {
   const c = copy[lang];
-  const { opened, filed } = state;
-  const { id, title, columns, records, answer } = threeColumnPuzzle;
+  const { puzzleId, opened, filed } = state;
+  const { title, columns, records, answer } = getThreeColumnPuzzle(puzzleId);
   const labels = columns.map((column) => column[lang]);
   const headings = lang === 'zh' ? labels.map((label) => label.replace('、', '、<br class="column-title-break">')) : labels;
   const remaining = 2 - opened.length;
-  const candidates = threeColumnOrders(opened).length;
+  const candidates = threeColumnOrders(puzzleId, opened).length;
+  const openedRecords = opened.map((id) => records.find((record) => record.id === id));
   const rows = records.map(({ title, readings }) => `<tr><th scope="row">${title[lang]}</th>${readings.map((value) => `<td class="column-title-bit">${value}</td>`).join('')}</tr>`).join('');
 
-  return `<div class="column-title three-column" data-column-title-puzzle="${id}">
+  return `<div class="column-title three-column" data-column-title-puzzle="${puzzleId}">
     <div class="lab-heading">
       <div class="lab-navigation">
         <button class="text-button" type="button" data-action="column-title-back">← ${c.back}</button>
@@ -118,13 +134,12 @@ export function threeColumnHtml(state, save, lang) {
           <h2 id="three-column-records-title">${c.records}</h2>
           <p id="three-column-budget" data-remaining="${remaining}">${c.budget(remaining)}</p>
         </div>`}
-        ${opened.length ? evidenceHtml(opened, filed ? answer.map((index) => headings[index]) : c.positions, candidates, remaining, filed, c, lang) : ''}
+        ${opened.length ? evidenceHtml(puzzleId, openedRecords, filed ? answer.map((index) => headings[index]) : c.positions, candidates, filed, c, lang) : ''}
         ${filed ? `<div class="decision pass" id="column-title-outcome" tabindex="-1"><h3>${c.filed}</h3><p>${c.result}</p></div>
-          <button class="button primary" type="button" data-action="column-title-next">${save.draft ? c.resume : c.next}</button>`
+          <button class="button primary" type="button" data-action="column-title-next">${columnTitleNextLabel(save, puzzleId, lang)}</button>`
           : remaining ? recordsHtml(records, state, remaining, c, lang)
             : candidates === 1 ? orderHtml(labels, state, c)
-              : `<div class="decision" id="column-title-feedback" tabindex="-1"><h3>${c.ambiguous}</h3><p>${c.explain}</p></div>
-                <button class="button primary" type="button" data-action="column-title-retry">${c.retry}</button>`}
+              : ambiguousHtml(records, openedRecords, c, lang)}
       </section>
     </div>
   </div>`;

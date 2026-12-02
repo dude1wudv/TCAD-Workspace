@@ -12,9 +12,9 @@ import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
-import { columnTitleEvidence, columnTitlePuzzles, decodeColumnTitle } from './column-title.js';
+import { columnTitleEvidence, columnTitlePuzzles, decodeColumnTitle, nextColumnTitlePuzzle } from './column-title.js';
 import { columnTitleEntryHtml, columnTitleHtml } from './column-title-view.js';
-import { newThreeColumnDraft, threeColumnOrders, threeColumnPuzzle, threeColumnReadings } from './three-column.js';
+import { getThreeColumnPuzzle, newThreeColumnDraft, threeColumnOrders, threeColumnReadings } from './three-column.js';
 import { threeColumnHtml } from './three-column-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { createHoldout, holdoutRecordIds, reviewHoldout } from './holdout.js';
@@ -297,7 +297,6 @@ let chipDefenseSession = null;
 const missingPageSave = decodeMissingPage(stored(settings.missingPage));
 let missingPageSession = null;
 const columnTitleSave = decodeColumnTitle(stored(settings.columnTitle));
-const columnTitleSequence = [...columnTitlePuzzles, threeColumnPuzzle];
 let columnTitleSession = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
@@ -923,7 +922,7 @@ function render({ focus, top = false, animate = false } = {}) {
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
   if (columnTitleSession) {
-    game.innerHTML = columnTitleSession.puzzleId === threeColumnPuzzle.id
+    game.innerHTML = getThreeColumnPuzzle(columnTitleSession.puzzleId)
       ? threeColumnHtml(columnTitleSession, columnTitleSave, lang)
       : columnTitleHtml(columnTitleSession, columnTitleSave, lang);
   }
@@ -1710,7 +1709,7 @@ function nextMissingPage() {
 }
 
 function newColumnTitleDraft(puzzleId) {
-  if (puzzleId === threeColumnPuzzle.id) return newThreeColumnDraft();
+  if (getThreeColumnPuzzle(puzzleId)) return newThreeColumnDraft(puzzleId);
   return { puzzleId, selected: null, opened: false, order: null };
 }
 
@@ -1723,8 +1722,9 @@ function showColumnTitle(draft, filed = false) {
 function showSavedColumnTitle() {
   const saved = columnTitleSave.completed.at(-1);
   if (!saved) return;
-  if (saved.puzzleId === threeColumnPuzzle.id) {
-    showColumnTitle({ ...newThreeColumnDraft(), opened: saved.recordIds, order: threeColumnPuzzle.answer }, true);
+  const threeColumn = getThreeColumnPuzzle(saved.puzzleId);
+  if (threeColumn) {
+    showColumnTitle({ ...newThreeColumnDraft(threeColumn.id), opened: saved.recordIds, order: threeColumn.answer }, true);
     return;
   }
   const puzzle = columnTitlePuzzles.find(({ id }) => id === saved.puzzleId);
@@ -1746,8 +1746,8 @@ function saveColumnTitle() {
 function selectColumnTitleRecord(recordId) {
   const state = columnTitleSession;
   if (!state || state.filed) return;
-  if (state.puzzleId === threeColumnPuzzle.id) {
-    if (state.opened.length === 2 || state.opened.includes(recordId) || !threeColumnReadings(recordId)) return;
+  if (getThreeColumnPuzzle(state.puzzleId)) {
+    if (state.opened.length === 2 || state.opened.includes(recordId) || !threeColumnReadings(state.puzzleId, recordId)) return;
   } else if (state.opened || !columnTitleEvidence(state.puzzleId, recordId)) return;
   state.selected = recordId;
   saveColumnTitle();
@@ -1757,7 +1757,7 @@ function selectColumnTitleRecord(recordId) {
 function revealColumnTitle() {
   const state = columnTitleSession;
   if (!state?.selected || state.filed) return;
-  if (state.puzzleId === threeColumnPuzzle.id) {
+  if (getThreeColumnPuzzle(state.puzzleId)) {
     if (state.opened.length === 2 || state.opened.includes(state.selected)) return;
     state.opened = [...state.opened, state.selected];
     state.selected = null;
@@ -1772,7 +1772,7 @@ function revealColumnTitle() {
 
 function selectColumnTitleOrder(order) {
   const state = columnTitleSession;
-  if (!state?.opened || state.filed || state.puzzleId === threeColumnPuzzle.id ||
+  if (!state?.opened || state.filed || getThreeColumnPuzzle(state.puzzleId) ||
       !columnTitleEvidence(state.puzzleId, state.selected).decisive || !['forward', 'reverse'].includes(order)) return;
   state.order = order;
   state.checked = false;
@@ -1782,8 +1782,9 @@ function selectColumnTitleOrder(order) {
 
 function selectThreeColumn(slot, value) {
   const state = columnTitleSession;
-  if (state?.puzzleId !== threeColumnPuzzle.id || state.filed || ![0, 1, 2].includes(slot)
-      || threeColumnOrders(state.opened).length !== 1 || !['', '0', '1', '2'].includes(value)) return;
+  if (!state || !getThreeColumnPuzzle(state.puzzleId) || state.filed || state.opened.length !== 2 ||
+      threeColumnOrders(state.puzzleId, state.opened).length !== 1 || ![0, 1, 2].includes(slot) ||
+      !['', '0', '1', '2'].includes(value)) return;
   const column = value === '' ? null : Number(value);
   const order = [...state.order];
   const from = column === null ? -1 : order.indexOf(column);
@@ -1803,8 +1804,9 @@ function submitColumnTitle() {
   const { puzzleId, order } = state;
   let filing;
   let matches;
-  if (puzzleId === threeColumnPuzzle.id) {
-    const candidates = threeColumnOrders(state.opened);
+  if (getThreeColumnPuzzle(puzzleId)) {
+    if (state.opened.length !== 2) return;
+    const candidates = threeColumnOrders(puzzleId, state.opened);
     if (candidates.length !== 1 || order.includes(null)) return;
     matches = order.every((column, index) => column === candidates[0][index]);
     filing = { puzzleId, recordIds: state.opened };
@@ -1830,8 +1832,8 @@ function submitColumnTitle() {
 function retryColumnTitle() {
   const state = columnTitleSession;
   if (!state?.opened || state.filed) return;
-  if (state.puzzleId === threeColumnPuzzle.id) {
-    if (state.opened.length !== 2 || threeColumnOrders(state.opened).length === 1) return;
+  if (getThreeColumnPuzzle(state.puzzleId)) {
+    if (state.opened.length !== 2 || threeColumnOrders(state.puzzleId, state.opened).length === 1) return;
   } else if (columnTitleEvidence(state.puzzleId, state.selected).decisive) return;
   showColumnTitle(newColumnTitleDraft(state.puzzleId));
   saveColumnTitle();
@@ -1843,9 +1845,7 @@ function nextColumnTitle() {
     showColumnTitle(columnTitleSave.draft);
     return;
   }
-  const current = columnTitleSequence.findIndex(({ id }) => id === columnTitleSession.puzzleId);
-  const puzzle = columnTitleSequence.find(({ id }) => !columnTitleSave.completed.some(({ puzzleId }) => puzzleId === id))
-    ?? columnTitleSequence[(current + 1) % columnTitleSequence.length];
+  const puzzle = nextColumnTitlePuzzle(columnTitleSave.completed, columnTitleSession.puzzleId);
   showColumnTitle(newColumnTitleDraft(puzzle.id));
   saveColumnTitle();
 }

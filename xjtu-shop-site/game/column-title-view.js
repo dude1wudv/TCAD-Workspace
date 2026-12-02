@@ -1,11 +1,12 @@
-import { columnTitleEvidence, columnTitlePuzzles } from './column-title.js';
-import { threeColumnPuzzle } from './three-column.js';
+import { columnTitleEvidence, columnTitlePuzzles, nextColumnTitlePuzzle } from './column-title.js';
+import { getThreeColumnPuzzle, threeColumnPuzzles } from './three-column.js';
 
 const orders = ['forward', 'reverse'];
 const copy = {
   zh: {
     title: '找回列标题', back: '盲样复核',
-    ready: '支线 · 查一条记录，找回左右列标题', draft: '有草稿 · 继续核对', complete: '已归档 · 回看最近一份', advanced: '第三份可查阅 · 三列，两次查阅',
+    ready: '支线 · 查一条记录，找回左右列标题', draft: '有草稿 · 继续核对', complete: '已归档 · 回看最近一份',
+    advanced: (number, title) => `第 ${number} 份待完成 · ${title}`,
     matrix: '条件矩阵', sample: '样本', sealed: '封存记录',
     instructions: '同一份档案的三条记录共用一套列顺序。每次只能查阅一条记录，先选样本，再查阅。', reveal: '查阅选中的记录',
     opened: (sample) => `已查阅 · ${sample}`, left: '左列', right: '右列',
@@ -16,11 +17,12 @@ const copy = {
     filed: '列标题已归档',
     result: (sample, [left, right], [leftTitle, rightTitle]) =>
       `对照矩阵中的${sample}，左列读数 ${left} 对应「${leftTitle}」，右列读数 ${right} 对应「${rightTitle}」。`,
-    next: '下一份', saved: '回看最近归档', resume: '回到草稿',
+    next: '下一份', first: '回到第一份', saved: '回看最近归档', resume: '回到草稿',
   },
   en: {
     title: 'Restore column titles', back: 'Blind review',
-    ready: 'Side activity · Read one record to recover its column titles', draft: 'Draft · Continue matching', complete: 'Filed · View the latest record', advanced: 'Third puzzle available · Three columns, two records',
+    ready: 'Side activity · Read one record to recover its column titles', draft: 'Draft · Continue matching', complete: 'Filed · View the latest record',
+    advanced: (number, title) => `Puzzle ${number} available · ${title}`,
     matrix: 'Condition matrix', sample: 'Sample', sealed: 'Sealed records',
     instructions: 'All three records in this file share the same column order. You can open only one per attempt. Select a sample, then open its record.', reveal: 'Open selected record',
     opened: (sample) => `Opened · ${sample}`, left: 'Left column', right: 'Right column',
@@ -31,20 +33,26 @@ const copy = {
     filed: 'Column titles filed',
     result: (sample, [left, right], [leftTitle, rightTitle]) =>
       `In the matrix row for ${sample}, the left reading of ${left} matches “${leftTitle}”. The right reading of ${right} matches “${rightTitle}”.`,
-    next: 'Next puzzle', saved: 'View latest filing', resume: 'Return to draft',
+    next: 'Next puzzle', first: 'Return to the first puzzle', saved: 'View latest filing', resume: 'Return to draft',
   },
 };
 
-function threeColumnNext({ completed }) {
-  return columnTitlePuzzles.every(({ id }) => completed.some(({ puzzleId }) => puzzleId === id))
-    && !completed.some(({ puzzleId }) => puzzleId === threeColumnPuzzle.id);
+export function columnTitleNextLabel(save, currentId, lang) {
+  const c = copy[lang];
+  if (save.draft) return c.resume;
+  const next = nextColumnTitlePuzzle(save.completed, currentId);
+  if (getThreeColumnPuzzle(next.id) && !save.completed.some(({ puzzleId }) => puzzleId === next.id)) return next.title[lang];
+  return next.id === columnTitlePuzzles[0].id ? c.first : c.next;
 }
 
 export function columnTitleEntryHtml(progress, save, lang) {
   const c = copy[lang];
-  const status = progress === 'complete' && threeColumnNext(save) ? 'advanced' : progress;
+  const completed = new Set(save.completed.map(({ puzzleId }) => puzzleId));
+  const pending = progress === 'complete' && !save.draft && columnTitlePuzzles.every(({ id }) => completed.has(id))
+    ? threeColumnPuzzles.findIndex(({ id }) => !completed.has(id)) : -1;
+  const status = pending < 0 ? c[progress] : c.advanced(columnTitlePuzzles.length + pending + 1, threeColumnPuzzles[pending].title[lang]);
   return `<button class="file column-title-entry" id="column-title-entry" type="button" data-action="column-title-open">
-    <span class="file-copy"><strong>${c.title}</strong><small${progress === 'draft' ? ' class="file-draft"' : ''}>${c[status]}</small></span>
+    <span class="file-copy"><strong>${c.title}</strong><small${progress === 'draft' ? ' class="file-draft"' : ''}>${status}</small></span>
     <span class="file-arrow" aria-hidden="true">↗</span>
   </button>`;
 }
@@ -101,7 +109,6 @@ export function columnTitleHtml(state, save, lang) {
   const evidence = opened ? columnTitleEvidence(puzzleId, selected) : null;
   const sample = opened ? puzzle.records.find(({ id }) => id === selected).title[lang] : '';
   const filedColumns = filed && puzzle.order === 'reverse' ? [columns[1], columns[0]] : columns;
-  const nextLabel = save.draft ? c.resume : threeColumnNext(save) ? threeColumnPuzzle.title[lang] : c.next;
 
   return `<div class="column-title" data-column-title-puzzle="${puzzleId}">
     <div class="lab-heading">
@@ -117,7 +124,7 @@ export function columnTitleHtml(state, save, lang) {
       ${evidence ? `<section class="panel column-title-workbench" aria-labelledby="column-title-evidence-title">
         ${readingHtml(evidence, sample, filed, c)}
         ${filed ? `<div class="decision pass" id="column-title-outcome" tabindex="-1"><h3>${c.filed}</h3><p>${c.result(sample, evidence.readings, filedColumns)}</p></div>
-          <button class="button primary" type="button" data-action="column-title-next">${nextLabel}</button>`
+          <button class="button primary" type="button" data-action="column-title-next">${columnTitleNextLabel(save, puzzleId, lang)}</button>`
           : evidence.decisive ? orderHtml(headings, state, c)
             : `<button class="button primary" type="button" data-action="column-title-retry">${c.retry}</button>`}
       </section>` : sealedHtml(puzzle.records, selected, c, lang)}

@@ -1,4 +1,4 @@
-import { columnTitleReference, decodeThreeColumnDraft, threeColumnPuzzle, validThreeColumnFiling } from './three-column.js';
+import { columnTitleReference, decodeThreeColumnDraft, getThreeColumnPuzzle, threeColumnPuzzles, validThreeColumnFiling } from './three-column.js';
 const cases = [
   { id: 'mixed', title: { zh: '远近与强弱', en: 'Distance and strength' }, conditions: ['near-low', 'far-high'], order: 'reverse' },
   { id: 'position', title: { zh: '同强度对照', en: 'Same-strength comparison' }, conditions: ['near-low', 'far-low'], order: 'forward' },
@@ -8,6 +8,14 @@ export const columnTitlePuzzles = cases.map(({ id, title, conditions: ids, order
   id, title, order,
   ...columnTitleReference(ids),
 }));
+
+const sequence = [...columnTitlePuzzles, ...threeColumnPuzzles];
+
+export function nextColumnTitlePuzzle(completed, currentId) {
+  const current = sequence.findIndex(({ id }) => id === currentId);
+  return sequence.find(({ id }) => !completed.some(({ puzzleId }) => puzzleId === id))
+    ?? sequence[(current + 1) % sequence.length];
+}
 
 export function columnTitleEvidence(puzzleId, recordId) {
   const puzzle = columnTitlePuzzles.find(({ id }) => id === puzzleId);
@@ -19,7 +27,7 @@ export function columnTitleEvidence(puzzleId, recordId) {
 }
 
 function decodeDraft(draft) {
-  if (draft?.puzzleId === threeColumnPuzzle.id) return decodeThreeColumnDraft(draft);
+  if (getThreeColumnPuzzle(draft?.puzzleId)) return decodeThreeColumnDraft(draft);
   const puzzle = columnTitlePuzzles.find(({ id }) => id === draft?.puzzleId);
   if (!puzzle || typeof draft.opened !== 'boolean') return null;
   const { puzzleId, selected, opened, order } = draft;
@@ -40,8 +48,8 @@ export function decodeColumnTitle(raw) {
   if (Array.isArray(value?.completed)) {
     for (const saved of value.completed) {
       const puzzleId = saved?.puzzleId;
-      const filing = puzzleId === threeColumnPuzzle.id
-        ? validThreeColumnFiling(saved.recordIds) && { puzzleId, recordIds: saved.recordIds }
+      const filing = getThreeColumnPuzzle(puzzleId)
+        ? validThreeColumnFiling(puzzleId, saved.recordIds) && { puzzleId, recordIds: saved.recordIds }
         : columnTitleEvidence(puzzleId, saved?.recordId)?.decisive && { puzzleId, recordId: saved.recordId };
       if (!filing) continue;
       completed.delete(puzzleId);
