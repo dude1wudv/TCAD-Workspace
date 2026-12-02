@@ -4,6 +4,8 @@ import { createArchiveHearing, reviewArchiveHearing } from './archive-hearing.js
 import { archiveHearingEntryHtml, archiveHearingHtml, syncHearingPreview } from './archive-hearing-view.js';
 import { archiveIndexHtml, nextArchiveStage } from './archive-index.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
+import { chargeChoices, decodeChargeWindow, evaluateChargeWindow } from './charge-window.js';
+import { chargeWindowEntryHtml, chargeWindowHtml } from './charge-window-view.js';
 import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
@@ -168,6 +170,7 @@ const settings = {
   archiveHearing: 'flip-archive-hearing-v1',
   modelShift: 'flip-archive-model-shift-v1',
   holdout: 'flip-archive-holdout-v1',
+  chargeWindow: 'flip-archive-charge-window-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -248,6 +251,8 @@ let modelShiftSaved = decodeModelShift(stored(settings.modelShift));
 let modelShiftAttempt = null;
 let holdoutFiled = stored(settings.holdout) === '1';
 let holdoutAttempt = null;
+let chargeWindowSaved = decodeChargeWindow(stored(settings.chargeWindow));
+let chargeWindowAttempt = null;
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
@@ -271,6 +276,7 @@ const readContrastUnlocked = () => repeatTrialsUnlocked() && repeatTrialsFiled;
 const archiveHearingUnlocked = () => readContrastUnlocked() && readContrastSaved !== null;
 const modelShiftUnlocked = () => archiveHearingUnlocked() && archiveHearingFiled;
 const holdoutUnlocked = () => modelShiftUnlocked() && modelShiftSaved !== null;
+const chargeWindowUnlocked = () => holdoutUnlocked() && holdoutFiled;
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
 const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
@@ -424,6 +430,7 @@ function archiveHtml() {
     ...(archiveHearingUnlocked() && { archiveHearing: archiveHearingFiled ? 'complete' : 'ready' }),
     ...(modelShiftUnlocked() && { modelShift: modelShiftSaved ? 'complete' : 'ready' }),
     ...(holdoutUnlocked() && { holdout: holdoutFiled ? 'complete' : 'ready' }),
+    ...(chargeWindowUnlocked() && { chargeWindow: chargeWindowSaved ? 'complete' : 'ready' }),
     ...(allDone && {
       handoff: handoffFiled ? 'complete' : 'ready',
       matrix: matrixSavedPrediction === null ? 'ready' : 'complete',
@@ -487,6 +494,7 @@ function archiveHtml() {
     ${archiveHearingUnlocked() ? archiveHearingEntryHtml(archiveHearingFiled, lang) : ''}
     ${modelShiftUnlocked() ? modelShiftEntryHtml(Boolean(modelShiftSaved), lang) : ''}
     ${holdoutUnlocked() ? holdoutEntryHtml(holdoutFiled, lang) : ''}
+    ${chargeWindowUnlocked() ? chargeWindowEntryHtml(chargeWindowSaved, lang) : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -837,7 +845,8 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (holdoutAttempt) game.innerHTML = holdoutHtml(holdoutAttempt, lang);
+  if (chargeWindowAttempt) game.innerHTML = chargeWindowHtml({ ...chargeWindowAttempt, best: chargeWindowSaved }, lang);
+  else if (holdoutAttempt) game.innerHTML = holdoutHtml(holdoutAttempt, lang);
   else if (modelShiftAttempt) game.innerHTML = modelShiftHtml(modelShiftAttempt, lang);
   else if (archiveHearingAttempt) game.innerHTML = archiveHearingHtml(archiveHearingAttempt, lang);
   else if (readContrastAttempt) game.innerHTML = readContrastHtml(readContrastAttempt, lang);
@@ -866,6 +875,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#model-shift-entry', '#model-shift-error', '#model-shift-outcome',
       '#model-shift-observed-A', '#model-shift-observed-B', '#model-shift-observed-C',
       '#holdout-entry', '#holdout-error', '#holdout-outcome',
+      '#charge-window-entry', '#charge-window-outcome',
       '#conflict-test-title', '#conflict-finding-title', '#conflict-outcome', '[data-action="conflict-open"]',
       '#condition-entry', '#matrix-outcome',
       '#paired-review-entry', '#pair-compare-result', '#pair-test-result', '#pair-finding-result',
@@ -1185,6 +1195,29 @@ function fileHoldout() {
   render({ focus: '#holdout-outcome' });
 }
 
+function openChargeWindow(restart = false) {
+  if (!chargeWindowUnlocked()) return;
+  const result = restart ? null : chargeWindowSaved;
+  chargeWindowAttempt = { selected: result?.charge ?? null, result };
+  render({ focus: 'h1', top: true });
+}
+
+function runChargeWindow() {
+  const state = chargeWindowAttempt;
+  if (!state || state.result) return;
+  const result = evaluateChargeWindow(state.selected);
+  if (!result) return;
+  state.result = result;
+  const storedBest = decodeChargeWindow(stored(settings.chargeWindow));
+  if (storedBest && (!chargeWindowSaved || storedBest.gain > chargeWindowSaved.gain)) chargeWindowSaved = storedBest;
+  if (!chargeWindowSaved || result.gain > chargeWindowSaved.gain) {
+    chargeWindowSaved = result;
+    save(settings.chargeWindow, result.charge);
+  }
+  play(closeAudio);
+  render({ focus: '#charge-window-outcome' });
+}
+
 function openMatrix(restart = false) {
   if (completed !== cases.length) return;
   const prediction = restart ? null : matrixSavedPrediction;
@@ -1318,6 +1351,7 @@ function showArchive(reviews = false) {
   archiveHearingAttempt = null;
   modelShiftAttempt = null;
   holdoutAttempt = null;
+  chargeWindowAttempt = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -1477,6 +1511,12 @@ game.addEventListener('change', (event) => {
     else holdoutAttempt.selected.delete(value);
     holdoutAttempt.error = null;
     game.querySelector('#holdout-error')?.remove();
+  } else if (name === 'charge-window-choice' && chargeWindowAttempt && !chargeWindowAttempt.result) {
+    const charge = Number(value);
+    if (!chargeChoices.includes(charge)) return;
+    chargeWindowAttempt.selected = charge;
+    game.querySelector('.charge-window').style.setProperty('--preview-charge', dataset.chargePosition);
+    game.querySelector('[data-action="charge-window-run"]').disabled = false;
   } else if (name === 'weekly-condition') {
     weeklyAttempt.selected = value;
     updateWeeklyDraft();
@@ -1540,7 +1580,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt)) {
     event.preventDefault();
     showArchive();
     return;
@@ -1836,6 +1876,19 @@ document.addEventListener('click', (event) => {
       break;
     case 'holdout-restart':
       openHoldout(true);
+      break;
+    case 'charge-window-open':
+      openChargeWindow();
+      break;
+    case 'charge-window-back':
+      chargeWindowAttempt = null;
+      render({ focus: '#charge-window-entry' });
+      break;
+    case 'charge-window-run':
+      runChargeWindow();
+      break;
+    case 'charge-window-restart':
+      openChargeWindow(true);
       break;
     case 'scope':
       openScope();
