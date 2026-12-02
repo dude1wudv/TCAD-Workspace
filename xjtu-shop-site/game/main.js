@@ -2,6 +2,8 @@ import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { decodeDraft, encodeDraft } from './draft.js';
+import { evaluateReadTime, readTimeChoices, readTimeRounds } from './read-time-practice.js';
+import { readTimePracticeEntryHtml, readTimePracticeHtml } from './read-time-practice-view.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { reviewNotebookHtml, reviewNotebookMessage } from './review-notebook.js';
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
@@ -37,6 +39,7 @@ const copy = {
     records: '实验记录', noRecords: '执行实验后，读数和波形会收录在这里。',
     wave: '示意波形', reset: '重试本案', advisor: '研究助手',
     readTimes: '读数时刻对照', revisitReadTimes: '复看第二案波形', schematicTime: '示意时间 →',
+    practiceReadTimes: '试做读数时刻练习',
     readTimesCaption: '两次命中条件相同，只改变读取时刻。',
     earlyMarker: '提前读落在波形下探时，读出',
     normalMarker: '按时读落在波形回升后，读出',
@@ -92,6 +95,7 @@ const copy = {
     records: 'Test records', noRecords: 'Readings and waveforms appear here after each test.',
     wave: 'Illustrative waveform', reset: 'Retry this case', advisor: 'Research assistant',
     readTimes: 'Compare read times', revisitReadTimes: 'Revisit the case two waveform', schematicTime: 'Illustrative time →',
+    practiceReadTimes: 'Try read time practice',
     readTimesCaption: 'Both tests use the same hit and change only the read time.',
     earlyMarker: 'The early read lands in the dip and gives',
     normalMarker: 'The on-time read lands after recovery and gives',
@@ -132,6 +136,7 @@ const copy = {
 const settings = {
   theme: 'xjtu-theme',
   progress: 'flip-archive-progress-v1',
+  readTimePractice: 'flip-archive-read-time-practice-v1',
   rechecks: 'flip-archive-rechecks-v1',
   finalRecord: 'flip-archive-final-record-v1',
   handoff: 'flip-archive-case-handoff-v1',
@@ -160,6 +165,11 @@ function save(key, value) {
   }
 }
 
+function savedPracticeProgress() {
+  const count = Number(stored(settings.readTimePractice));
+  return Number.isInteger(count) && count >= 0 && count <= readTimeRounds.length ? count : 0;
+}
+
 const game = document.querySelector('#game');
 const masthead = document.querySelector('#masthead');
 const footer = document.querySelector('#footer');
@@ -180,6 +190,8 @@ let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefer
   ? 'dark' : 'light';
 let sound = stored(settings.sound) === 'on';
 let attempt = null;
+let practiceAttempt = null;
+let practiceCompleted = savedPracticeProgress();
 let weeklyAttempt = null;
 let weeklyHistoryOpen = false;
 let observer;
@@ -370,7 +382,8 @@ function archiveHtml() {
         <span class="file-copy"><small ${caseDrafts[index] ? 'class="file-draft"' : ''}>${t(caseDrafts[index] ? 'draftReady' : index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
         <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
       </button>`).join('')}</div>
-    ${completed > readComparisonIndex ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>` : ''}
+    ${completed > readComparisonIndex ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
+    ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
   </section>
   ${allDone ? handoffHtml() : ''}
   ${allDone ? `<section class="archive rechecks" aria-labelledby="rechecks-title">
@@ -575,6 +588,7 @@ function readComparisonHtml(records) {
       </button>`).join('')}
     </div>
     <p id="read-marker-note" role="status">${readMarkerNote(markers.find(({ sample }) => sample === active))}</p>
+    ${completed > readComparisonIndex ? `<button class="text-button" type="button" data-action="practice-open" data-value="comparison">${t('practiceReadTimes')} <span aria-hidden="true">↗</span></button>` : ''}
   </section>`;
 }
 
@@ -704,12 +718,18 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
+  if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
+  else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   redraw(animate);
   if (top) window.scrollTo(0, 0);
   if (focus) {
-    const scrollToResult = ['#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title', '#handoff-title', '#handoff-note', '#final-predict-title', '#review-prediction-feedback', '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary'].includes(focus);
+    const scrollToResult = [
+      '#records-title', '#verdict-title', '.decision', '#rechecks-title', '#read-comparison-title',
+      '#handoff-title', '#handoff-note', '#final-predict-title', '#review-prediction-feedback',
+      '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary',
+      '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
+    ].includes(focus);
     document.querySelector(focus)?.focus({ preventScroll: !scrollToResult });
   }
 }
@@ -728,6 +748,42 @@ function revisitReadTimes() {
   const records = caseFile.required.map((id) => caseFile.experiments.find((experiment) => experiment.id === id));
   attempt = { index: readComparisonIndex, records, result: 'pass', archivedReadTimes: true };
   render({ focus: '#read-comparison-title' });
+}
+
+function openReadTimePractice(fromComparison) {
+  if (completed <= readComparisonIndex) return;
+  practiceCompleted = Math.max(practiceCompleted, savedPracticeProgress());
+  const index = practiceCompleted === readTimeRounds.length ? 0 : practiceCompleted;
+  practiceAttempt = { index, selected: null, result: null, fromComparison };
+  render({ focus: 'h1', top: true });
+}
+
+function runReadTimePractice() {
+  if (!practiceAttempt || practiceAttempt.result) return;
+  const { index, selected } = practiceAttempt;
+  const result = evaluateReadTime(index, selected);
+  if (!result) return;
+  practiceAttempt.result = result;
+  if (result.outcome === 'split') {
+    practiceCompleted = Math.max(practiceCompleted, savedPracticeProgress(), index + 1);
+    save(settings.readTimePractice, practiceCompleted);
+    play(closeAudio);
+  } else {
+    play(testAudio);
+  }
+  render({ focus: '#read-practice-outcome' });
+}
+
+function setPracticeRound(index) {
+  if (!practiceAttempt || !readTimeRounds[index]) return;
+  practiceAttempt = { index, selected: null, result: null, fromComparison: practiceAttempt.fromComparison };
+  render({ focus: '#read-practice-title' });
+}
+
+function returnFromPractice() {
+  if (!practiceAttempt) return;
+  practiceAttempt = null;
+  render({ focus: '[data-action="practice-open"]' });
 }
 
 function openFinalTest() {
@@ -752,6 +808,7 @@ function openFinalTest() {
 function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
   attempt = null;
+  practiceAttempt = null;
   weeklyAttempt = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
@@ -891,12 +948,15 @@ game.addEventListener('change', (event) => {
   } else if (name === 'weekly-replay-condition' && weeklyAttempt?.matches) {
     weeklyAttempt.replayCondition = value;
     game.querySelector('#weekly-replay-result').innerHTML = weeklyReplayResultHtml(weeklyAttempt.challenge, value, lang);
+  } else if (name === 'read-practice-time' && practiceAttempt && readTimeChoices.includes(Number(value))) {
+    practiceAttempt.selected = Number(value);
+    game.querySelector('[data-action="practice-read"]').disabled = false;
   }
 });
 
 document.addEventListener('click', (event) => {
   const returning = event.target.closest('[data-return]');
-  if (returning && (attempt || weeklyAttempt) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+  if (returning && (attempt || weeklyAttempt || practiceAttempt) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
     showArchive();
     return;
@@ -997,6 +1057,24 @@ document.addEventListener('click', (event) => {
       break;
     case 'revisit-read-times':
       revisitReadTimes();
+      break;
+    case 'practice-open':
+      openReadTimePractice(value === 'comparison');
+      break;
+    case 'practice-back':
+      returnFromPractice();
+      break;
+    case 'practice-read':
+      runReadTimePractice();
+      break;
+    case 'practice-retry':
+      setPracticeRound(practiceAttempt.index);
+      break;
+    case 'practice-next':
+      setPracticeRound(practiceAttempt.index + 1);
+      break;
+    case 'practice-restart':
+      setPracticeRound(0);
       break;
     case 'scope':
       openScope();
