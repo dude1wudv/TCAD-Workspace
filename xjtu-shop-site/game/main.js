@@ -26,6 +26,8 @@ import { threeColumnHtml } from './three-column-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { createHoldout, holdoutRecordIds, reviewHoldout } from './holdout.js';
 import { holdoutEntryHtml, holdoutHtml } from './holdout-view.js';
+import { alertRecords, alertThresholds, createAlertReview, decodeAlertReview, reviewAlertReview, reviewLimit } from './alert-review.js';
+import { alertReviewEntryHtml, alertReviewHtml } from './alert-review-view.js';
 import { decodeMissingPage, missingPageConflicts, missingPagePuzzles, missingPageReference } from './missing-page.js';
 import { missingPageEntryHtml, missingPageHtml } from './missing-page-view.js';
 import { newPartialFilingDraft, partialFilingPuzzle, validPartialFilingOrder } from './partial-filing.js';
@@ -195,6 +197,8 @@ const settings = {
   archiveHearing: 'flip-archive-hearing-v1',
   modelShift: 'flip-archive-model-shift-v1',
   holdout: 'flip-archive-holdout-v1',
+  alertReview: 'flip-archive-alert-review-v1',
+  alertReviewDraft: 'flip-archive-alert-review-draft-v1',
   chargeWindow: 'flip-archive-charge-window-v1',
   spotReview: 'flip-archive-spot-review-v1',
   pairedProbe: {
@@ -289,6 +293,9 @@ let modelShiftSaved = decodeModelShift(stored(settings.modelShift));
 let modelShiftAttempt = null;
 let holdoutFiled = stored(settings.holdout) === '1';
 let holdoutAttempt = null;
+let alertReviewFiled = stored(settings.alertReview) === '1';
+let alertReviewDraft = decodeAlertReview(stored(settings.alertReviewDraft));
+let alertReviewAttempt = null;
 let chargeWindowSaved = decodeChargeWindow(stored(settings.chargeWindow));
 let chargeWindowAttempt = null;
 let spotReviewSaved = decodeSpotReview(stored(settings.spotReview));
@@ -493,6 +500,7 @@ function archiveHtml() {
   const recordedFinals = allDone ? finalTestBaselines.filter(({ id }) => hasFinalRecord(id)) : [];
   const weekly = weeklyUnlocked() ? getWeeklyChallenge() : null;
   const weeklySession = weekly ? readCurrentWeekly(weekly) : null;
+  const alertReviewProgress = alertReviewDraft ? 'draft' : alertReviewFiled ? 'complete' : 'ready';
   const indexProgress = {
     cases: allDone ? 'complete' : 'ready',
     ...(practiceUnlocked && { practice: practiceCompleted === readTimeRounds.length ? 'complete' : 'ready' }),
@@ -504,6 +512,7 @@ function archiveHtml() {
     ...(archiveHearingUnlocked() && { archiveHearing: archiveHearingFiled ? 'complete' : 'ready' }),
     ...(modelShiftUnlocked() && { modelShift: modelShiftSaved ? 'complete' : 'ready' }),
     ...(holdoutUnlocked() && { holdout: holdoutFiled ? 'complete' : 'ready' }),
+    ...(chargeWindowUnlocked() && { alertReview: alertReviewProgress }),
     ...(chargeWindowUnlocked() && { chargeWindow: chargeWindowSaved ? 'complete' : 'ready' }),
     ...(spotReviewUnlocked() && { spotReview: spotReviewSaved ? 'complete' : 'ready' }),
     ...(pairedProbeUnlocked() && { pairedProbe: pairedProbeComplete() ? 'complete' : 'ready' }),
@@ -575,6 +584,7 @@ function archiveHtml() {
     ${archiveHearingUnlocked() ? archiveHearingEntryHtml(archiveHearingFiled, lang) : ''}
     ${modelShiftUnlocked() ? modelShiftEntryHtml(Boolean(modelShiftSaved), lang) : ''}
     ${holdoutUnlocked() ? holdoutEntryHtml(holdoutFiled, lang) : ''}
+    ${chargeWindowUnlocked() ? alertReviewEntryHtml(alertReviewProgress, lang) : ''}
     ${chargeWindowUnlocked() ? chargeWindowEntryHtml(chargeWindowSaved, lang) : ''}
     ${spotReviewUnlocked() ? spotReviewEntryHtml(spotReviewSaved, lang) : ''}
     ${pairedProbeUnlocked() ? pairedProbeEntryHtml(pairedProbeRecords, lang) : ''}
@@ -957,6 +967,7 @@ function render({ focus, top = false, animate = false } = {}) {
   else if (pairedProbeSession) game.innerHTML = pairedProbeHtml(currentPairedProbe(), pairedProbeRecords, lang);
   else if (spotReviewAttempt) game.innerHTML = spotReviewHtml(spotReviewAttempt, lang);
   else if (chargeWindowAttempt) game.innerHTML = chargeWindowHtml({ ...chargeWindowAttempt, best: chargeWindowSaved }, lang);
+  else if (alertReviewAttempt) game.innerHTML = alertReviewHtml(alertReviewAttempt, lang);
   else if (holdoutAttempt) game.innerHTML = holdoutHtml(holdoutAttempt, lang);
   else if (modelShiftAttempt) game.innerHTML = modelShiftHtml(modelShiftAttempt, lang);
   else if (archiveHearingAttempt) game.innerHTML = archiveHearingHtml(archiveHearingAttempt, lang);
@@ -989,6 +1000,7 @@ function render({ focus, top = false, animate = false } = {}) {
       '#model-shift-entry', '#model-shift-error', '#model-shift-outcome',
       '#model-shift-observed-A', '#model-shift-observed-B', '#model-shift-observed-C',
       '#holdout-entry', '#holdout-error', '#holdout-outcome',
+      '#alert-review-entry', '#alert-review-error', '#alert-review-outcome',
       '#charge-window-entry', '#charge-window-outcome',
       '#spot-review-entry', '#spot-review-error', '#spot-review-outcome', '#spot-review-observed-A', '#spot-review-observed-B',
       '#paired-probe-entry', '#paired-probe-outcome',
@@ -1317,6 +1329,59 @@ function fileHoldout() {
   save(settings.holdout, '1');
   play(closeAudio);
   render({ focus: '#holdout-outcome' });
+}
+
+function openAlertReview(restart = false) {
+  if (!chargeWindowUnlocked()) return;
+  holdoutAttempt = null;
+  alertReviewAttempt = restart
+    ? createAlertReview()
+    : createAlertReview(alertReviewDraft, alertReviewFiled && !alertReviewDraft);
+  render({ focus: 'h1', top: true });
+}
+
+function changeAlertReview(input) {
+  const state = alertReviewAttempt;
+  if (!state || state.filed) return;
+  const { name, value, checked } = input;
+  const changingThreshold = name === 'alert-threshold';
+  if (changingThreshold) {
+    if (!alertThresholds.some(({ id }) => id === value) || state.threshold === value) return;
+    state.threshold = value;
+    state.selected.clear();
+  } else {
+    if (!state.threshold || !alertRecords.some(({ id }) => id === value)) return;
+    if (checked && state.selected.size < reviewLimit) state.selected.add(value);
+    if (!checked) state.selected.delete(value);
+  }
+  state.error = null;
+  alertReviewDraft = { threshold: state.threshold, selected: [...state.selected] };
+  save(settings.alertReviewDraft, JSON.stringify(alertReviewDraft));
+  if (changingThreshold) {
+    render({ focus: `[name="alert-threshold"][value="${value}"]` });
+    return;
+  }
+  game.querySelector('#alert-review-error')?.remove();
+  game.querySelector('#alert-review-count').textContent = `${state.selected.size} / ${reviewLimit}`;
+  for (const record of game.querySelectorAll('[name="alert-record"]')) {
+    record.disabled = !record.checked && state.selected.size === reviewLimit;
+  }
+}
+
+function fileAlertReview() {
+  const state = alertReviewAttempt;
+  if (!state || state.filed) return;
+  state.error = reviewAlertReview(state.threshold, state.selected);
+  if (state.error) {
+    render({ focus: '#alert-review-error' });
+    return;
+  }
+  state.filed = true;
+  alertReviewFiled = true;
+  alertReviewDraft = null;
+  if (save(settings.alertReview, '1')) save(settings.alertReviewDraft, '');
+  play(closeAudio);
+  render({ focus: '#alert-review-outcome' });
 }
 
 function openChargeWindow(restart = false) {
@@ -2122,6 +2187,7 @@ function showArchive(reviews = false) {
   archiveHearingAttempt = null;
   modelShiftAttempt = null;
   holdoutAttempt = null;
+  alertReviewAttempt = null;
   chargeWindowAttempt = null;
   spotReviewAttempt = null;
   pairedProbeSession = null;
@@ -2302,6 +2368,8 @@ game.addEventListener('change', (event) => {
     else holdoutAttempt.selected.delete(value);
     holdoutAttempt.error = null;
     game.querySelector('#holdout-error')?.remove();
+  } else if (name === 'alert-threshold' || name === 'alert-record') {
+    changeAlertReview(event.target);
   } else if (name === 'charge-window-choice' && chargeWindowAttempt && !chargeWindowAttempt.result) {
     const charge = Number(value);
     if (!chargeChoices.includes(charge)) return;
@@ -2376,7 +2444,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || conflictAttempt || matrixAttempt || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2672,6 +2740,19 @@ document.addEventListener('click', (event) => {
       break;
     case 'holdout-restart':
       openHoldout(true);
+      break;
+    case 'alert-review-open':
+      openAlertReview();
+      break;
+    case 'alert-review-back':
+      alertReviewAttempt = null;
+      render({ focus: '#alert-review-entry' });
+      break;
+    case 'alert-review-file':
+      fileAlertReview();
+      break;
+    case 'alert-review-restart':
+      openAlertReview(true);
       break;
     case 'charge-window-open':
       openChargeWindow();

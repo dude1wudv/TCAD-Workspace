@@ -19,7 +19,7 @@ const copy = {
     all: '四行都被留出，模型没有记录可训练。请留下一整组用于训练。',
     split: ({ runs }) => `运行 ${runs.join(' 和 ')} 的记录被拆开了。同次运行的两条记录共用读数，只要有一条留在训练里，模型就会提前看到读数。请把同次运行的两条记录一起勾选，或都不勾选。`,
     wrongRun: '你已把整次 A 留出。这次要检验的是运行 B。请让 A 用于训练，把 B 的两行都留出。',
-    file: '验证并归档', restart: '再练一次',
+    file: '验证并归档', restart: '再练一次', followUp: '漏判复核',
     filed: '留出验证已归档',
     result: (prediction, reading) => `模型沿用训练运行 A 的读数 ${prediction}，所以给 B 猜了 ${prediction}。运行 B 的实测读数是 ${reading}。`,
     score: '按独立运行计分，1 次验证，猜对 0 次。',
@@ -43,7 +43,7 @@ const copy = {
     all: 'All four records are held out, leaving the model nothing to train on. Keep one whole run in training.',
     split: ({ runs }) => `${runs.length === 1 ? `Run ${runs[0]} is` : `Runs ${runs.join(' and ')} are`} split. Records from the same run share a reading. Leaving either one in training shows the reading to the model early. Check both records from each run or leave both unchecked.`,
     wrongRun: 'You held out all of A. This task tests run B. Keep A in training and hold out both records from B.',
-    file: 'Validate and file', restart: 'Practice again',
+    file: 'Validate and file', restart: 'Practice again', followUp: 'Missed-flip review',
     filed: 'Holdout validation filed',
     result: (prediction, reading) => `The model reused run A’s training reading of ${prediction}, so it predicted ${prediction} for B. The observed reading for run B was ${reading}.`,
     score: 'Scored by independent run. 0 correct out of 1 run tested.',
@@ -109,7 +109,10 @@ export function holdoutHtml(state, lang) {
           <p>${c.result(training.reading, validation.reading)}</p>
           <p><strong>${c.score}</strong> ${c.scope}</p>
         </div>
-        <button class="button ghost" type="button" data-action="holdout-restart">${c.restart}</button>`
+        <div class="holdout-actions">
+          <button class="button ghost" type="button" data-action="holdout-restart">${c.restart}</button>
+          <button class="text-button" type="button" data-action="alert-review-open">${c.followUp} <span aria-hidden="true">↗</span></button>
+        </div>`
           : `<button class="button primary" type="button" data-action="holdout-file">${c.file}</button>`}
       </section>
     </div>

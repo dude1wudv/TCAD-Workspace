@@ -15,6 +15,7 @@ const groups = [
       { key: 'archiveHearing', href: '#archive-hearing-entry', action: 'archive-hearing-open', after: 'readContrast', zh: '档案听证', en: 'Archive hearing' },
       { key: 'modelShift', href: '#model-shift-entry', action: 'model-shift-open', after: 'archiveHearing', zh: '模型值班', en: 'Model triage' },
       { key: 'holdout', href: '#holdout-entry', action: 'holdout-open', after: 'modelShift', zh: '留出验证', en: 'Holdout validation' },
+      { key: 'alertReview', href: '#alert-review-entry', action: 'alert-review-open', after: 'holdout', optional: true, zh: '漏判复核', en: 'Missed-flip review' },
       { key: 'chargeWindow', href: '#charge-window-entry', action: 'charge-window-open', after: 'holdout', zh: '下一发打哪里？', en: 'Where to Test Next?' },
       { key: 'spotReview', href: '#spot-review-entry', action: 'spot-review-open', after: 'chargeWindow', zh: '双点复核', en: 'Two-site review' },
       { key: 'pairedProbe', href: '#paired-probe-entry', action: 'paired-probe-open', after: 'spotReview', zh: '一线两探针', en: 'One scale, two probes' },
