@@ -171,7 +171,7 @@ a.archive-stage:hover { background: var(--surface); }
   color: var(--muted);
   font-size: .82rem;
   cursor: pointer;
-  -webkit-tap-highlight-color: var(--accent-soft);
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .archive-index-future summary:hover { color: var(--ink); }
 :is(#archive-index-label, #archive-title, #read-practice-entry, #schedule-entry, #wave-alignment-entry, #repeat-trials-entry, #read-contrast-entry, #archive-hearing-entry, #model-shift-entry, #handoff-title, #condition-entry, #paired-review-entry, #conflict-entry, #rechecks-title, #final-entry, #weekly-entry) {
