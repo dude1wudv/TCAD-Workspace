@@ -2051,3 +2051,24 @@ dialog::backdrop { background: rgb(26 22 17 / 70%); }
 @media (max-width: 720px) {
   .three-column .column-title-matrix thead th { font-size: .72rem; }
 }
+
+#column-audit-budget { color: var(--accent); font: 650 .78rem var(--mono); }
+#column-audit-rules { margin-block-end: 8px; color: var(--muted); font-size: .88rem; }
+.column-audit-copies tbody { background: var(--quiet); }
+.column-audit-copies tbody th { color: var(--ink); }
+.column-audit-copies th > .button {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  padding: 4px 2px;
+  background: var(--surface);
+  font-size: .78rem;
+}
+.column-audit :is(.column-audit-copies, .column-audit-original) small {
+  display: block;
+  margin-block-start: 2px;
+  color: var(--accent);
+  font: 650 .68rem/1.25 var(--sans);
+}
+.column-audit [data-conflict="true"] { background: var(--accent-soft); color: var(--accent); }
+.column-audit-original > p { margin-block-start: 8px; }

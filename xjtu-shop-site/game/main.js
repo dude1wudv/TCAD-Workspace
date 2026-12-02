@@ -12,6 +12,8 @@ import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
 import { conflictFindings, conflictTests, evaluateConflictTest } from './conflict.js';
 import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
+import { columnAuditOrders, columnAuditOriginal, columnAuditPuzzle, newColumnAuditDraft } from './column-audit.js';
+import { columnAuditHtml } from './column-audit-view.js';
 import { columnTitleEvidence, columnTitlePuzzles, decodeColumnTitle, nextColumnTitlePuzzle } from './column-title.js';
 import { columnTitleEntryHtml, columnTitleHtml } from './column-title-view.js';
 import { getThreeColumnPuzzle, newThreeColumnDraft, threeColumnOrders, threeColumnReadings } from './three-column.js';
@@ -921,7 +923,9 @@ function render({ focus, top = false, animate = false } = {}) {
   if (!top && visibleNotebook && attempt?.review) attempt.notebookOpen = visibleNotebook.open;
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
-  if (columnTitleSession) {
+  if (columnTitleSession?.puzzleId === columnAuditPuzzle.id) {
+    game.innerHTML = columnAuditHtml(columnTitleSession, columnTitleSave, lang);
+  } else if (columnTitleSession) {
     game.innerHTML = getThreeColumnPuzzle(columnTitleSession.puzzleId)
       ? threeColumnHtml(columnTitleSession, columnTitleSave, lang)
       : columnTitleHtml(columnTitleSession, columnTitleSave, lang);
@@ -1709,6 +1713,7 @@ function nextMissingPage() {
 }
 
 function newColumnTitleDraft(puzzleId) {
+  if (puzzleId === columnAuditPuzzle.id) return newColumnAuditDraft();
   if (getThreeColumnPuzzle(puzzleId)) return newThreeColumnDraft(puzzleId);
   return { puzzleId, selected: null, opened: false, order: null };
 }
@@ -1722,6 +1727,10 @@ function showColumnTitle(draft, filed = false) {
 function showSavedColumnTitle() {
   const saved = columnTitleSave.completed.at(-1);
   if (!saved) return;
+  if (saved.puzzleId === columnAuditPuzzle.id) {
+    showColumnTitle({ ...newColumnAuditDraft(), selected: saved.recordId, opened: true, order: columnAuditPuzzle.answer }, true);
+    return;
+  }
   const threeColumn = getThreeColumnPuzzle(saved.puzzleId);
   if (threeColumn) {
     showColumnTitle({ ...newThreeColumnDraft(threeColumn.id), opened: saved.recordIds, order: threeColumn.answer }, true);
@@ -1748,7 +1757,10 @@ function selectColumnTitleRecord(recordId) {
   if (!state || state.filed) return;
   if (getThreeColumnPuzzle(state.puzzleId)) {
     if (state.opened.length === 2 || state.opened.includes(recordId) || !threeColumnReadings(state.puzzleId, recordId)) return;
-  } else if (state.opened || !columnTitleEvidence(state.puzzleId, recordId)) return;
+  } else {
+    const record = state.puzzleId === columnAuditPuzzle.id ? columnAuditOriginal(recordId) : columnTitleEvidence(state.puzzleId, recordId);
+    if (state.opened || !record) return;
+  }
   state.selected = recordId;
   saveColumnTitle();
   render({ focus: `[data-action="column-title-record"][data-value="${recordId}"]` });
@@ -1773,18 +1785,22 @@ function revealColumnTitle() {
 function selectColumnTitleOrder(order) {
   const state = columnTitleSession;
   if (!state?.opened || state.filed || getThreeColumnPuzzle(state.puzzleId) ||
-      !columnTitleEvidence(state.puzzleId, state.selected).decisive || !['forward', 'reverse'].includes(order)) return;
+      !columnTitleEvidence(state.puzzleId, state.selected)?.decisive || !['forward', 'reverse'].includes(order)) return;
   state.order = order;
   state.checked = false;
   saveColumnTitle();
   render({ focus: `[data-action="column-title-order"][data-value="${order}"]` });
 }
 
+function columnOrderCandidates({ puzzleId, opened, selected }) {
+  if (puzzleId === columnAuditPuzzle.id) return opened ? columnAuditOrders(selected) : [];
+  return getThreeColumnPuzzle(puzzleId) && opened.length === 2 ? threeColumnOrders(puzzleId, opened) : [];
+}
+
 function selectThreeColumn(slot, value) {
   const state = columnTitleSession;
-  if (!state || !getThreeColumnPuzzle(state.puzzleId) || state.filed || state.opened.length !== 2 ||
-      threeColumnOrders(state.puzzleId, state.opened).length !== 1 || ![0, 1, 2].includes(slot) ||
-      !['', '0', '1', '2'].includes(value)) return;
+  if (!state || state.filed || columnOrderCandidates(state).length !== 1 ||
+      ![0, 1, 2].includes(slot) || !['', '0', '1', '2'].includes(value)) return;
   const column = value === '' ? null : Number(value);
   const order = [...state.order];
   const from = column === null ? -1 : order.indexOf(column);
@@ -1804,12 +1820,11 @@ function submitColumnTitle() {
   const { puzzleId, order } = state;
   let filing;
   let matches;
-  if (getThreeColumnPuzzle(puzzleId)) {
-    if (state.opened.length !== 2) return;
-    const candidates = threeColumnOrders(puzzleId, state.opened);
+  if (Array.isArray(order)) {
+    const candidates = columnOrderCandidates(state);
     if (candidates.length !== 1 || order.includes(null)) return;
     matches = order.every((column, index) => column === candidates[0][index]);
-    filing = { puzzleId, recordIds: state.opened };
+    filing = puzzleId === columnAuditPuzzle.id ? { puzzleId, recordId: state.selected } : { puzzleId, recordIds: state.opened };
   } else {
     if (!order || !columnTitleEvidence(puzzleId, state.selected).decisive) return;
     matches = order === columnTitlePuzzles.find(({ id }) => id === puzzleId).order;
@@ -1834,6 +1849,8 @@ function retryColumnTitle() {
   if (!state?.opened || state.filed) return;
   if (getThreeColumnPuzzle(state.puzzleId)) {
     if (state.opened.length !== 2 || threeColumnOrders(state.puzzleId, state.opened).length === 1) return;
+  } else if (state.puzzleId === columnAuditPuzzle.id) {
+    if (columnAuditOrders(state.selected).length === 1) return;
   } else if (columnTitleEvidence(state.puzzleId, state.selected).decisive) return;
   showColumnTitle(newColumnTitleDraft(state.puzzleId));
   saveColumnTitle();

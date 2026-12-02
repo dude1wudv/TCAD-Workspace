@@ -1,5 +1,4 @@
-import { columnTitleEvidence, columnTitlePuzzles, nextColumnTitlePuzzle } from './column-title.js';
-import { getThreeColumnPuzzle, threeColumnPuzzles } from './three-column.js';
+import { columnTitleEvidence, columnTitlePuzzles, columnTitleSequence, nextColumnTitlePuzzle } from './column-title.js';
 
 const orders = ['forward', 'reverse'];
 const copy = {
@@ -41,16 +40,15 @@ export function columnTitleNextLabel(save, currentId, lang) {
   const c = copy[lang];
   if (save.draft) return c.resume;
   const next = nextColumnTitlePuzzle(save.completed, currentId);
-  if (getThreeColumnPuzzle(next.id) && !save.completed.some(({ puzzleId }) => puzzleId === next.id)) return next.title[lang];
+  if (columnTitleSequence.indexOf(next) >= columnTitlePuzzles.length && !save.completed.some(({ puzzleId }) => puzzleId === next.id)) return next.title[lang];
   return next.id === columnTitlePuzzles[0].id ? c.first : c.next;
 }
 
 export function columnTitleEntryHtml(progress, save, lang) {
   const c = copy[lang];
   const completed = new Set(save.completed.map(({ puzzleId }) => puzzleId));
-  const pending = progress === 'complete' && !save.draft && columnTitlePuzzles.every(({ id }) => completed.has(id))
-    ? threeColumnPuzzles.findIndex(({ id }) => !completed.has(id)) : -1;
-  const status = pending < 0 ? c[progress] : c.advanced(columnTitlePuzzles.length + pending + 1, threeColumnPuzzles[pending].title[lang]);
+  const pending = progress === 'complete' && !save.draft ? columnTitleSequence.findIndex(({ id }) => !completed.has(id)) : -1;
+  const status = pending < columnTitlePuzzles.length ? c[progress] : c.advanced(pending + 1, columnTitleSequence[pending].title[lang]);
   return `<button class="file column-title-entry" id="column-title-entry" type="button" data-action="column-title-open">
     <span class="file-copy"><strong>${c.title}</strong><small${progress === 'draft' ? ' class="file-draft"' : ''}>${status}</small></span>
     <span class="file-arrow" aria-hidden="true">↗</span>

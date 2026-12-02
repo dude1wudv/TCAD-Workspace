@@ -1,3 +1,4 @@
+import { columnAuditOrders, columnAuditPuzzle, decodeColumnAuditDraft } from './column-audit.js';
 import { columnTitleReference, decodeThreeColumnDraft, getThreeColumnPuzzle, threeColumnPuzzles, validThreeColumnFiling } from './three-column.js';
 const cases = [
   { id: 'mixed', title: { zh: '远近与强弱', en: 'Distance and strength' }, conditions: ['near-low', 'far-high'], order: 'reverse' },
@@ -9,12 +10,12 @@ export const columnTitlePuzzles = cases.map(({ id, title, conditions: ids, order
   ...columnTitleReference(ids),
 }));
 
-const sequence = [...columnTitlePuzzles, ...threeColumnPuzzles];
+export const columnTitleSequence = [...columnTitlePuzzles, ...threeColumnPuzzles, columnAuditPuzzle];
 
 export function nextColumnTitlePuzzle(completed, currentId) {
-  const current = sequence.findIndex(({ id }) => id === currentId);
-  return sequence.find(({ id }) => !completed.some(({ puzzleId }) => puzzleId === id))
-    ?? sequence[(current + 1) % sequence.length];
+  const current = columnTitleSequence.findIndex(({ id }) => id === currentId);
+  return columnTitleSequence.find(({ id }) => !completed.some(({ puzzleId }) => puzzleId === id))
+    ?? columnTitleSequence[(current + 1) % columnTitleSequence.length];
 }
 
 export function columnTitleEvidence(puzzleId, recordId) {
@@ -27,6 +28,7 @@ export function columnTitleEvidence(puzzleId, recordId) {
 }
 
 function decodeDraft(draft) {
+  if (draft?.puzzleId === columnAuditPuzzle.id) return decodeColumnAuditDraft(draft);
   if (getThreeColumnPuzzle(draft?.puzzleId)) return decodeThreeColumnDraft(draft);
   const puzzle = columnTitlePuzzles.find(({ id }) => id === draft?.puzzleId);
   if (!puzzle || typeof draft.opened !== 'boolean') return null;
@@ -48,9 +50,14 @@ export function decodeColumnTitle(raw) {
   if (Array.isArray(value?.completed)) {
     for (const saved of value.completed) {
       const puzzleId = saved?.puzzleId;
-      const filing = getThreeColumnPuzzle(puzzleId)
-        ? validThreeColumnFiling(puzzleId, saved.recordIds) && { puzzleId, recordIds: saved.recordIds }
-        : columnTitleEvidence(puzzleId, saved?.recordId)?.decisive && { puzzleId, recordId: saved.recordId };
+      let filing;
+      if (getThreeColumnPuzzle(puzzleId)) {
+        if (validThreeColumnFiling(puzzleId, saved.recordIds)) filing = { puzzleId, recordIds: saved.recordIds };
+      } else if (puzzleId === columnAuditPuzzle.id) {
+        if (saved.recordId && columnAuditOrders(saved.recordId).length === 1) filing = { puzzleId, recordId: saved.recordId };
+      } else if (columnTitleEvidence(puzzleId, saved?.recordId)?.decisive) {
+        filing = { puzzleId, recordId: saved.recordId };
+      }
       if (!filing) continue;
       completed.delete(puzzleId);
       completed.set(puzzleId, filing);

@@ -29,7 +29,7 @@ export function getThreeColumnPuzzle(puzzleId) {
   return threeColumnPuzzles.find(({ id }) => id === puzzleId);
 }
 
-const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+export const threeColumnPermutations = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
 
 export function threeColumnReadings(puzzleId, recordId) {
   const puzzle = getThreeColumnPuzzle(puzzleId);
@@ -44,7 +44,7 @@ export function threeColumnOrders(puzzleId, opened) {
     record: puzzle.records.find((record) => record.id === id),
     observed: threeColumnReadings(puzzleId, id),
   }));
-  return orders.filter((order) => evidence.every(({ record, observed }) =>
+  return threeColumnPermutations.filter((order) => evidence.every(({ record, observed }) =>
     record && order.every((column, index) => record.readings[column] === observed[index])));
 }
 

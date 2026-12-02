@@ -85,10 +85,10 @@ function ambiguousHtml(records, opened, c, lang) {
     <button class="button primary" type="button" data-action="column-title-retry">${c.retry}</button>`;
 }
 
-function orderHtml(columns, { order, checked, swap }, c) {
+export function threeColumnOrderHtml(columns, { order, checked, swap }, c, clueId) {
   const swapText = swap ? c[order[swap.from] === null ? 'moved' : 'swapped'](c.positions[swap.from], c.positions[swap.to]) : '';
   return `${checked ? `<div class="decision" id="column-title-feedback" tabindex="-1"><h3>${c.incorrect}</h3><p>${c.revise}</p></div>` : ''}
-    <div class="column-title-order" role="group" aria-labelledby="three-column-order-title" aria-describedby="three-column-clue">
+    <div class="column-title-order" role="group" aria-labelledby="three-column-order-title"${clueId ? ` aria-describedby="${clueId}"` : ''}>
       <h3 id="three-column-order-title">${c.order}</h3>
       ${swapText ? `<p id="three-column-assignment">${swapText}</p>` : ''}
       <div class="three-column-slots">
@@ -138,7 +138,7 @@ export function threeColumnHtml(state, save, lang) {
         ${filed ? `<div class="decision pass" id="column-title-outcome" tabindex="-1"><h3>${c.filed}</h3><p>${c.result}</p></div>
           <button class="button primary" type="button" data-action="column-title-next">${columnTitleNextLabel(save, puzzleId, lang)}</button>`
           : remaining ? recordsHtml(records, state, remaining, c, lang)
-            : candidates === 1 ? orderHtml(labels, state, c)
+            : candidates === 1 ? threeColumnOrderHtml(labels, state, c, 'three-column-clue')
               : ambiguousHtml(records, openedRecords, c, lang)}
       </section>
     </div>
