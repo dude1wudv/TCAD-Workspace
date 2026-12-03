@@ -100,7 +100,7 @@ const copy = {
     controls: '运行实验', left: '剩余', test: '次', tests: '次',
     run: '执行所选实验', finished: '两次实验已完成', sealed: '本次实验记录已归档',
     records: '实验记录', noRecords: '执行实验后，读数和波形会收录在这里。',
-    evidenceSummary: '对照摘要', secondCompared: '第 2 次对照第 1 次',
+    evidenceSummary: '对照摘要', secondCompared: '第 2 次对照第 1 次', backToEvidence: '返回对照摘要',
     incidentCompared: (reading) => `两次实验分别对照原事故（读出 ${reading}）`,
     hitPresenceChanged: '有无命中不同',
     sameImpact: '落点相同', changedImpact: '落点变化',
@@ -167,7 +167,7 @@ const copy = {
     controls: 'Run a test', left: 'Remaining', test: 'test', tests: 'tests',
     run: 'Run selected test', finished: 'Both tests complete', sealed: 'Test records archived',
     records: 'Test records', noRecords: 'Readings and waveforms appear here after each test.',
-    evidenceSummary: 'Comparison summary', secondCompared: 'Test 2 compared with test 1',
+    evidenceSummary: 'Comparison summary', secondCompared: 'Test 2 compared with test 1', backToEvidence: 'Back to comparison',
     incidentCompared: (reading) => `Each test compared with the incident (read ${reading})`,
     hitPresenceChanged: 'Hit vs. no hit',
     sameImpact: 'Same location', changedImpact: 'Location changed',
@@ -825,13 +825,14 @@ function predictionsHtml(trial) {
   </div>`;
 }
 
-function recordHtml(record) {
+function recordHtml(record, index, linkToEvidence) {
   const readingTime = t(record.sample);
   return `<article class="record">
-    <h3>${text(record.label)}</h3>
+    <h3${linkToEvidence ? ` id="case-reading-${index}" tabindex="-1"` : ''}>${text(record.label)}</h3>
     <div class="record-meta"><span>${readingTime}</span><span>${t('read')} <b data-bit="${record.reading}">${record.reading}</b></span></div>
     <canvas class="wave" data-wave="${record.id}" aria-hidden="true"></canvas>
     <small>${t('wave')}</small>
+    ${linkToEvidence ? `<a class="evidence-return" href="#evidence-summary-title" data-evidence-jump>${t('backToEvidence')}</a>` : ''}
   </article>`;
 }
 
@@ -855,12 +856,15 @@ function evidenceComparisonHtml(baseline, record) {
 function evidenceSummaryHtml(records, baseline) {
   const [first, second] = records;
   return `<section class="evidence-summary" aria-labelledby="evidence-summary-title">
-    <h3 id="evidence-summary-title">${t('evidenceSummary')}</h3>
+    <h3 id="evidence-summary-title" tabindex="-1">${t('evidenceSummary')}</h3>
     <p>${baseline ? t('incidentCompared')(baseline.reading) : t('secondCompared')}</p>
-    ${baseline ? records.map((record) => `<div class="evidence-summary-entry">
-      <h4>${text(record.label)}</h4>
-      ${evidenceComparisonHtml(baseline, record)}
-    </div>`).join('') : evidenceComparisonHtml(first, second)}
+    ${records.map((record, index) => `<div class="evidence-summary-entry">
+      <a class="evidence-reading" href="#case-reading-${index}" data-evidence-jump>
+        <span>${text(record.label)}</span><span>${t('read')} <b>${record.reading}</b></span>
+      </a>
+      ${baseline ? evidenceComparisonHtml(baseline, record) : ''}
+    </div>`).join('')}
+    ${baseline ? '' : evidenceComparisonHtml(first, second)}
   </section>`;
 }
 
@@ -870,7 +874,8 @@ function recordsHtml() {
     <div class="panel-heading"><h2 id="records-title" tabindex="-1">${t('records')}</h2>${attempt.finalTest ? '' : `<span class="record-count">${attempt.records.length} / 2</span>`}</div>
     ${incident ? `<div class="incident"><strong>${t('incident')}</strong><span>${text(incident.label)} · ${t(incident.sample)} · ${t('read')} <b>${incident.reading}</b></span></div>` : ''}
     ${attempt.records.length
-      ? `<div class="record-list">${attempt.records.map(recordHtml).join('')}</div>`
+      ? `<div class="record-list">${attempt.records.map((record, index) => recordHtml(record, index,
+        !attempt.review && !attempt.finalTest && attempt.records.length === 2)).join('')}</div>`
       : `<p class="empty-records">${t('noRecords')}</p>`}
   </section>`;
 }
@@ -979,7 +984,6 @@ function verdictHtml(caseFile) {
 
   return `<section class="panel verdict" aria-labelledby="verdict-title">
     <div class="panel-heading"><h2 id="verdict-title" tabindex="-1">${t('verdict')}</h2></div>
-    ${!review && canAnswer ? evidenceSummaryHtml(records, caseFile === handoffCase ? handoffBaseline : null) : ''}
     ${review && records.length ? comparisonHtml(caseFile.incident, records) : ''}
     ${review ? reviewPredictionFeedbackHtml(attempt, lang) : ''}
     ${review && canAnswer ? reviewNotebookHtml(caseFile, attempt, lang) : ''}
@@ -990,6 +994,7 @@ function verdictHtml(caseFile) {
         <ul>${caseFile.answers.filter(({ id }) => candidates.includes(id)).map(({ label }) => `<li>${text(label)}</li>`).join('')}</ul>`
         : `<p>${text(explanation[result])}</p>`}
     </div>` : ''}
+    ${!review && records.length === 2 ? evidenceSummaryHtml(records, caseFile === handoffCase ? handoffBaseline : null) : ''}
     ${canAnswer && review && records.length === 1 ? `<p class="verdict-note">${t('decideReview')}</p>` : ''}
     ${canAnswer ? `<fieldset class="options answer-options" aria-label="${t('verdict')}">
       ${caseFile.answers.map((entry) => `<label class="option">
@@ -2894,7 +2899,7 @@ game.addEventListener('change', (event) => {
 
 document.addEventListener('click', (event) => {
   const unmodified = !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
-  const jump = event.target.closest('[data-archive-jump]');
+  const jump = event.target.closest('[data-archive-jump], [data-evidence-jump]');
   if (jump && unmodified) {
     const destination = document.getElementById(jump.hash.slice(1));
     if (!destination) return;

@@ -191,8 +191,8 @@ export const cases = [
       en: 'Start from the original hit. Lower only the strength in one test and move only the hit in the other.',
     },
     correction: {
-      zh: '近处低强度读出 0，远处高强度读出 1。再看哪项变化能解释这两条记录。',
-      en: 'The weak nearby hit read 0. The strong distant hit read 1. Check which explanation fits both records.',
+      zh: '原事故读出 0。只降低强度，仍读出 0。保留原强度、只移远落点，读数变成 1。',
+      en: 'The incident read 0. Lowering only the strength still gave 0. Moving only the hit farther away gave 1.',
     },
     advisor: {
       zh: '以近处、高强度的事故为起点。试一次只降强度，再试一次只移远落点。两次都按时读。',
