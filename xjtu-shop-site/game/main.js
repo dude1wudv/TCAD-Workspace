@@ -2829,7 +2829,7 @@ game.addEventListener('change', (event) => {
     else game.querySelector('[data-action="weekly-check"]').disabled = false;
   } else if (name === 'weekly-replay-condition' && weeklyAttempt?.matches) {
     weeklyAttempt.replayCondition = value;
-    game.querySelector('#weekly-replay-result').innerHTML = weeklyReplayResultHtml(weeklyAttempt.challenge, value, lang);
+    game.querySelector('#weekly-replay-result').innerHTML = weeklyReplayResultHtml(weeklyAttempt, lang);
   } else if (name === 'weekly-practice-condition') {
     const { practice } = weeklyAttempt;
     practice.condition = value;

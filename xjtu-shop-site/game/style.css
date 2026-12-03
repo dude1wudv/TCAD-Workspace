@@ -677,25 +677,10 @@ a.archive-stage:hover { background: var(--surface); }
 .withdrawal-results [data-restored="true"] dd { color: var(--evidence); }
 .withdrawal-results dd span { display: block; color: var(--muted); }
 .weekly-replay-content legend { margin-block-end: 6px; padding: 0; font-weight: 650; }
+.weekly-replay-comparison { margin-block-end: 8px; font-variant-numeric: tabular-nums; }
+.weekly-replay-comparison tr > :not(:first-child) { width: 23%; text-align: center; }
+.weekly-replay-comparison small { font-size: .75rem; font-weight: 650; }
 .weekly-replay-outcome { color: var(--muted); }
-.weekly-replay-outcome:not(:empty) { margin-block-end: 4px; }
-.weekly-replay-readings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.weekly-replay-readings > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 7px;
-  padding-block: 6px;
-  border-block-start: 1px solid var(--line);
-}
-.weekly-replay-bit { font: 650 .95rem var(--mono); }
 
 .read-practice, .conflict, .condition-grid, .paired-review, .reading-schedule, .wave-alignment, .repeat-trials, .read-contrast, .archive-hearing, .model-shift { overflow-wrap: anywhere; }
 :is(.read-practice, .conflict, .condition-grid, .paired-review, .reading-schedule, .wave-alignment, .repeat-trials, .read-contrast, .archive-hearing, .model-shift) .lab-navigation { align-items: center; flex-wrap: wrap; gap: 4px 12px; }
