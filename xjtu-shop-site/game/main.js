@@ -1896,6 +1896,7 @@ function createChipDefenseSession(mapId, mode = 'resume') {
     mapId,
     edges: filed ? record : draft?.edges ?? [],
     reviewed: filed || (draft?.reviewed ?? false),
+    previousReplayEdges: null,
     first: null,
     cursor: chipDefenseCells[0],
     warning: null,
@@ -1940,6 +1941,7 @@ function selectChipDefenseCell(cell) {
     if (!edge) state.warning = 'adjacent';
     else if (!state.edges.includes(edge) && state.edges.length === chipDefenseMaps[state.mapId].budget) state.warning = 'budget';
     else {
+      if (state.reviewed) state.previousReplayEdges = state.edges;
       state.edges = state.edges.includes(edge) ? state.edges.filter((item) => item !== edge) : [...state.edges, edge];
       state.first = null;
       state.reviewed = false;
@@ -1995,6 +1997,7 @@ function fileChipDefense() {
   save(settings.chipDefense, JSON.stringify(chipDefenseSave));
   rememberArchiveDraft(`chipDefense:${state.mapId}`, false);
   state.filed = true;
+  state.previousReplayEdges = null;
   state.first = null;
   state.warning = null;
   state.inspectedRoute = null;
@@ -3522,6 +3525,18 @@ document.addEventListener('click', (event) => {
       if (!route) break;
       chipDefenseSession.inspectedRoute = null;
       render({ focus: `[data-action="chip-defense-inspect"][data-value="${route}"]`, scrollFocusToStart: true });
+      break;
+    }
+    case 'chip-defense-adjust': {
+      const state = chipDefenseSession;
+      if (!state?.reviewed || state.filed) break;
+      const cell = value ?? state.cursor;
+      if (!chipDefenseCells.includes(cell)) break;
+      state.inspectedRoute = null;
+      state.cursor = cell;
+      state.first = null;
+      state.warning = null;
+      render({ focus: chipDefenseCellSelector(cell), scrollFocusToStart: true });
       break;
     }
     case 'chip-defense-file':

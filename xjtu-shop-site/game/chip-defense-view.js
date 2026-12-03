@@ -22,6 +22,11 @@ const copy = {
     results: '回放结果', summary: (stopped, total) => `已拦住 ${stopped} / ${total} 条路线。`,
     stopped: (edge) => `停在 ${edge}`, arrived: (cell) => `到达终点 ${cell}`,
     inspect: (number) => `在棋盘查看路线 ${number}`, allRoutes: '返回全部回放结果',
+    adjustBoard: '回棋盘调整布防', adjustAt: (cell) => `去 ${cell} 调整布防`,
+    replayPending: '布防已改动，请重新回放查看结果。',
+    comparison: (count, total) => `与调整前相比，${total} 条路线中有 ${count} 条的结果改变。`,
+    sameOutcome: '与调整前相比，各路线的结果相同。',
+    previousOutcome: (outcome) => `调整前${outcome}`,
     traveled: (cells) => `已走 ${cells}`, filed: '地图已归档', next: '前往地图乙 →',
   },
   en: {
@@ -45,6 +50,11 @@ const copy = {
     results: 'Replay results', summary: (stopped, total) => `${stopped} of ${total} routes stopped.`,
     stopped: (edge) => `Stopped at ${edge}`, arrived: (cell) => `Reached the finish at ${cell}`,
     inspect: (number) => `Show route ${number} on the board`, allRoutes: 'Back to all replay results',
+    adjustBoard: 'Adjust shields on the board', adjustAt: (cell) => `Adjust shields at ${cell}`,
+    replayPending: 'Shields changed. Replay to see the new results.',
+    comparison: (count, total) => `${count} of ${total} route outcomes changed after the adjustment.`,
+    sameOutcome: 'All route outcomes match the replay before the adjustment.',
+    previousOutcome: (outcome) => `Before: ${outcome}`,
     traveled: (cells) => `Traveled ${cells}`, filed: 'Map filed', next: 'Go to Map B →',
   },
 };
@@ -150,14 +160,26 @@ function routeKeyHtml(paths, shields, c) {
   </section>`;
 }
 
-function resultsHtml(results, stopped, c) {
-  return `<section class="chip-defense-detail" id="chip-defense-results" tabindex="-1" aria-labelledby="chip-defense-results-title" aria-describedby="chip-defense-summary">
+function routeOutcome({ route, stoppedAt }, c) {
+  return stoppedAt ? c.stopped(segmentLabel(stoppedAt)) : c.arrived(route.at(-1));
+}
+
+function adjustButton(cell, c) {
+  return `<button class="text-button chip-defense-adjust" type="button" data-action="chip-defense-adjust"${cell ? ` data-value="${cell}"` : ''}>${cell ? c.adjustAt(cell) : c.adjustBoard}</button>`;
+}
+
+function resultsHtml(results, stopped, previous, canAdjust, c) {
+  const changed = previous ? results.filter(({ stoppedAt }, index) => stoppedAt !== previous[index].stoppedAt).length : 0;
+  return `<section class="chip-defense-detail" id="chip-defense-results" tabindex="-1" aria-labelledby="chip-defense-results-title" aria-describedby="chip-defense-summary${previous ? ' chip-defense-comparison' : ''}">
     <h2 id="chip-defense-results-title">${c.results}</h2>
     <p id="chip-defense-summary">${c.summary(stopped, results.length)}</p>
-    <ol class="chip-defense-results-list" role="list">${results.map(({ route, stoppedAt, traveled }, index) => `<li data-chip-path="${index + 1}" data-stopped-at="${stoppedAt ?? ''}">
+    ${previous ? `<p id="chip-defense-comparison">${changed ? c.comparison(changed, results.length) : c.sameOutcome}</p>` : ''}
+    ${canAdjust ? adjustButton(null, c) : ''}
+    <ol class="chip-defense-results-list" role="list">${results.map((result, index) => `<li data-chip-path="${index + 1}" data-stopped-at="${result.stoppedAt ?? ''}">
       <button class="text-button" type="button" data-action="chip-defense-inspect" data-value="${index + 1}" aria-controls="chip-defense-board">${c.inspect(index + 1)}</button>
-      <span>${stoppedAt ? c.stopped(segmentLabel(stoppedAt)) : c.arrived(route.at(-1))}</span>
-      <small>${c.traveled(routeLabel(traveled))}</small>
+      <span>${routeOutcome(result, c)}</span>
+      ${previous && previous[index].stoppedAt !== result.stoppedAt ? `<small data-chip-previous>${c.previousOutcome(routeOutcome(previous[index], c))}</small>` : ''}
+      <small>${c.traveled(routeLabel(result.traveled))}</small>
     </li>`).join('')}</ol>
   </section>`;
 }
@@ -174,16 +196,19 @@ function outcomeHtml(mapId, draft, c) {
 
 export function chipDefenseHtml(state, save, lang) {
   const c = copy[lang];
-  const { mapId, edges, first, reviewed, warning, filed, inspectedRoute } = state;
+  const { mapId, edges, first, reviewed, previousReplayEdges, warning, filed, inspectedRoute } = state;
   const { budget, paths } = chipDefenseMaps[mapId];
   const shields = new Set(edges);
   const results = reviewed || filed ? runChipDefense(mapId, [...shields]) : null;
+  const previous = reviewed && previousReplayEdges ? runChipDefense(mapId, previousReplayEdges) : null;
   const stopped = results?.filter(({ stoppedAt }) => stoppedAt).length ?? 0;
   const canFile = reviewed && stopped === paths.length;
   const segments = routeSegments(paths, results, inspectedRoute);
   const inspected = results?.[inspectedRoute - 1];
+  const lastCell = inspected?.traveled.at(-1);
   const coverageLocked = !save.filed.shared && !(filed && mapId === 'shared');
-  const status = warning === 'adjacent' ? c.adjacent(first) : warning === 'budget' ? c.overBudget(first) : first ? c.selected(first) : '';
+  const pending = !reviewed && previousReplayEdges;
+  const status = warning === 'adjacent' ? c.adjacent(first) : warning === 'budget' ? c.overBudget(first) : first ? c.selected(first) : pending ? c.replayPending : '';
 
   return `<div class="chip-defense">
     <header class="lab-heading">
@@ -203,10 +228,13 @@ export function chipDefenseHtml(state, save, lang) {
         <div class="chip-defense-board-heading"><h2 id="chip-defense-board-title" tabindex="-1">${inspected ? c.route(inspectedRoute) : c.board}</h2><span>${c.budget(shields.size, budget)}</span></div>
         <p id="chip-defense-instructions">${inspected ? c.inspectBoard : filed ? c.readOnly : c.instructions}</p>
         ${inspected ? `<div id="chip-defense-inspection">
-          <p>${inspected.stoppedAt ? c.stopped(segmentLabel(inspected.stoppedAt)) : c.arrived(inspected.route.at(-1))}</p>
+          <p>${routeOutcome(inspected, c)}</p>
           <p class="chip-defense-coordinates">${c.traveled(routeLabel(inspected.traveled))}</p>
         </div>` : ''}
-        ${inspected ? `<button class="text-button chip-defense-all-routes" type="button" data-action="chip-defense-all-routes">${c.allRoutes}</button>` : ''}
+        ${inspected ? `<div class="chip-defense-actions chip-defense-inspection-actions">
+          <button class="text-button" type="button" data-action="chip-defense-all-routes">${c.allRoutes}</button>
+          ${filed ? '' : adjustButton(lastCell, c)}
+        </div>` : ''}
         ${boardHtml(state, paths, segments, shields, c)}
         ${filed || inspected ? '' : `<p id="chip-defense-status" role="status"${warning ? ' class="chip-defense-warning"' : ''}>${status}</p>
           <div class="chip-defense-actions">
@@ -217,7 +245,7 @@ export function chipDefenseHtml(state, save, lang) {
       <div class="panel chip-defense-notes">
         ${filed ? outcomeHtml(mapId, save.drafts[mapId], c) : ''}
         ${routeKeyHtml(paths, shields, c)}
-        ${results ? resultsHtml(results, stopped, c) : ''}
+        ${results ? resultsHtml(results, stopped, previous, !filed && !inspected, c) : ''}
       </div>
     </div>
   </div>`;
