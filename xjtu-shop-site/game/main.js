@@ -1930,7 +1930,7 @@ function saveChipDefenseDraft() {
 
 function selectChipDefenseCell(cell) {
   const state = chipDefenseSession;
-  if (!state || state.filed || !chipDefenseCells.includes(cell)) return;
+  if (!state || state.filed || state.inspectedRoute || !chipDefenseCells.includes(cell)) return;
   state.cursor = cell;
   state.warning = null;
   if (!state.first || state.first === cell) {
@@ -1981,6 +1981,7 @@ function replayChipDefense() {
   state.first = null;
   state.warning = null;
   state.reviewed = true;
+  state.inspectedRoute = null;
   saveChipDefenseDraft();
   play(testAudio);
   render({ focus: '#chip-defense-results' });
@@ -1996,6 +1997,7 @@ function fileChipDefense() {
   state.filed = true;
   state.first = null;
   state.warning = null;
+  state.inspectedRoute = null;
   play(closeAudio);
   render({ focus: '#chip-defense-outcome' });
 }
@@ -3508,6 +3510,20 @@ document.addEventListener('click', (event) => {
     case 'chip-defense-replay':
       replayChipDefense();
       break;
+    case 'chip-defense-inspect': {
+      const route = Number(value);
+      if (!chipDefenseSession?.reviewed || !chipDefenseMaps[chipDefenseSession.mapId].paths[route - 1]) break;
+      chipDefenseSession.inspectedRoute = route;
+      render({ focus: '#chip-defense-board-title', scrollFocusToStart: true });
+      break;
+    }
+    case 'chip-defense-all-routes': {
+      const route = chipDefenseSession?.inspectedRoute;
+      if (!route) break;
+      chipDefenseSession.inspectedRoute = null;
+      render({ focus: `[data-action="chip-defense-inspect"][data-value="${route}"]`, scrollFocusToStart: true });
+      break;
+    }
     case 'chip-defense-file':
       fileChipDefense();
       break;
