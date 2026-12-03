@@ -1362,6 +1362,8 @@ dialog::backdrop { background: var(--scrim); }
 .glossary-terms details { border-block-start: 1px solid var(--line); }
 .glossary-terms details:last-child { border-block-end: 1px solid var(--line); }
 .glossary-terms summary { min-block-size: 44px; padding: 12px 4px; font-size: .93rem; font-weight: 650; cursor: pointer; }
+.glossary-terms summary, #glossary button, [data-action="glossary"] { -webkit-tap-highlight-color: transparent; }
+.glossary-terms summary:active { background: var(--quiet); }
 .glossary-terms summary::marker { color: var(--accent); }
 .glossary-terms details[open] summary { color: var(--accent); }
 .glossary-term-body { padding: 0 20px 12px; color: var(--muted); font-size: .88rem; line-height: 1.5; }
