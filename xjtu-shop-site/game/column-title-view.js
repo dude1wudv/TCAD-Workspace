@@ -1,12 +1,11 @@
 import { columnTitleEvidence, columnTitlePuzzles, columnTitleSequence, nextColumnTitlePuzzle } from './column-title.js';
+import { columnTitleHeading } from './column-entry-view.js';
 
 const orders = ['forward', 'reverse'];
 const copy = {
   zh: {
-    title: '找回列标题', back: '盲样复核', catalog: '卷宗目录', backToCatalog: '返回卷宗目录',
+    title: columnTitleHeading.zh, back: '盲样复核', catalog: '卷宗目录', backToCatalog: '返回卷宗目录',
     crossCheck: '跨卷补证', backToCrossCheck: '返回跨卷补证',
-    ready: '支线 · 查一条记录，找回左右列标题', draft: '有草稿 · 继续核对', complete: '已归档 · 回看最近一份',
-    advanced: (number, title) => `第 ${number} 份待完成 · ${title}`,
     matrix: '条件矩阵', sample: '样本', sealed: '封存记录',
     instructions: '同一份档案的三条记录共用一套列顺序。每次只能查阅一条记录，先选样本，再查阅。', reveal: '查阅选中的记录',
     opened: (sample) => `已查阅 · ${sample}`, left: '左列', right: '右列',
@@ -20,10 +19,8 @@ const copy = {
     next: '下一份', first: '回到第一份', saved: '回看最近归档', resume: '回到草稿',
   },
   en: {
-    title: 'Restore column titles', back: 'Blind review', catalog: 'Case catalog', backToCatalog: 'Back to case catalog',
+    title: columnTitleHeading.en, back: 'Blind review', catalog: 'Case catalog', backToCatalog: 'Back to case catalog',
     crossCheck: 'Cross-file evidence', backToCrossCheck: 'Back to cross-file evidence',
-    ready: 'Side activity · Read one record to recover its column titles', draft: 'Draft · Continue matching', complete: 'Filed · View the latest record',
-    advanced: (number, title) => `Puzzle ${number} available · ${title}`,
     matrix: 'Condition matrix', sample: 'Sample', sealed: 'Sealed records',
     instructions: 'All three records in this file share the same column order. You can open only one per attempt. Select a sample, then open its record.', reveal: 'Open selected record',
     opened: (sample) => `Opened · ${sample}`, left: 'Left column', right: 'Right column',
@@ -63,17 +60,6 @@ export function columnTitleFiledActionHtml({ returnTo }, save, currentId, lang) 
   const label = returnTo === 'cross-check' ? c.backToCrossCheck
     : returnTo === 'catalog' ? c.backToCatalog : columnTitleNextLabel(save, currentId, lang);
   return `<button class="button primary" type="button" data-action="${action}">${label}</button>`;
-}
-
-export function columnTitleEntryHtml(progress, save, lang) {
-  const c = copy[lang];
-  const completed = new Set(save.completed.map(({ puzzleId }) => puzzleId));
-  const pending = progress === 'complete' && !save.draft ? columnTitleSequence.findIndex(({ id }) => !completed.has(id)) : -1;
-  const status = pending < columnTitlePuzzles.length ? c[progress] : c.advanced(pending + 1, columnTitleSequence[pending].title[lang]);
-  return `<button class="file column-title-entry" id="column-title-entry" type="button" data-action="column-title-open">
-    <span class="file-copy"><strong>${c.title}</strong><small${progress === 'draft' ? ' class="file-draft"' : ''}>${status}</small></span>
-    <span class="file-arrow" aria-hidden="true">↗</span>
-  </button>`;
 }
 
 function matrixHtml(records, headings, c, lang) {

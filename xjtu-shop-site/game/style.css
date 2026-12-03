@@ -2711,6 +2711,16 @@ dialog::backdrop { background: var(--scrim); }
 }
 .column-cross-check-receipts > li > p { flex-basis: 100%; }
 
+.column-load {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+  margin-block: .4rem .8rem;
+  color: var(--muted);
+  font-size: .85rem;
+}
+.column-load p { margin-block: 0; }
+.column-load .text-button { text-decoration: underline; text-underline-offset: .2em; }
+
 #column-catalog-entry.file {
   inline-size: 100%;
   min-block-size: 52px;

@@ -1,22 +1,17 @@
+import { columnCatalogTitle } from './column-entry-view.js';
+
 const copy = {
   zh: {
-    title: '卷宗目录', back: '盲样复核', viewFiling: '回看归档',
+    title: columnCatalogTitle.zh, back: '盲样复核', viewFiling: '回看归档',
     status: { filed: '已归档', draft: '有草稿', ready: '可开始', locked: '未解锁' },
     action: { filed: '回看', draft: '续玩', ready: '开始' },
   },
   en: {
-    title: 'Case catalog', back: 'Blind review', viewFiling: 'View filing',
+    title: columnCatalogTitle.en, back: 'Blind review', viewFiling: 'View filing',
     status: { filed: 'Filed', draft: 'Draft', ready: 'Ready', locked: 'Locked' },
     action: { filed: 'Review', draft: 'Resume', ready: 'Start' },
   },
 };
-
-export function columnCatalogEntryHtml(lang) {
-  return `<button class="file" id="column-catalog-entry" type="button" data-action="column-catalog">
-    <span class="file-copy"><strong>${copy[lang].title}</strong></span>
-    <span class="file-arrow" aria-hidden="true">↗</span>
-  </button>`;
-}
 
 function columnCatalogRowHtml({ id, title, status, hasFiling }, lang) {
   const c = copy[lang];

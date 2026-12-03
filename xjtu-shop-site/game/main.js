@@ -34,16 +34,11 @@ import { conflictEntryHtml, conflictHtml } from './conflict-view.js';
 import { canFilePreservation, decodePreservation, filedPreservationDraft, gateIds, newPreservationDraft } from './preservation.js';
 import { preservationEntryHtml, preservationHtml } from './preservation-view.js';
 import { columnAuditOrders, columnAuditOriginal, columnAuditPuzzle, newColumnAuditDraft } from './column-audit.js';
-import { columnAuditHtml } from './column-audit-view.js';
-import { columnCatalogEntryHtml, columnCatalogHtml } from './column-catalog-view.js';
+import { columnCatalogEntryHtml, columnTitleEntryHtml } from './column-entry-view.js';
 import { columnCrossCheckPuzzle, columnCrossCheckReceipts, columnCrossCheckVerdicts, columnCrossCheckVolumes, newColumnCrossCheckDraft, validColumnCrossCheckFiling } from './column-cross-check.js';
-import { columnCrossCheckHtml, columnCrossCheckSourceHtml } from './column-cross-check-view.js';
 import { columnHandoffEvidence, columnHandoffPuzzle, columnHandoffVerdicts, newColumnHandoffDraft, validColumnHandoffFiling } from './column-handoff.js';
-import { columnHandoffHtml } from './column-handoff-view.js';
 import { columnTitleCatalogRows, columnTitleEvidence, columnTitlePuzzles, decodeColumnTitle, nextColumnTitlePuzzle } from './column-title.js';
-import { columnTitleEntryHtml, columnTitleHtml } from './column-title-view.js';
 import { getThreeColumnPuzzle, newThreeColumnDraft, threeColumnOrders, threeColumnReadings } from './three-column.js';
-import { threeColumnHtml } from './three-column-view.js';
 import { decodeDraft, encodeDraft } from './draft.js';
 import { createHoldout, holdoutRecordIds, reviewHoldout } from './holdout.js';
 import { holdoutEntryHtml, holdoutHtml } from './holdout-view.js';
@@ -52,7 +47,6 @@ import { alertReviewEntryHtml, alertReviewHtml } from './alert-review-view.js';
 import { decodeMissingPage, missingPageConflicts, missingPagePuzzles, missingPageReference } from './missing-page.js';
 import { missingPageEntryHtml, missingPageHtml } from './missing-page-view.js';
 import { newPartialFilingDraft, partialFilingPuzzle, validPartialFilingOrder } from './partial-filing.js';
-import { partialFilingHtml } from './partial-filing-view.js';
 import { createModelShift, decodeModelShift, modelShiftDispositions, modelShiftTickets, reviewModelShift } from './model-shift.js';
 import { modelShiftEntryHtml, modelShiftHtml } from './model-shift-view.js';
 import { decodeOrderTrial, orderTrialCases, orderTrialGoalReached, runOrderTrial } from './order-trial.js';
@@ -161,6 +155,8 @@ const copy = {
     handoffCheck: '核对交接', handoffFiled: '交接已归档',
     handoffRetry: '这次仍读出 0。再找一找哪次对照读出了不同的值。',
     handoffNext: '复核首份样本',
+    columnLoading: '正在加载卷宗…', columnLoadFailed: '卷宗加载失败。重新加载游戏后可继续，草稿仍保存在本机。',
+    columnReload: '重新加载游戏',
     rechecks: '盲样复核', recheckIntro: '三份样本出现了同样的翻转。每份最多测两次，判断哪些解释符合读数。',
     tryRechecks: '打开盲样复核', verified: '已复核', retryFinding: '重新判断',
     incident: '已有事故记录', recheckDone: '复核完成', chooseTest: '先做一次实验。',
@@ -234,6 +230,8 @@ const copy = {
     handoffRetry: 'This test still reads 0. Look for the test with a different reading.',
     handoffNext: 'Review the first sample',
     rechecks: 'Blind sample review', recheckIntro: 'Three samples show the same flip. Use up to two tests per sample to see which explanations fit.',
+    columnLoading: 'Loading case files…', columnLoadFailed: 'Case files could not load. Reload the game to continue with your saved drafts.',
+    columnReload: 'Reload game',
     tryRechecks: 'Review blind samples', verified: 'Reviewed', retryFinding: 'Revise finding',
     incident: 'Original incident record', recheckDone: 'Review complete', chooseTest: 'Start by running one test.',
     decideReview: 'Submit your current finding or use your remaining test.',
@@ -444,6 +442,8 @@ let missingPageSession = null;
 const columnTitleSave = decodeColumnTitle(stored(settings.columnTitle));
 let columnTitleSession = null;
 let columnCatalogOpen = false;
+let columnViews;
+let columnViewRequest;
 let crossCheckBeforeReview = null;
 let weeklyAttempt = null;
 let testPlan = null;
@@ -1360,19 +1360,19 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   const visibleReplay = game.querySelector('#weekly-replay');
   if (!top && visibleReplay && weeklyAttempt?.matches) weeklyAttempt.replayOpen = visibleReplay.open;
   if (columnCatalogOpen) {
-    game.innerHTML = columnCatalogHtml(columnTitleCatalogRows(columnTitleSave), lang);
+    game.innerHTML = columnViews.columnCatalogHtml(columnTitleCatalogRows(columnTitleSave), lang);
   } else if (columnTitleSession?.puzzleId === columnCrossCheckPuzzle.id) {
-    game.innerHTML = columnCrossCheckHtml(columnTitleSession, columnTitleSave, lang);
+    game.innerHTML = columnViews.columnCrossCheckHtml(columnTitleSession, columnTitleSave, lang);
   } else if (columnTitleSession?.puzzleId === columnHandoffPuzzle.id) {
-    game.innerHTML = columnHandoffHtml(columnTitleSession, columnTitleSave, lang);
+    game.innerHTML = columnViews.columnHandoffHtml(columnTitleSession, columnTitleSave, lang);
   } else if (columnTitleSession?.puzzleId === partialFilingPuzzle.id) {
-    game.innerHTML = partialFilingHtml(columnTitleSession, columnTitleSave, lang);
+    game.innerHTML = columnViews.partialFilingHtml(columnTitleSession, columnTitleSave, lang);
   } else if (columnTitleSession?.puzzleId === columnAuditPuzzle.id) {
-    game.innerHTML = columnAuditHtml(columnTitleSession, columnTitleSave, lang);
+    game.innerHTML = columnViews.columnAuditHtml(columnTitleSession, columnTitleSave, lang);
   } else if (columnTitleSession) {
     game.innerHTML = getThreeColumnPuzzle(columnTitleSession.puzzleId)
-      ? threeColumnHtml(columnTitleSession, columnTitleSave, lang)
-      : columnTitleHtml(columnTitleSession, columnTitleSave, lang);
+      ? columnViews.threeColumnHtml(columnTitleSession, columnTitleSave, lang)
+      : columnViews.columnTitleHtml(columnTitleSession, columnTitleSave, lang);
   }
   else if (missingPageSession) game.innerHTML = missingPageHtml(missingPageSession, missingPageSave, lang);
   else if (chipDefenseSession) game.innerHTML = chipDefenseHtml(chipDefenseSession, chipDefenseSave, lang);
@@ -1442,7 +1442,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   const searchQuery = game.querySelector('#archive-search-query');
   if (searchQuery) searchQuery.value = archiveSearch.query;
   if (columnTitleSession?.returnTo === 'cross-check') {
-    game.querySelector('.column-title-layout').insertAdjacentHTML('beforebegin', columnCrossCheckSourceHtml(columnTitleSession.puzzleId, lang));
+    game.querySelector('.column-title-layout').insertAdjacentHTML('beforebegin', columnViews.columnCrossCheckSourceHtml(columnTitleSession.puzzleId, lang));
   }
   redraw(animate);
   if (top) window.scrollTo(0, 0);
@@ -2463,6 +2463,53 @@ function showSavedColumnTitle(saved = columnTitleSave.completed.at(-1), returnTo
   }
   const puzzle = columnTitlePuzzles.find(({ id }) => id === saved.puzzleId);
   showColumnTitle({ puzzleId: puzzle.id, selected: saved.recordId, opened: true, order: puzzle.order }, true, returnTo);
+}
+
+function clearColumnViewRequest() {
+  if (!columnViewRequest) return;
+  const { button, notice, description } = columnViewRequest;
+  if (description) button.setAttribute('aria-describedby', description);
+  else button.removeAttribute('aria-describedby');
+  notice.remove();
+  columnViewRequest = null;
+}
+
+async function prepareColumnViews(button) {
+  if (columnViewRequest?.button === button) {
+    columnViewRequest.notice.querySelector('button')?.focus();
+    return false;
+  }
+  clearColumnViewRequest();
+  const notice = document.createElement('div');
+  notice.className = 'column-load';
+  const status = document.createElement('p');
+  status.id = 'column-load-status';
+  status.setAttribute('role', 'status');
+  notice.append(status);
+  button.after(notice);
+  const description = button.getAttribute('aria-describedby');
+  button.setAttribute('aria-describedby', description ? description + ' column-load-status' : status.id);
+  const request = { button, notice, description };
+  columnViewRequest = request;
+  status.textContent = t('columnLoading');
+  try {
+    columnViews = await import('./column-views.js');
+  } catch {
+    if (columnViewRequest === request && button.isConnected) {
+      status.textContent = t('columnLoadFailed');
+      const reload = document.createElement('button');
+      reload.className = 'text-button';
+      reload.type = 'button';
+      reload.dataset.action = 'column-load-reload';
+      reload.textContent = t('columnReload');
+      reload.setAttribute('aria-describedby', status.id);
+      notice.append(reload);
+    }
+    return false;
+  }
+  if (columnViewRequest !== request || !button.isConnected) return false;
+  clearColumnViewRequest();
+  return true;
 }
 
 function openColumnTitle() {
@@ -3610,13 +3657,14 @@ game.addEventListener('change', (event) => {
   }
 });
 
-document.addEventListener('click', (event) => {
+document.addEventListener('click', async (event) => {
   const unmodified = !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
   const jump = event.target.closest('[data-archive-jump], [data-evidence-jump]');
   if (jump && unmodified) {
     const destination = document.getElementById(jump.hash.slice(1));
     if (!destination) return;
     event.preventDefault();
+    clearColumnViewRequest();
     destination.focus({ preventScroll: true });
     destination.scrollIntoView({ block: 'start' });
     return;
@@ -3624,12 +3672,22 @@ document.addEventListener('click', (event) => {
   const returning = event.target.closest('[data-return]');
   if (returning && unmodified && (attempt || caseOverviewBit !== null || weeklyAttempt || testPlan || practiceAttempt || writeBitSession || sandboxOpen || reproductionOpen || refutationOpen || claimRevisionOpen || folioOpen || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
+    clearColumnViewRequest();
     showArchive();
     return;
   }
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
   const { action, value } = button.dataset;
+  if (action === 'column-load-reload') {
+    location.reload();
+    return;
+  }
+  if (!columnViews && (action === 'column-title-open' || action === 'column-catalog')) {
+    if (!columnTitleUnlocked() || !await prepareColumnViews(button)) return;
+  } else {
+    clearColumnViewRequest();
+  }
   if (button.dataset.draftId) {
     draftReturn = {
       id: button.dataset.draftId,
