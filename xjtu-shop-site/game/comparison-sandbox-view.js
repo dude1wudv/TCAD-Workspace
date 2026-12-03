@@ -1,4 +1,4 @@
-import { sandboxComparison, sandboxFields } from './comparison-sandbox.js';
+import { sandboxComparison, sandboxFields, sandboxSweep } from './comparison-sandbox.js';
 
 const copy = {
   zh: {
@@ -19,6 +19,17 @@ const copy = {
     predictionOptions: { '': '跳过预测', same: '读数相同', different: '读数不同' },
     predictionFeedback: (predicted, actual, match) => `你猜${predicted}，实际${actual}。${match ? '猜对了。' : '猜错了。'}`,
     result: '读取结果',
+    sweepTitle: '单项扫描',
+    sweepIntro: '只改变所选条件，其余两项沿用 A。点「载入 B」可带回整组条件。',
+    sweepField: '要扫描的条件',
+    sweepRun: '运行扫描',
+    sweepResults: '扫描结果',
+    sweepBaseline: (reading) => `样本 A 读数为 ${reading}。`,
+    sweepOriginal: '（A 原值）',
+    sweepReading: 'B 读数',
+    sweepAction: '操作',
+    sweepUse: '载入 B',
+    sweepUseLabel: (field, value) => `载入 B，将${field}设为${value}`,
     recent: '最近读取',
     reading: '读数',
     restore: '复看',
@@ -48,6 +59,17 @@ const copy = {
     predictionOptions: { '': 'Skip prediction', same: 'Same bits', different: 'Different bits' },
     predictionFeedback: (predicted, actual, match) => `You predicted ${predicted.toLowerCase()} and got ${actual.toLowerCase()}. ${match ? 'Correct.' : 'Incorrect.'}`,
     result: 'Read results',
+    sweepTitle: 'Single-condition sweep',
+    sweepIntro: 'Vary one condition and keep the other two from A. “Load to B” applies the full set of conditions in that row.',
+    sweepField: 'Condition to sweep',
+    sweepRun: 'Run sweep',
+    sweepResults: 'Sweep results',
+    sweepBaseline: (reading) => `Sample A reads ${reading}.`,
+    sweepOriginal: ' (A)',
+    sweepReading: 'B reading',
+    sweepAction: 'Action',
+    sweepUse: 'Load to B',
+    sweepUseLabel: (field, value) => `Load to B with ${field.toLowerCase()} set to ${value}`,
     recent: 'Recent readings',
     reading: 'reading',
     restore: 'Review',
@@ -103,6 +125,52 @@ function sandboxFeedback(state, c) {
   return { differences, status, readings, note, prediction, predictionFeedback };
 }
 
+function sampleSettings(sample, c) {
+  return Object.keys(sandboxFields).map((field) => {
+    const value = sample[field];
+    return `${c.fields[field]} ${c.options[value] ?? value}`;
+  }).join(c.fieldSeparator);
+}
+
+function sweepHtml(state, c, { field, ran, open }) {
+  const result = ran ? sandboxSweep(state, field) : null;
+
+  return `<details id="sandbox-sweep" class="sandbox-sweep"${open ? ' open' : ''}>
+    <summary>${c.sweepTitle}</summary>
+    <p class="sandbox-sweep-intro">${c.sweepIntro}</p>
+    <p class="sandbox-sweep-reference"><strong>${c.sample('a')}</strong> <span id="sandbox-sweep-reference-settings">${sampleSettings(state.a, c)}</span></p>
+    <div class="sandbox-sweep-controls">
+      <label for="sandbox-sweep-field">
+        <span>${c.sweepField}</span>
+        <select id="sandbox-sweep-field" class="lab-select">
+          ${Object.keys(sandboxFields).map((key) => `<option value="${key}"${key === field ? ' selected' : ''}>${c.fields[key]}</option>`).join('')}
+        </select>
+      </label>
+      <button class="button ghost" type="button" data-action="sandbox-sweep-run" aria-controls="sandbox-sweep-results">${c.sweepRun}</button>
+    </div>
+    <section id="sandbox-sweep-results" aria-labelledby="sandbox-sweep-results-title"${result ? '' : ' hidden'}>
+      <h2 id="sandbox-sweep-results-title" tabindex="-1">${c.sweepResults}</h2>
+      ${result ? `
+        <p>${c.sweepBaseline(result.baseline)}</p>
+        <table class="sandbox-sweep-table">
+          <thead>
+            <tr><th scope="col">${c.fields[field]}</th><th scope="col">${c.sweepReading}</th><th scope="col">${c.sweepAction}</th></tr>
+          </thead>
+          <tbody>
+            ${result.rows.map(({ value, reading }) => {
+              const label = c.options[value] ?? value;
+              return `<tr>
+                <th scope="row">${label}${value === state.a[field] ? `<small>${c.sweepOriginal}</small>` : ''}</th>
+                <td>${reading}</td>
+                <td><button class="text-button" type="button" data-action="sandbox-sweep-use" data-value="${value}" aria-label="${c.sweepUseLabel(c.fields[field], label)}">${c.sweepUse}</button></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>` : ''}
+    </section>
+  </details>`;
+}
+
 function historyHtml(history, c, open) {
   if (!history?.length) return '';
 
@@ -114,16 +182,12 @@ function historyHtml(history, c, open) {
         return `<li class="sandbox-history-item">
           <div class="sandbox-history-samples">
             ${samples.map((id, sampleIndex) => {
-              const settings = Object.keys(sandboxFields).map((field) => {
-                const value = entry[id][field];
-                return `${c.fields[field]} ${c.options[value] ?? value}`;
-              }).join(c.fieldSeparator);
               return `<div>
                 <dl class="sandbox-reading">
                   <dt>${c.sample(id)} ${c.reading}</dt>
                   <dd class="sandbox-bit">${readings[sampleIndex]}</dd>
                 </dl>
-                <p class="sandbox-history-settings">${settings}</p>
+                <p class="sandbox-history-settings">${sampleSettings(entry[id], c)}</p>
               </div>`;
             }).join('')}
           </div>
@@ -135,7 +199,7 @@ function historyHtml(history, c, open) {
   </details>`;
 }
 
-export function sandboxHtml(state, lang, historyOpen = false, predictionOpen) {
+export function sandboxHtml(state, lang, historyOpen = false, predictionOpen, sweep = { field: 'disturbance', ran: false, open: false }) {
   const c = copy[lang];
   const { differences, status, readings, note, prediction, predictionFeedback } = sandboxFeedback(state, c);
   const open = predictionOpen ?? Boolean(prediction);
@@ -175,6 +239,7 @@ export function sandboxHtml(state, lang, historyOpen = false, predictionOpen) {
       <p id="sandbox-prediction-feedback" class="sandbox-prediction-feedback"${predictionFeedback ? '' : ' hidden'}>${predictionFeedback}</p>
       <p class="sandbox-result-note">${note}</p>
     </section>
+    ${sweepHtml(state, c, sweep)}
     ${historyHtml(state.history, c, historyOpen)}
   </article>`;
 }
@@ -187,11 +252,13 @@ export function syncSandboxFeedback(game, state, lang) {
   const statusNode = game.querySelector('#sandbox-comparison-status');
   if (!statusNode) return;
 
-  const { differences, status, readings, note, prediction, predictionFeedback } = sandboxFeedback(state, copy[lang]);
+  const c = copy[lang];
+  const { differences, status, readings, note, prediction, predictionFeedback } = sandboxFeedback(state, c);
   for (const input of game.querySelectorAll('[data-sandbox-field]')) {
     input.closest('label').toggleAttribute('data-sandbox-different', differences.includes(input.dataset.sandboxField));
   }
   updateText(statusNode, status);
+  updateText(game.querySelector('#sandbox-sweep-reference-settings'), sampleSettings(state.a, c));
 
   const predictionDetails = game.querySelector('#sandbox-prediction');
   if (predictionDetails.hidden !== state.ran) predictionDetails.hidden = state.ran;

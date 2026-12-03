@@ -116,6 +116,24 @@ function readSample({ written, disturbance, time }) {
   return flips ? 1 - bit : bit;
 }
 
+export function sandboxSweep({ a }, field) {
+  if (!fields.includes(field)) return null;
+  return {
+    baseline: readSample(a),
+    rows: sandboxFields[field].map((value) => ({
+      value,
+      reading: readSample({ ...a, [field]: value }),
+    })),
+  };
+}
+
+export function applySandboxSweepValue(state, field, value) {
+  if (!fields.includes(field) || !sandboxFields[field].includes(value)) return state;
+  const b = { ...state.a, [field]: value };
+  if (sameSample(state.b, b)) return state;
+  return { ...clearSandboxPrediction(state), b, ran: false };
+}
+
 export function sandboxComparison({ a, b, ran }) {
   return {
     differences: fields.filter((field) => a[field] !== b[field]),

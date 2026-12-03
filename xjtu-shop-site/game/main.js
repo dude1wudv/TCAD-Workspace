@@ -7,7 +7,10 @@ import { caseComparisonHtml, syncCaseComparison } from './case-comparison-view.j
 import { caseOverviewHtml, caseOverviewResultsHtml } from './case-overview-view.js';
 import { caseRunHtml } from './case-run-view.js';
 import { cases, decodeCaseRun, judgeCase, runExperiment, standardCaseRecords } from './cases.js';
-import { changeSandbox, copySandbox, createSandbox, decodeSandbox, restoreSandboxRun, runSandbox, setSandboxPrediction } from './comparison-sandbox.js';
+import {
+  applySandboxSweepValue, changeSandbox, copySandbox, createSandbox, decodeSandbox, restoreSandboxRun,
+  runSandbox, sandboxFields, setSandboxPrediction,
+} from './comparison-sandbox.js';
 import { sandboxEntryHtml, sandboxHtml, syncSandboxFeedback } from './comparison-sandbox-view.js';
 import { glossaryHtml, glossaryLabel } from './glossary-view.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
@@ -356,6 +359,8 @@ let writeBitSave = decodeWriteBitStudy(stored(settings.writeBitStudy));
 let writeBitSession = null;
 let sandboxSave = decodeSandbox(stored(settings.comparisonSandbox)) ?? createSandbox();
 let sandboxOpen = false;
+let sandboxSweepField = 'disturbance';
+let sandboxSweepRan = false;
 let scheduleRecord = decodeReadingSchedule(stored(settings.readingSchedule));
 let scheduleAttempt = null;
 let waveFiled = stored(settings.waveAlignment) === '1';
@@ -1344,7 +1349,11 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (sandboxOpen) {
     const historyOpen = game.querySelector('#sandbox-history')?.open ?? false;
     const predictionOpen = game.querySelector('#sandbox-prediction')?.open;
-    game.innerHTML = sandboxHtml(sandboxSave, lang, historyOpen, predictionOpen);
+    game.innerHTML = sandboxHtml(sandboxSave, lang, historyOpen, predictionOpen, {
+      field: sandboxSweepField,
+      ran: sandboxSweepRan,
+      open: game.querySelector('#sandbox-sweep')?.open ?? false,
+    });
   }
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else if (testPlan) game.innerHTML = testPlanHtml(testPlan, lang);
@@ -2847,8 +2856,17 @@ function showArchive(reviews = false) {
   render({ focus, top: !reviews && !archiveEntry, scrollFocusToStart: !reviews && Boolean(archiveEntry) });
 }
 
+function clearSandboxSweep() {
+  if (!sandboxSweepRan) return;
+  sandboxSweepRan = false;
+  game.querySelector('#sandbox-sweep-results').hidden = true;
+}
+
 function saveSandbox(next) {
   if (next === sandboxSave) return;
+  if (sandboxSweepRan && Object.keys(sandboxFields).some((field) => next.a[field] !== sandboxSave.a[field])) {
+    clearSandboxSweep();
+  }
   sandboxSave = next;
   save(settings.comparisonSandbox, JSON.stringify(next));
 }
@@ -3185,6 +3203,10 @@ game.addEventListener('change', (event) => {
     syncSandboxFeedback(game, sandboxSave, lang);
   } else if (sandboxOpen && event.target.id === 'sandbox-prediction-choice') {
     saveSandbox(setSandboxPrediction(sandboxSave, value));
+  } else if (sandboxOpen && event.target.id === 'sandbox-sweep-field') {
+    if (!Object.hasOwn(sandboxFields, value) || value === sandboxSweepField) return;
+    sandboxSweepField = value;
+    clearSandboxSweep();
   } else if (name === 'experiment') {
     selectExperiment(value);
   } else if (dataset.prediction !== undefined) {
@@ -3716,6 +3738,8 @@ document.addEventListener('click', (event) => {
     case 'sandbox-open':
       if (completed <= readComparisonIndex) break;
       sandboxOpen = true;
+      sandboxSweepField = 'disturbance';
+      sandboxSweepRan = false;
       render({ focus: 'h1', top: true });
       break;
     case 'sandbox-back':
@@ -3730,6 +3754,16 @@ document.addEventListener('click', (event) => {
       if (!sandboxOpen) break;
       saveSandbox(runSandbox(sandboxSave));
       render({ focus: '#sandbox-result-title', scrollFocusToStart: true });
+      break;
+    case 'sandbox-sweep-run':
+      if (!sandboxOpen) break;
+      sandboxSweepRan = true;
+      render({ focus: '#sandbox-sweep-results-title', scrollFocusToStart: true });
+      break;
+    case 'sandbox-sweep-use':
+      if (!sandboxOpen || !sandboxSweepRan) break;
+      saveSandbox(applySandboxSweepValue(sandboxSave, sandboxSweepField, value));
+      render({ focus: `[data-sandbox-sample="b"][data-sandbox-field="${sandboxSweepField}"]`, scrollFocusToStart: true });
       break;
     case 'sandbox-history-restore':
       if (!sandboxOpen) break;
