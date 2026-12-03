@@ -1251,7 +1251,14 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
     const crossCheckSourceAction = focus.startsWith('[data-action="column-cross-check-review"]');
     const target = document.querySelector(focus);
     target?.focus({ preventScroll: scrollFocusToStart || (!scrollToResult && !catalogRowAction && !crossCheckSourceAction) });
-    if (scrollFocusToStart) target?.scrollIntoView({ block: 'start' });
+    if (scrollFocusToStart && target?.id === 'chip-defense-results') {
+      // Let the touch click and replacement layout finish before scrolling the replay into view.
+      requestAnimationFrame(() => {
+        if (document.activeElement === target) target.scrollIntoView({ block: 'start' });
+      });
+    } else if (scrollFocusToStart) {
+      target?.scrollIntoView({ block: 'start' });
+    }
   }
 }
 
