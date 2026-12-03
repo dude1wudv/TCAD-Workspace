@@ -1898,6 +1898,7 @@ function createChipDefenseSession(mapId, mode = 'resume') {
     reviewed: filed || (draft?.reviewed ?? false),
     previousReplayEdges: null,
     omittedShield: null,
+    omissionPrediction: null,
     first: null,
     cursor: chipDefenseCells[0],
     warning: null,
@@ -3546,6 +3547,7 @@ document.addEventListener('click', (event) => {
       const state = chipDefenseSession;
       if (!state?.filed || !state.edges.includes(value)) break;
       state.omittedShield = value;
+      state.omissionPrediction = null;
       state.inspectedRoute = null;
       render({ focus: '#chip-defense-results', scrollFocusToStart: true });
       break;
@@ -3554,10 +3556,46 @@ document.addEventListener('click', (event) => {
       const state = chipDefenseSession;
       const edge = state?.omittedShield;
       if (!edge) break;
+      const action = state.omissionPrediction ? 'chip-defense-predict' : 'chip-defense-omit';
       state.omittedShield = null;
+      state.omissionPrediction = null;
       state.inspectedRoute = null;
-      const focus = `[data-action="chip-defense-omit"][data-value="${edge}"]`;
+      const focus = `[data-action="${action}"][data-value="${edge}"]`;
       render({ focus, scrollFocusToStart: true });
+      break;
+    }
+    case 'chip-defense-predict': {
+      const state = chipDefenseSession;
+      if (!state?.filed || !state.edges.includes(value)) break;
+      state.omittedShield = null;
+      state.omissionPrediction = { edge: value, count: null };
+      state.inspectedRoute = null;
+      render({ focus: '#chip-defense-prediction-title', scrollFocusToStart: true });
+      break;
+    }
+    case 'chip-defense-guess': {
+      const state = chipDefenseSession;
+      const count = Number(value);
+      if (!state?.omissionPrediction || state.omittedShield || !Number.isInteger(count) ||
+          count < 0 || count > chipDefenseMaps[state.mapId].paths.length) break;
+      state.omissionPrediction.count = count;
+      render({ focus: `[data-action="chip-defense-guess"][data-value="${count}"]` });
+      break;
+    }
+    case 'chip-defense-reveal': {
+      const state = chipDefenseSession;
+      if (!state?.omissionPrediction || state.omittedShield) break;
+      state.omittedShield = state.omissionPrediction.edge;
+      state.inspectedRoute = null;
+      render({ focus: '#chip-defense-results', scrollFocusToStart: true });
+      break;
+    }
+    case 'chip-defense-cancel-prediction': {
+      const state = chipDefenseSession;
+      if (!state?.omissionPrediction || state.omittedShield) break;
+      const { edge } = state.omissionPrediction;
+      state.omissionPrediction = null;
+      render({ focus: `[data-action="chip-defense-predict"][data-value="${edge}"]`, scrollFocusToStart: true });
       break;
     }
     case 'chip-defense-restart':
