@@ -13,6 +13,7 @@ const groups = [
       { key: 'sandbox', href: '#sandbox-entry', action: 'sandbox-open', gate: 'secondCase', optional: true, zh: '对照沙盒', en: 'Comparison sandbox', terms: '自由实验 单变量 写入位 读取时刻 sandbox controlled comparison change one variable' },
       { key: 'reproduction', href: '#reproduction-entry', action: 'reproduction-open', gate: 'secondCase', optional: true, zh: '最小复现', en: 'Minimal reproduction', terms: '单变量 扰动 读时 共同作用 单项变化 复现 controlled test interaction single factor minimal reproduction' },
       { key: 'refutation', href: '#refutation-entry', action: 'refutation-open', gate: 'secondCase', optional: true, zh: '反例实验', en: 'Counterexample lab', terms: '断言 证伪 两次读数 falsification refute claim test budget' },
+      { key: 'claimRevision', href: '#claim-revision-entry', action: 'claim-revision-open', after: 'refutation', optional: true, zh: '修订断言', en: 'Revise the claim', terms: '复测 限定条件 结论证据 revise conclusion qualify claim retest' },
       { key: 'folio', href: '#folio-entry', action: 'folio-open', gate: 'secondCase', optional: true, zh: '证据夹', en: 'Evidence folio', terms: '保存 收藏 保留 记录 导出 pin save comparison export Markdown' },
       { key: 'chipDefense', href: '#chip-defense-entry', action: 'chip-defense-open', gate: 'secondCase', optional: true, zh: '芯片布防', en: 'Chip defense', terms: '防护 shield protection' },
       { key: 'sourceAudit', href: '#source-audit-entry', action: 'source-audit-open', gate: 'secondCase', optional: true, zh: '证据溯源', en: 'Trace the evidence' },
@@ -58,11 +59,11 @@ const stageByKey = Object.fromEntries(stages.map((stage) => [stage.key, stage]))
 const skillStages = {
   readings: ['practice', 'schedule', 'waveAlignment', 'readContrast', 'pairedProbe', 'probeCalibration'],
   comparison: ['writeBitStudy', 'sandbox', 'reproduction', 'repeatTrials', 'conflict', 'pairedReview', 'rechecks', 'final', 'weekly'],
-  evidence: ['refutation', 'folio', 'sourceAudit', 'archiveHearing', 'holdout', 'alertReview', 'preservation', 'missingPage', 'columnTitle'],
+  evidence: ['refutation', 'claimRevision', 'folio', 'sourceAudit', 'archiveHearing', 'holdout', 'alertReview', 'preservation', 'missingPage', 'columnTitle'],
   planning: ['reproduction', 'refutation', 'chipDefense', 'matrix', 'hitMix', 'chargeWindow', 'spotReview', 'orderTrial', 'testPlan'],
 };
 const archiveDraftIds = new Set([
-  'writeBitStudy', 'reproduction', 'refutation', 'sourceAudit', 'alertReview', 'probeCalibration', 'hitMix', 'preservation',
+  'writeBitStudy', 'reproduction', 'refutation', 'claimRevision', 'sourceAudit', 'alertReview', 'probeCalibration', 'hitMix', 'preservation',
   'missingPage', 'columnTitle', 'final', 'weekly', ...chipDefenseMapIds.map((id) => `chipDefense:${id}`),
 ]);
 

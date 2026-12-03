@@ -41,6 +41,7 @@ const copy = {
       (sample, written, bit, known) => `${sample}与已知样本都读出 ${bit}，写入位却分别是 ${written} 和 ${known.written}。`,
     ],
     next: '下一轮',
+    revise: '修订断言',
     recap: '回看引用的证据',
     recapRound: (round, sample) => `第 ${round} 轮（${sample}）`,
   },
@@ -82,10 +83,13 @@ const copy = {
       (sample, written, bit, known) => `${sample} and the known sample both read ${bit}. Their written bits were ${written} and ${known.written}.`,
     ],
     next: 'Next round',
+    revise: 'Revise the claim',
     recap: 'Review the cited evidence',
     recapRound: (round, sample) => `Round ${round} (${sample})`,
   },
 };
+
+export const refutationClaim = (round, lang) => copy[lang].claims[round];
 
 export function refutationEntryHtml(progress, lang) {
   const c = copy[lang];
@@ -150,7 +154,9 @@ function outcomeHtml({ round, filed, runs, complete, filedRounds, reference }, s
     ${complete && reference ? referenceHtml(reference, c) : ''}
     ${complete ? recapHtml(filedRounds, c) : ''}
     <div class="refutation-actions">
-      <button class="button primary" type="button" data-action="${complete ? 'refutation-back' : 'refutation-next'}">${complete ? c.back : c.next}</button>
+      ${complete ? `<button class="button primary" id="refutation-revise" type="button" data-action="claim-revision-open">${c.revise}</button>
+        <button class="text-button" type="button" data-action="refutation-back">${c.back}</button>`
+        : `<button class="button primary" type="button" data-action="refutation-next">${c.next}</button>`}
     </div>
   </section>`;
 }
