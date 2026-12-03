@@ -305,14 +305,15 @@ a.archive-stage:hover { background: var(--surface); }
 .rechecks > p { max-width: 62ch; margin: -2px 0 14px; color: var(--muted); font-size: .88rem; }
 .rechecks .files { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .final-entry, .test-plan-entry, .archive .weekly-entry { width: 100%; min-height: 68px; border-block-end: 1px solid var(--line); }
-.archive :is(.read-practice-entry, .chip-defense-entry, .source-audit-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .alert-review-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry), .file.condition-entry, .file.hit-mix-entry, .file.paired-review-entry, .file.conflict-entry {
+.archive :is(.read-practice-entry, .write-bit-entry, .chip-defense-entry, .source-audit-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .alert-review-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry), .file.condition-entry, .file.hit-mix-entry, .file.paired-review-entry, .file.conflict-entry {
   inline-size: 100%;
   min-block-size: 56px;
   border-block: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.archive :is(.read-practice-entry, .chip-defense-entry, .source-audit-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .alert-review-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry) { border-inline-end: 0; }
-.archive .read-practice-entry + .chip-defense-entry,
+.archive :is(.read-practice-entry, .write-bit-entry, .chip-defense-entry, .source-audit-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .alert-review-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry) { border-inline-end: 0; }
+.archive .read-practice-entry + .write-bit-entry,
+.archive .write-bit-entry + .chip-defense-entry,
 .archive .chip-defense-entry + .source-audit-entry,
 .archive .source-audit-entry + .schedule-entry,
 .archive .schedule-entry + .wave-alignment-entry,
@@ -377,6 +378,27 @@ a.archive-stage:hover { background: var(--surface); }
   text-decoration: underline;
   text-underline-offset: .2em;
 }
+.write-bit-study { max-inline-size: 66rem; margin-inline: auto; }
+.write-bit-layout { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: 16px; align-items: start; }
+.write-bit-records:only-child { grid-column: 1 / -1; max-inline-size: 48rem; }
+.write-bit-conditions { margin-block-start: 4px; font-size: .88rem; }
+.write-bit-controls .read-marker:disabled { color: var(--muted); background: var(--quiet); outline: 0; }
+.write-bit-log { margin: 0; padding: 0; list-style: none; }
+.write-bit-records:only-child .write-bit-log { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.write-bit-record { padding-block: 12px; border-block-start: 1px solid var(--line); }
+.write-bit-record h3 { margin-block-end: 8px; font-size: .95rem; }
+.write-bit-values, .write-bit-marks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.write-bit-values { padding: 8px; margin-block-end: 8px; font-size: .87rem; background: var(--quiet); }
+.write-bit-values > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.write-bit-marks { max-inline-size: 19rem; }
+.write-bit-mark { color: var(--evidence); font-size: .84rem; font-weight: 650; }
+.write-bit-record :is(.write-bit-written, .write-bit-reading) {
+  color: var(--accent);
+  font: 650 1.08rem var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.write-bit-study :is([id^="write-bit-record-"], #write-bit-controls-title, #write-bit-feedback, #write-bit-outcome),
+#write-bit-entry { scroll-margin-block-start: 16px; }
 .panel { min-width: 0; padding: 16px; border: 1px solid var(--line); color: var(--ink); background: var(--surface); border-radius: var(--radius-panel); }
 .panel-heading { min-height: 44px; margin-bottom: 8px; flex-wrap: wrap; row-gap: 4px; }
 .board { width: 100%; aspect-ratio: 1280 / 853; position: relative; overflow: hidden; border-radius: var(--radius-control); background: var(--visual-base); }
@@ -1349,6 +1371,7 @@ dialog::backdrop { background: var(--scrim); }
   #weekly-history-summary { padding-inline: 9px; }
   .lab { grid-template-columns: minmax(0, 1fr); }
   .lab, .lab-procedure { gap: 10px; }
+  .write-bit-layout, .write-bit-records:only-child .write-bit-log { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .case-overview-results { grid-template-columns: minmax(0, 1fr); }
   .case-overview-results > li { gap: 4px; padding: 12px 0 4px; }
   .case-overview-results > li + li { border-inline-start: 0; border-block-start: 1px solid var(--line); }
