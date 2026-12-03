@@ -58,6 +58,8 @@ import { decodeWriteBitStudy, emptyWriteBitDraft, writeBitSamples, writeBitTarge
 import { writeBitEntryHtml, writeBitStudyHtml } from './write-bit-study-view.js';
 import { canRunReadingSchedule, decodeReadingSchedule, encodeReadingSchedule, evaluateReadingSchedule, scheduleChoices, scheduleTimes } from './reading-schedule.js';
 import { readingScheduleEntryHtml, readingScheduleHtml, scheduleCountText } from './reading-schedule-view.js';
+import { encodeSaveBackup, maxSaveBackupBytes, parseSaveBackup, readSaveRecords, replaceSaveRecords } from './save-backup.js';
+import { saveBackupDialogHtml, saveBackupLabel, saveBackupPreviewHtml, saveBackupStatus } from './save-backup-view.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, evaluateTestPlan, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { checkRepeatTrials, createRepeatTrials, repeatTrialConditions, repeatTrialRows } from './repeat-trials.js';
 import { repeatTrialsEntryHtml, repeatTrialsHtml, syncRepeatTrialRecords } from './repeat-trials-view.js';
@@ -313,6 +315,7 @@ const game = document.querySelector('#game');
 const masthead = document.querySelector('#masthead');
 const footer = document.querySelector('#footer');
 const scope = document.querySelector('#scope');
+const saveBackupDialog = document.querySelector('#save-backup');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const preferredTheme = stored(settings.theme) || stored('xjtu-status-theme');
 const savedProgress = Number(stored(settings.progress));
@@ -451,6 +454,56 @@ const draftKey = (caseFile) => `${settings.draft}-${caseFile.id}`;
 const weeklyKey = ({ week }) => `${settings.weekly}:${week}`;
 const weeklyUnlocked = () => completed === cases.length && reviewed.size === rechecks.length;
 
+const excludedBackupSettings = new Set(['theme', 'sound', 'draft', 'finalRecord', 'weekly']);
+const backupDrafts = new Map([
+  ...cases.map((file) => [draftKey(file), { file, review: false }]),
+  ...rechecks.map((file) => [draftKey(file), { file, review: true }]),
+]);
+const backupFinals = new Set(finalTestBaselines.map(({ id }) => finalRecordKey(id)));
+const backupKeys = new Set([
+  ...Object.entries(settings).filter(([key]) => !excludedBackupSettings.has(key))
+    .flatMap(([, value]) => typeof value === 'string' ? [value] : Object.values(value)),
+  ...backupDrafts.keys(),
+  ...backupFinals,
+]);
+const saveUndoKey = 'flip-archive-save-undo-v1';
+let savePreview;
+
+function challengeForWeek(week) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return null;
+  const date = new Date(`${week}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime())) return null;
+  const challenge = getWeeklyChallenge(date);
+  return challenge.week === week ? challenge : null;
+}
+
+function backupWeekForKey(key) {
+  const prefix = `${settings.weekly}:`;
+  return key.startsWith(prefix) ? challengeForWeek(key.slice(prefix.length)) : null;
+}
+
+const isGameSaveKey = (key) => backupKeys.has(key) || Boolean(backupWeekForKey(key));
+
+function validBackupRecord(key, value) {
+  if (key === settings.progress || key === settings.readTimePractice) {
+    const max = key === settings.progress ? cases.length : readTimeRounds.length;
+    return /^\d+$/.test(value) && Number(value) <= max;
+  }
+  if (key === settings.rechecks) return value === '' || value.split(',').every((id) => rechecks.some((file) => file.id === id));
+  if (backupFinals.has(key)) return value === '1';
+  if (backupDrafts.has(key)) {
+    const { file, review } = backupDrafts.get(key);
+    return value === '' || Boolean(decodeDraft(value, file, review));
+  }
+  if (key === settings.finalDraft) return value === '' || Boolean(decodeFinalDraft(value));
+  if (key === settings.weeklyDraft && value) {
+    const week = challengeForWeek(JSON.parse(value).week);
+    return Boolean(week && decodeWeeklyDraft(value, week));
+  }
+  const week = backupWeekForKey(key);
+  return !week || Boolean(getWeeklyHypotheses(week, getWeeklyResult(week, value)));
+}
+
 function readWeeklyRecord(challenge) {
   const key = weeklyKey(challenge);
   const selected = unsavedWeekly.get(key) ?? stored(key);
@@ -472,11 +525,9 @@ function updateWeeklyDraft() {
 }
 
 function readPastWeeklyRecord(week, currentWeek) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || week >= currentWeek) return null;
-  const date = new Date(`${week}T00:00:00Z`);
-  if (!Number.isFinite(date.getTime())) return null;
-  const challenge = getWeeklyChallenge(date);
-  if (challenge.week !== week) return null;
+  if (week >= currentWeek) return null;
+  const challenge = challengeForWeek(week);
+  if (!challenge) return null;
   const record = readWeeklyRecord(challenge);
   return record ? { challenge, historical: true, ...record } : null;
 }
@@ -499,7 +550,10 @@ function readWeeklyHistory(currentWeek) {
 }
 
 function readFinalDraft() {
-  const raw = unsavedFinalDraft ?? stored(settings.finalDraft);
+  return decodeFinalDraft(unsavedFinalDraft ?? stored(settings.finalDraft));
+}
+
+function decodeFinalDraft(raw) {
   if (!raw) return null;
   let draft;
   try {
@@ -686,6 +740,7 @@ function archiveHtml() {
       <div class="cover-references">
         <button class="text-button" type="button" data-action="scope">${t('learn')}</button>
         <a class="text-button cover-route-link" href="#archive-index-label" data-archive-jump>${t('routes')}</a>
+        <button class="text-button" type="button" data-action="save-backup-open" aria-haspopup="dialog">${saveBackupLabel(lang)}</button>
       </div>
       ${otherDrafts.length ? `<details class="cover-draft-list"${coverDraftsExpanded ? ' open' : ''}>
         <summary>${t('otherDrafts')(otherDrafts.length)}</summary>
@@ -2803,6 +2858,173 @@ function openScope() {
   scope.showModal();
 }
 
+const currentSaveRecords = () => readSaveRecords(localStorage, isGameSaveKey);
+
+function previousSaveRecords() {
+  const raw = sessionStorage.getItem(saveUndoKey);
+  return raw === null ? null : JSON.parse(raw);
+}
+
+function openSaveBackup() {
+  let canSave = false;
+  let previous = null;
+  let status = '';
+  let storageReady = true;
+  try {
+    canSave = Object.values(currentSaveRecords()).some(Boolean);
+  } catch {
+    storageReady = false;
+  }
+  if (storageReady) {
+    try {
+      previous = previousSaveRecords();
+    } catch {
+      status = 'undoStorage';
+    }
+  }
+  saveBackupDialog.innerHTML = saveBackupDialogHtml(lang, {
+    canSave, canUndo: previous !== null, canDownloadPrevious: Boolean(previous && Object.values(previous).some(Boolean)), storageReady,
+  });
+  if (status) showSaveBackupStatus(status);
+  saveBackupDialog.showModal();
+  saveBackupDialog.querySelector('#save-backup-title').focus();
+}
+
+function showSaveBackupStatus(key) {
+  saveBackupDialog.querySelector('#save-backup-status').textContent = saveBackupStatus(lang, key);
+}
+
+function clearSavePreview() {
+  savePreview = undefined;
+  const preview = saveBackupDialog.querySelector('#save-backup-preview');
+  preview.hidden = true;
+  preview.replaceChildren();
+  showSaveBackupStatus('');
+}
+
+function previewSaveRecords(records, current, undo = false) {
+  savePreview = { records, current, undo };
+  const preview = saveBackupDialog.querySelector('#save-backup-preview');
+  preview.innerHTML = saveBackupPreviewHtml(lang, {
+    closed: Number(records[settings.progress] ?? 0),
+    totalCases: cases.length,
+    count: Object.values(records).filter(Boolean).length,
+    undo,
+  });
+  preview.hidden = false;
+  preview.querySelector('h3').focus();
+}
+
+saveBackupDialog.addEventListener('change', async ({ target }) => {
+  if (target.id !== 'save-backup-file') return;
+  clearSavePreview();
+  const file = target.files[0];
+  if (!file) return;
+  if (file.size > maxSaveBackupBytes) {
+    target.value = '';
+    showSaveBackupStatus('size');
+    return;
+  }
+  let records;
+  try {
+    const raw = await file.text();
+    records = parseSaveBackup(raw, isGameSaveKey);
+    if (records && !Object.entries(records).every(([key, value]) => validBackupRecord(key, value))) records = null;
+  } catch {
+    records = null;
+  }
+  if (target.files[0] !== file || !target.isConnected || !saveBackupDialog.open) return;
+  target.value = '';
+  if (!records || !Object.values(records).some(Boolean)) {
+    showSaveBackupStatus(records ? 'empty' : 'invalid');
+    return;
+  }
+  try {
+    previewSaveRecords(records, currentSaveRecords());
+  } catch {
+    showSaveBackupStatus('storage');
+  }
+});
+
+function downloadSaveRecords(records, previous = false) {
+  const raw = encodeSaveBackup(records);
+  const file = new Blob([raw], { type: 'application/json' });
+  if (file.size > maxSaveBackupBytes) {
+    showSaveBackupStatus('size');
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `flip-archive-${previous ? 'previous-' : ''}${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function applySavePreview() {
+  if (!savePreview) return;
+  const { records, current, undo } = savePreview;
+  const latest = currentSaveRecords();
+  if (Object.keys(latest).length !== Object.keys(current).length
+    || Object.keys(latest).some((key) => latest[key] !== current[key])) {
+    clearSavePreview();
+    showSaveBackupStatus('changed');
+    saveBackupDialog.querySelector('#save-backup-title').focus();
+    return;
+  }
+  const previous = sessionStorage.getItem(saveUndoKey);
+  try {
+    if (undo) sessionStorage.removeItem(saveUndoKey);
+    else sessionStorage.setItem(saveUndoKey, JSON.stringify(latest));
+  } catch {
+    showSaveBackupStatus('undoStorage');
+    return;
+  }
+  try {
+    replaceSaveRecords(localStorage, records, isGameSaveKey);
+  } catch (error) {
+    if (undo || !(error instanceof AggregateError)) {
+      if (previous === null) sessionStorage.removeItem(saveUndoKey);
+      else sessionStorage.setItem(saveUndoKey, previous);
+    }
+    showSaveBackupStatus(error instanceof AggregateError ? 'rollback' : 'write');
+    return;
+  }
+  location.reload();
+}
+
+saveBackupDialog.addEventListener('close', () => { savePreview = undefined; });
+
+saveBackupDialog.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button || button.disabled) return;
+  try {
+    switch (button.dataset.action) {
+      case 'save-backup-close':
+        saveBackupDialog.close();
+        break;
+      case 'save-backup-download':
+        showSaveBackupStatus('');
+        downloadSaveRecords(currentSaveRecords());
+        break;
+      case 'save-backup-download-previous':
+        showSaveBackupStatus('');
+        downloadSaveRecords(previousSaveRecords(), true);
+        break;
+      case 'save-backup-undo':
+        saveBackupDialog.querySelector('#save-backup-file').value = '';
+        clearSavePreview();
+        previewSaveRecords(previousSaveRecords(), currentSaveRecords(), true);
+        break;
+      case 'save-backup-confirm':
+        applySavePreview();
+        break;
+    }
+  } catch {
+    showSaveBackupStatus('storage');
+  }
+});
+
 function chooseTarget(caseFile, location) {
   const options = caseFile.experiments.filter((item) => item.impact === location && !attempt.records.includes(item));
   if (!canRun() || !options.length) return;
@@ -3910,6 +4132,9 @@ document.addEventListener('click', (event) => {
       break;
     case 'scope':
       openScope();
+      break;
+    case 'save-backup-open':
+      openSaveBackup();
       break;
     case 'target':
       chooseTarget(caseFile, value);

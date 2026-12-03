@@ -1345,6 +1345,29 @@ dialog::backdrop { background: var(--scrim); }
 .scope-content p { color: var(--muted); margin-top: 12px; }
 .scope-content .ghost { min-width: 44px; font-size: 1.3rem; padding: 5px; }
 
+#save-backup { width: min(500px, 100% - 24px); overscroll-behavior: contain; }
+.save-backup-content { display: grid; gap: 12px; padding: clamp(16px, 4vw, 24px); }
+.save-backup-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.save-backup-heading h2 { min-width: 0; overflow-wrap: break-word; }
+.save-backup-heading .text-button { margin-inline-end: -8px; }
+.save-backup-note, #save-backup-preview p { color: var(--muted); font-size: .87rem; line-height: 1.5; }
+.save-backup-note { margin-block-start: 6px; }
+.save-backup-import, #save-backup-preview { border-block-start: 1px solid var(--line); padding-block-start: 12px; }
+.save-backup-picker { position: relative; }
+#save-backup-file { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.save-backup-picker:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.save-backup-picker:has(:disabled) { color: var(--muted); }
+.save-backup-picker input:disabled { cursor: default; }
+.save-backup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+#save-backup-status { color: var(--accent); font-size: .87rem; font-variant-numeric: tabular-nums; }
+#save-backup-status:empty { margin-block-start: -12px; }
+#save-backup-preview:not([hidden]) { display: grid; gap: 8px; justify-items: start; }
+#save-backup-preview h3 { font: 650 1.18rem/1.2 var(--serif); }
+.save-backup-summary { width: 100%; margin: 0; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.save-backup-summary div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-block: 4px; }
+.save-backup-summary dt { color: var(--muted); }
+.save-backup-summary dd { margin: 0; font-weight: 650; }
+
 @media (max-width: 950px) {
   .shell { width: min(100% - 44px, 1240px); }
   .panel { padding-inline: 14px; }
