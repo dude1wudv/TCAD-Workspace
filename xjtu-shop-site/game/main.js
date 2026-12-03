@@ -91,6 +91,8 @@ const copy = {
     otherDrafts: (count) => `其他草稿（${count}）`,
     draftReady: '有未完记录', testsRun: '已做实验',
     learn: '认识存储格', archive: '案件档案', closedCount: '已结案', closed: '已结案',
+    reviewCase: '复看', reviewCaseLabel: (name) => `复看案件：${name}`, replayCase: '重玩', resumeCase: '续玩',
+    archivedEvidence: '结案依据', standardComparison: '读数来自本案预设的标准教学对照。',
     locked: '待解锁', ready: '可调查', case: '案件',
     specimen: '芯片观测台', boardAlt: '微缩芯片放在铜夹固定的陶瓷底座上',
     sectionAlt: '芯片微缩模型的剖面，展示层叠的互连与存储结构',
@@ -160,6 +162,8 @@ const copy = {
     otherDrafts: (count) => `Other drafts (${count})`,
     draftReady: 'In progress', testsRun: 'Tests run',
     learn: 'Meet the memory cell', archive: 'Case files', closedCount: 'closed', closed: 'Closed',
+    reviewCase: 'Revisit', reviewCaseLabel: (name) => `Revisit case: ${name}`, replayCase: 'Replay', resumeCase: 'Resume',
+    archivedEvidence: 'Case evidence', standardComparison: 'Readings come from the standard teaching comparison for this case.',
     locked: 'Locked', ready: 'Ready', case: 'Case',
     specimen: 'Chip workbench', boardAlt: 'Miniature silicon chip held in a ceramic cradle by copper clamps',
     sectionAlt: 'Cross-section of the miniature chip, showing stacked interconnects and storage structures',
@@ -683,16 +687,21 @@ function archiveHtml() {
       <div class="archive-primary">
         <div class="section-title"><h2 id="archive-title" tabindex="-1">${t('archive')}</h2><span>${completed} / ${cases.length} ${t('closedCount')}</span></div>
         <div class="files">${cases.map((entry, index) => `
-          <button class="file" type="button" data-action="open" data-value="${index}" ${index > completed ? 'disabled' : ''}>
-            <span class="file-number">${caseNumber(index)}</span>
-            <span class="file-copy"><small ${caseDrafts[index] ? 'class="file-draft"' : ''}>${t(caseDrafts[index] ? 'draftReady' : index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
-            <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
-          </button>`).join('')}</div>
+          <div class="case-file-row">
+            <button class="file" type="button" data-action="open" data-value="${index}" ${index > completed ? 'disabled' : ''}>
+              <span class="file-number">${caseNumber(index)}</span>
+              <span class="file-copy"><small ${caseDrafts[index] ? 'class="file-draft"' : ''}>${t(caseDrafts[index] ? 'draftReady' : index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
+              ${index < completed ? `<span class="file-arrow case-file-action">${t(caseDrafts[index] ? 'resumeCase' : 'replayCase')}</span>`
+                : `<span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>`}
+            </button>
+            ${index < completed ? `<button class="text-button case-file-review" type="button"
+              data-action="${index === readComparisonIndex ? 'revisit-read-times' : 'revisit-case'}" data-case-review="${index}"
+              aria-label="${index === readComparisonIndex ? t('revisitReadTimes') : t('reviewCaseLabel')(text(entry.title))}">${t('reviewCase')}</button>` : ''}
+          </div>`).join('')}</div>
       </div>
       ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded, archiveSearch, routeDrafts)}
     </div>
-    ${practiceUnlocked ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
-    ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
+    ${practiceUnlocked ? readTimePracticeEntryHtml(practiceCompleted, lang) : ''}
     ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang, nextChipDefenseMap()) : ''}
     ${practiceUnlocked ? sourceAuditEntryHtml(sourceAuditProgress, lang) : ''}
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
@@ -1050,12 +1059,12 @@ function verdictHtml(caseFile) {
 }
 
 function caseHtml(caseFile) {
-  const { finalTest, index, review, archivedReadTimes } = attempt;
+  const { finalTest, index, review } = attempt;
   return `<div class="lab-heading">
     <div class="lab-navigation">
       <button type="button" class="text-button" data-action="${finalTest ? 'review-list' : 'archive'}">← ${t(finalTest ? 'rechecks' : 'archive')}</button>
       ${finalTest ? '' : `<p class="eyebrow">${review ? t('rechecks') : `${t('case')} ${caseNumber(index)} / ${caseNumber(cases.length - 1)}`}</p>`}
-      ${finalTest || archivedReadTimes ? '' : `<button type="button" class="text-button" data-action="reset">${t('reset')}</button>`}
+      ${finalTest ? '' : `<button type="button" class="text-button" data-action="reset">${t('reset')}</button>`}
     </div>
     <h1 tabindex="-1">${finalTest ? t('finalTest') : text(caseFile.title)}</h1>
     <p>${finalTest ? t('finalIntro') : `${text(caseFile.brief)} ${text(caseFile.mission)}`}</p>
@@ -1068,6 +1077,27 @@ function caseHtml(caseFile) {
       ${finalTest ? finalFeedbackHtml(finalTest) : verdictHtml(caseFile)}
     </div>
   </div>`;
+}
+
+function archivedCaseHtml(caseFile) {
+  const { index, records } = attempt;
+  const baseline = caseFile === handoffCase ? handoffBaseline : null;
+  return `<article class="case-review">
+    <header class="lab-heading">
+      <button type="button" class="text-button" data-action="archive">← ${t('archive')}</button>
+      <h1 tabindex="-1">${text(caseFile.title)}</h1>
+      <p>${t('standardComparison')}</p>
+    </header>
+    <div class="lab-procedure">
+      <section class="panel verdict" aria-labelledby="archived-evidence-title">
+        <div class="panel-heading"><h2 id="archived-evidence-title">${t('archivedEvidence')}</h2></div>
+        <p>${text(caseFile.takeaway)}</p>
+        ${index === readComparisonIndex ? readComparisonHtml(records) : ''}
+        ${evidenceSummaryHtml(records, baseline)}
+      </section>
+      ${recordsHtml()}
+    </div>
+  </article>`;
 }
 
 function redraw(animate) {
@@ -1090,11 +1120,11 @@ function redraw(animate) {
     return;
   }
   const impact = game.querySelector('.impact');
-  if (!impact) return;
   const waves = Array.from(game.querySelectorAll('.wave'));
   const readComparison = game.querySelector('#read-comparison-wave');
-  const last = latestHit();
-  showImpact(impact, last, !animate || reducedMotion.matches);
+  if (!impact && !waves.length && !readComparison) return;
+  const last = impact ? latestHit() : null;
+  if (impact) showImpact(impact, last, !animate || reducedMotion.matches);
   const paintWave = (canvas) => drawWave(canvas, attempt.records.find(({ id }) => id === canvas.dataset.wave));
   waves.forEach(paintWave);
   if (readComparison) paintReadComparison(readComparison);
@@ -1110,7 +1140,7 @@ function redraw(animate) {
       target.dataset.size = size;
     }
   });
-  observer.observe(impact);
+  if (impact) observer.observe(impact);
   waves.forEach((canvas) => observer.observe(canvas));
   if (readComparison) observer.observe(readComparison);
 }
@@ -1210,6 +1240,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (testPlan) game.innerHTML = testPlanHtml(testPlan, lang);
   else if (attempt?.citation?.withdrawal?.open) game.innerHTML = reviewWithdrawalHtml(currentCase(), attempt, lang);
   else if (attempt?.citation?.open) game.innerHTML = reviewCitationHtml(currentCase(), attempt, lang);
+  else if (attempt?.archiveReview) game.innerHTML = archivedCaseHtml(currentCase());
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   const searchQuery = game.querySelector('#archive-search-query');
   if (searchQuery) searchQuery.value = archiveSearch.query;
@@ -1287,12 +1318,12 @@ function openCase(index, review = false, reset = false) {
   render({ focus: 'h1', top: true });
 }
 
-function revisitReadTimes() {
-  if (completed <= readComparisonIndex) return;
-  const caseFile = cases[readComparisonIndex];
+function revisitCase(index) {
+  const caseFile = cases[index];
+  if (!caseFile || index >= completed) return;
   const records = caseFile.required.map((id) => caseFile.experiments.find((experiment) => experiment.id === id));
-  attempt = { index: readComparisonIndex, records, result: 'pass', archivedReadTimes: true };
-  render({ focus: '#read-comparison-title' });
+  attempt = { index, records, archiveReview: true };
+  render({ focus: index === readComparisonIndex ? '#read-comparison-title' : 'h1', top: true });
 }
 
 function openSourceAudit(fromComparison) {
@@ -2588,6 +2619,7 @@ function filePreservation() {
 
 function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
+  const reviewEntry = !reviews && attempt?.archiveReview ? `[data-case-review="${attempt.index}"]` : null;
   attempt = null;
   matrixAttempt = null;
   hitMixSession = null;
@@ -2616,8 +2648,8 @@ function showArchive(reviews = false) {
   crossCheckBeforeReview = null;
   weeklyAttempt = null;
   testPlan = null;
-  const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
-  render({ focus, top: !reviews });
+  const focus = reviewEntry ?? (returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1');
+  render({ focus, top: !reviews && !reviewEntry, scrollFocusToStart: Boolean(reviewEntry) });
 }
 
 function openWeekly(week) {
@@ -3241,8 +3273,9 @@ document.addEventListener('click', (event) => {
     case 'read-marker':
       selectReadMarker(value);
       break;
+    case 'revisit-case':
     case 'revisit-read-times':
-      revisitReadTimes();
+      revisitCase(Number(button.dataset.caseReview));
       break;
     case 'source-audit-open':
       openSourceAudit(value === 'comparison');

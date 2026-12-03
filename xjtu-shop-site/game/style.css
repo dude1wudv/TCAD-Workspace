@@ -284,8 +284,17 @@ a.archive-stage:hover { background: var(--surface); }
 .file:disabled { color: var(--muted); background: var(--quiet); cursor: default; }
 .file:disabled .file-number { color: var(--muted); }
 .archive-primary .files { grid-template-columns: minmax(0, 1fr); gap: 0; }
-.archive-primary .file { min-block-size: 62px; border-inline-end: 0; border-block-end: 1px solid var(--line); }
-.archive-primary .file:last-child { border-block-end: 0; }
+.case-file-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.case-file-row + .case-file-row { border-block-start: 1px solid var(--line); }
+.case-file-row .file { min-block-size: 62px; border: 0; }
+.case-file-row .file:only-child { grid-column: 1 / -1; }
+.case-file-row :is(.file, .case-file-review):focus-visible { outline-offset: -3px; }
+.case-file-action { flex-shrink: 0; font-size: .82rem; }
+.case-file-row .case-file-review {
+  padding-inline: 12px;
+  border-inline-start: 1px solid var(--line);
+  scroll-margin-block-start: 16px;
+}
 .file-number { font-family: var(--mono); font-size: 1.55rem; font-variant-numeric: tabular-nums; color: var(--accent); }
 .file-copy { display: grid; gap: 2px; min-width: 0; }
 .file-copy small { font-size: .73rem; color: var(--muted); }
@@ -339,6 +348,11 @@ a.archive-stage:hover { background: var(--surface); }
 .lab-heading > p:last-child { max-width: 72ch; color: var(--muted); }
 .lab { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .lab-procedure { min-inline-size: 0; display: grid; gap: 16px; }
+.case-review { max-inline-size: 48rem; margin-inline: auto; }
+.case-review .panel-heading { min-block-size: 0; }
+.case-review .verdict > p { margin-block-end: 12px; }
+.case-review .read-comparison { margin-block-start: 12px; }
+.case-review .evidence-summary { margin-block-end: 0; padding-block-end: 0; border-block-end: 0; }
 .panel { min-width: 0; padding: 16px; border: 1px solid var(--line); color: var(--ink); background: var(--surface); border-radius: var(--radius-panel); }
 .panel-heading { min-height: 44px; margin-bottom: 8px; flex-wrap: wrap; row-gap: 4px; }
 .board { width: 100%; aspect-ratio: 1280 / 853; position: relative; overflow: hidden; border-radius: var(--radius-control); background: var(--visual-base); }
