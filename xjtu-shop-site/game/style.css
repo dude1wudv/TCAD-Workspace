@@ -421,6 +421,8 @@ a.archive-stage:hover { background: var(--surface); }
 #write-bit-entry { scroll-margin-block-start: 16px; }
 .panel { min-width: 0; padding: 16px; border: 1px solid var(--line); color: var(--ink); background: var(--surface); border-radius: var(--radius-panel); }
 .panel-heading { min-height: 44px; margin-bottom: 8px; flex-wrap: wrap; row-gap: 4px; }
+.bench-help { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.bench-help .text-button { padding-inline: 4px; }
 .board { width: 100%; aspect-ratio: 1280 / 853; position: relative; overflow: hidden; border-radius: var(--radius-control); background: var(--visual-base); }
 .board > img { width: 100%; height: 100%; object-fit: fill; }
 .board > canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
@@ -1352,6 +1354,17 @@ dialog::backdrop { background: var(--scrim); }
 .scope-content img { width: 100%; height: auto; max-height: 55dvh; object-fit: cover; border-radius: 5px; }
 .scope-content p { color: var(--muted); margin-top: 12px; }
 .scope-content .ghost { min-width: 44px; font-size: 1.3rem; padding: 5px; }
+
+#glossary { width: min(520px, 100% - 24px); overscroll-behavior: contain; }
+.glossary-content { padding: clamp(16px, 4vw, 24px); }
+.glossary-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-block-end: 8px; }
+.glossary-heading h2 { min-width: 0; overflow-wrap: break-word; }
+.glossary-terms details { border-block-start: 1px solid var(--line); }
+.glossary-terms details:last-child { border-block-end: 1px solid var(--line); }
+.glossary-terms summary { min-block-size: 44px; padding: 12px 4px; font-size: .93rem; font-weight: 650; cursor: pointer; }
+.glossary-terms summary::marker { color: var(--accent); }
+.glossary-terms details[open] summary { color: var(--accent); }
+.glossary-term-body { padding: 0 20px 12px; color: var(--muted); font-size: .88rem; line-height: 1.5; }
 
 #save-backup { width: min(500px, 100% - 24px); overscroll-behavior: contain; }
 .save-backup-content { display: grid; gap: 12px; padding: clamp(16px, 4vw, 24px); }

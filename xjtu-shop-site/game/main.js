@@ -7,6 +7,7 @@ import { caseComparisonHtml, syncCaseComparison } from './case-comparison-view.j
 import { caseOverviewHtml, caseOverviewResultsHtml } from './case-overview-view.js';
 import { caseRunHtml } from './case-run-view.js';
 import { cases, decodeCaseRun, judgeCase, runExperiment, standardCaseRecords } from './cases.js';
+import { glossaryHtml, glossaryLabel } from './glossary-view.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
 import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
 import { chargeChoices, decodeChargeWindow, evaluateChargeWindow } from './charge-window.js';
@@ -317,6 +318,7 @@ const game = document.querySelector('#game');
 const masthead = document.querySelector('#masthead');
 const footer = document.querySelector('#footer');
 const scope = document.querySelector('#scope');
+const glossaryDialog = document.querySelector('#glossary');
 const saveBackupDialog = document.querySelector('#save-backup');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const preferredTheme = stored(settings.theme) || stored('xjtu-status-theme');
@@ -400,6 +402,7 @@ let archiveRouteData;
 let coverDraftsExpanded = false;
 let draftReturn = null;
 let observer;
+let glossaryOpener;
 const testAudio = new Audio(experimentSound);
 const closeAudio = new Audio(closedSound);
 for (const audio of [testAudio, closeAudio]) {
@@ -644,6 +647,10 @@ function mastheadHtml() {
   </div>`;
 }
 
+function glossaryButton(term) {
+  return `<button type="button" class="text-button" data-action="glossary" data-value="${term}" aria-haspopup="dialog">${glossaryLabel(lang)}</button>`;
+}
+
 function archiveHtml() {
   const allDone = completed === cases.length;
   const practiceUnlocked = completed > readComparisonIndex;
@@ -753,6 +760,7 @@ function archiveHtml() {
       </div>
       <div class="cover-references">
         <button class="text-button" type="button" data-action="scope">${t('learn')}</button>
+        ${glossaryButton('write-bit')}
         <a class="text-button cover-route-link" href="#archive-index-label" data-archive-jump>${t('routes')}</a>
         <button class="text-button" type="button" data-action="save-backup-open" aria-haspopup="dialog">${saveBackupLabel(lang)}</button>
       </div>
@@ -867,7 +875,10 @@ function workbenchHtml(caseFile, last) {
   return `<section class="panel workbench" aria-labelledby="bench-title">
     <div class="panel-heading">
       <h2 id="bench-title">${t('specimen')}</h2>
-      <button type="button" class="text-button" data-action="scope">${t('scope')} <span aria-hidden="true">↗</span></button>
+      <div class="bench-help">
+        <button type="button" class="text-button" data-action="scope">${t('scope')} <span aria-hidden="true">↗</span></button>
+        ${glossaryButton('read-bit')}
+      </div>
     </div>
     <div class="board">
       <img width="1280" height="853" src="${bench}" alt="${t('boardAlt')}">
@@ -2875,6 +2886,17 @@ function openScope() {
   scope.showModal();
 }
 
+function openGlossary(opener, term) {
+  glossaryOpener = opener;
+  glossaryDialog.innerHTML = glossaryHtml(lang, term);
+  glossaryDialog.showModal();
+}
+
+glossaryDialog.addEventListener('close', () => {
+  glossaryOpener?.focus({ preventScroll: true });
+  glossaryOpener = undefined;
+});
+
 const currentSaveRecords = () => readSaveRecords(localStorage, isGameSaveKey);
 
 function previousSaveRecords() {
@@ -4149,6 +4171,9 @@ document.addEventListener('click', (event) => {
       break;
     case 'scope':
       openScope();
+      break;
+    case 'glossary':
+      openGlossary(button, value);
       break;
     case 'save-backup-open':
       openSaveBackup();
