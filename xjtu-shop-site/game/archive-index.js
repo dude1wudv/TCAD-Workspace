@@ -7,10 +7,10 @@ const groups = [
   {
     id: 'evidence', zh: '证据工作台', en: 'Evidence workbench', stages: [
       { key: 'practice', href: '#read-practice-entry', action: 'practice-open', gate: 'secondCase', zh: '读数练习', en: 'Read time practice' },
-      { key: 'chipDefense', href: '#chip-defense-entry', action: 'chip-defense-open', gate: 'secondCase', optional: true, zh: '芯片布防', en: 'Chip defense' },
+      { key: 'chipDefense', href: '#chip-defense-entry', action: 'chip-defense-open', gate: 'secondCase', optional: true, zh: '芯片布防', en: 'Chip defense', terms: '防护 shield protection' },
       { key: 'sourceAudit', href: '#source-audit-entry', action: 'source-audit-open', gate: 'secondCase', optional: true, zh: '证据溯源', en: 'Trace the evidence' },
       { key: 'schedule', href: '#schedule-entry', action: 'schedule-open', after: 'practice', zh: '读数排程', en: 'Reading schedule' },
-      { key: 'waveAlignment', href: '#wave-alignment-entry', action: 'wave-open', after: 'schedule', zh: '波形对齐台', en: 'Wave alignment' },
+      { key: 'waveAlignment', href: '#wave-alignment-entry', action: 'wave-open', after: 'schedule', zh: '波形对齐台', en: 'Wave alignment', terms: '波形配准 waveform trace' },
       { key: 'repeatTrials', href: '#repeat-trials-entry', action: 'repeat-trials-open', after: 'waveAlignment', zh: '重复试验', en: 'Repeat trials' },
       { key: 'readContrast', href: '#read-contrast-entry', action: 'read-contrast-open', after: 'repeatTrials', zh: '读时对照', en: 'Read-time comparison' },
       { key: 'archiveHearing', href: '#archive-hearing-entry', action: 'archive-hearing-open', after: 'readContrast', zh: '档案听证', en: 'Archive hearing' },
@@ -36,10 +36,11 @@ const groups = [
   },
   {
     id: 'challenges', zh: '盲样与周挑战', en: 'Blind and weekly challenges', stages: [
-      { key: 'rechecks', href: '#rechecks-title', action: 'review-list', gate: 'allCases', zh: '盲样复核', en: 'Blind review' },
+      { key: 'rechecks', href: '#rechecks-title', action: 'review-list', gate: 'allCases', zh: '盲样复核', en: 'Blind review', terms: '为排除找证据 少一条读数会怎样 反例 cite a counterexample one reading is left out' },
       { key: 'missingPage', href: '#missing-page-entry', action: 'missing-page-open', gate: 'allCases', optional: true, zh: '缺页归档', en: 'Missing pages' },
       { key: 'columnTitle', href: '#column-title-entry', action: 'column-title-open', after: 'missingPage', optional: true, zh: '找回列标题', en: 'Restore column titles' },
       { key: 'final', href: '#final-entry', action: 'final-test', gate: 'allCases', zh: '最后一测', en: 'Final test' },
+      { key: 'testPlan', href: '#test-plan-entry', gate: 'allCases', optional: true, zh: '两步实验计划', en: 'Plan two tests', terms: '两次实验 分支 实验设计 decision tree experiment design' },
       { key: 'weekly', href: '#weekly-entry', action: 'weekly-open', gate: 'allReviews', zh: '本周双样本', en: 'Weekly samples' },
     ],
   },
@@ -47,6 +48,12 @@ const groups = [
 
 const stages = groups.flatMap((group) => group.stages);
 const stageByKey = Object.fromEntries(stages.map((stage) => [stage.key, stage]));
+const skillStages = {
+  readings: ['practice', 'schedule', 'waveAlignment', 'readContrast', 'pairedProbe', 'probeCalibration'],
+  comparison: ['repeatTrials', 'conflict', 'pairedReview', 'rechecks', 'final', 'weekly'],
+  evidence: ['sourceAudit', 'archiveHearing', 'holdout', 'alertReview', 'preservation', 'missingPage', 'columnTitle'],
+  planning: ['chipDefense', 'matrix', 'hitMix', 'chargeWindow', 'spotReview', 'orderTrial', 'testPlan'],
+};
 const archiveDraftIds = new Set([
   'sourceAudit', 'alertReview', 'probeCalibration', 'hitMix', 'preservation',
   'missingPage', 'columnTitle', 'final', 'weekly', 'chipDefense:shared', 'chipDefense:coverage',
@@ -58,12 +65,20 @@ const copy = {
     secondCase: '第二案结案后开放', allCases: '三案结案后开放', allReviews: '复核三份盲样后开放',
     after: (name) => `完成「${name}」后开放`,
     future: (count) => `其余 ${count} 个待解锁关卡`,
+    find: '查找活动', query: '活动名称或关键词', example: '例如：波形、反例',
+    skill: '想练什么', anySkill: '全部技能', readings: '读数与波形', comparison: '对照与复核', evidence: '证据核验', planning: '实验设计',
+    availability: '开放状态', all: '全部状态', open: '已开放', locked: '待解锁', clear: '清除筛选',
+    matches: (count) => `${count} 个匹配活动`, noMatch: '没有匹配的活动。试试其他词或开放状态。',
   },
   en: {
     title: 'Archive routes', next: 'Next', resume: 'Resume', draft: 'Draft', complete: 'Complete', optional: 'Side activity',
     secondCase: 'Opens after case two', allCases: 'Opens after all three cases', allReviews: 'Opens after reviewing all three samples',
     after: (name) => `Opens after ${name}`,
     future: (count) => `${count} more locked activities`,
+    find: 'Find an activity', query: 'Activity name or keyword', example: 'For example, waveform or counterexample',
+    skill: 'Skill to practice', anySkill: 'All skills', readings: 'Readings and waveforms', comparison: 'Comparison and review', evidence: 'Checking evidence', planning: 'Experiment design',
+    availability: 'Availability', all: 'All activities', open: 'Open', locked: 'Locked', clear: 'Clear filters',
+    matches: (count) => `${count} matching ${count === 1 ? 'activity' : 'activities'}`, noMatch: 'No matching activities. Try a different term or availability.',
   },
 };
 
@@ -109,7 +124,7 @@ export function secondaryArchiveDrafts(progress, primaryAction, resumeValues = {
   return drafts.sort((a, b) => rank(a) - rank(b));
 }
 
-function stageHtml(stage, status, next, lang, c) {
+function stageHtml(stage, status, next, lang, c, showStatus = false) {
   const { key, href, gate, after } = stage;
   if (!status) {
     const prerequisite = gate ? c[gate] : c.after(stageByKey[after][lang]);
@@ -122,30 +137,75 @@ function stageHtml(stage, status, next, lang, c) {
     <span>${stage[lang]}</span>
     ${next ? `<span class="archive-index-next">${status === 'draft' ? c.resume : c.next}</span>`
       : status === 'draft' || status === 'complete' ? `<small class="archive-index-status">${c[status]}</small>`
-        : stage.optional ? `<small class="archive-index-status">${c.optional}</small>` : ''}
+        : showStatus || stage.optional ? `<small class="archive-index-status">${showStatus ? c.open : c.optional}</small>` : ''}
   </a></li>`;
 }
 
-export function archiveIndexHtml(progress, lang, next, expanded) {
+const normalizeTerm = (value) => value.normalize('NFKC').toLowerCase().trim();
+
+export function findArchiveActivities(progress, query, filter, skill = '') {
+  const terms = normalizeTerm(query).split(/\s+/u).filter(Boolean);
+  return groups.map((group) => ({
+    ...group,
+    stages: group.stages.filter((stage) => {
+      if (skill && !skillStages[skill]?.includes(stage.key)) return false;
+      const open = Object.hasOwn(progress, stage.key);
+      if ((filter === 'open' && !open) || (filter === 'locked' && open)) return false;
+      const title = normalizeTerm([stage.zh, stage.en, stage.terms, group.zh, group.en].join(' '));
+      return terms.every((term) => title.includes(term));
+    }),
+  })).filter((group) => group.stages.length);
+}
+
+function hasArchiveFilter(search) {
+  return search.open && (Boolean(normalizeTerm(search.query)) || search.filter !== 'all' || Boolean(search.skill));
+}
+
+export function archiveRouteContent(progress, lang, next, expanded, search) {
   const c = copy[lang];
-  return `<nav class="archive-index" aria-labelledby="archive-index-label">
-    <div class="archive-index-heading"><h2 class="archive-index-label" id="archive-index-label" tabindex="-1">${c.title}</h2></div>
-    ${groups.map((group) => {
+  const filtered = hasArchiveFilter(search);
+  const matches = filtered ? findArchiveActivities(progress, search.query, search.filter, search.skill) : groups;
+  const count = filtered ? matches.reduce((sum, group) => sum + group.stages.length, 0) : 0;
+  const html = !matches.length ? `<p class="archive-search-empty">${c.noMatch}</p>` : matches.map((group) => {
       const available = group.stages.filter(({ key }) => Object.hasOwn(progress, key));
       const [upcoming, ...future] = group.stages.filter(({ key }) => !Object.hasOwn(progress, key));
+      const rows = filtered ? group.stages : [...available, ...(upcoming ? [upcoming] : [])];
       return `<section class="archive-index-group" aria-labelledby="archive-route-${group.id}">
         <h3 id="archive-route-${group.id}">${group[lang]}</h3>
         <div>
           <ul class="archive-index-list">
-            ${available.map((stage) => stageHtml(stage, progress[stage.key], stage.key === next?.key, lang, c)).join('')}
-            ${upcoming ? stageHtml(upcoming, null, false, lang, c) : ''}
+            ${rows.map((stage) => stageHtml(stage, progress[stage.key], stage.key === next?.key, lang, c, filtered)).join('')}
           </ul>
-          ${future.length ? `<details class="archive-index-future" data-archive-future="${group.id}"${expanded.has(group.id) ? ' open' : ''}>
+          ${!filtered && future.length ? `<details class="archive-index-future" data-archive-future="${group.id}"${expanded.has(group.id) ? ' open' : ''}>
             <summary>${c.future(future.length)}</summary>
             <ul class="archive-index-list">${future.map((stage) => stageHtml(stage, null, false, lang, c)).join('')}</ul>
           </details>` : ''}
         </div>
       </section>`;
-    }).join('')}
+    }).join('');
+  return { html, filtered, status: filtered ? c.matches(count) : '' };
+}
+
+export function archiveIndexHtml(progress, lang, next, expanded, search = { open: false, query: '', skill: '', filter: 'all' }) {
+  const c = copy[lang];
+  const { html, filtered, status } = archiveRouteContent(progress, lang, next, expanded, search);
+  return `<nav class="archive-index" aria-labelledby="archive-index-label">
+    <div class="archive-index-heading"><h2 class="archive-index-label" id="archive-index-label" tabindex="-1">${c.title}</h2></div>
+    <details class="archive-search"${search.open ? ' open' : ''}>
+      <summary>${c.find}</summary>
+      <div class="archive-search-fields">
+        <label class="archive-search-keyword"><span>${c.query}</span><input class="lab-select" type="search" id="archive-search-query" placeholder="${c.example}" maxlength="100" spellcheck="false"></label>
+        <label><span>${c.skill}</span><select class="lab-select" id="archive-search-skill">
+          <option value="">${c.anySkill}</option>
+          ${Object.keys(skillStages).map((id) => `<option value="${id}"${search.skill === id ? ' selected' : ''}>${c[id]}</option>`).join('')}
+        </select></label>
+        <label><span>${c.availability}</span><select class="lab-select" id="archive-search-filter">
+          ${['all', 'open', 'locked'].map((id) => `<option value="${id}"${search.filter === id ? ' selected' : ''}>${c[id]}</option>`).join('')}
+        </select></label>
+        <p id="archive-search-status" role="status">${status}</p>
+        <button class="text-button" type="button" data-action="archive-search-clear"${filtered ? '' : ' hidden'}>${c.clear}</button>
+      </div>
+    </details>
+    <div id="archive-route-content" data-filtered="${filtered}">${html}</div>
   </nav>`;
 }

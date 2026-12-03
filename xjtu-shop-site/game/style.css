@@ -194,6 +194,15 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 }
 .archive-index-heading { padding-block: 8px; }
 .archive-index-label { font: 630 1.45rem/1.2 var(--serif); }
+.archive-search { border-block-start: 1px solid var(--line); }
+.archive-search > summary { min-block-size: 44px; padding-block: 12px; color: var(--accent); font-size: .88rem; font-weight: 650; cursor: pointer; }
+.archive-search-fields { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px 12px; align-items: start; padding-block: 0 8px; }
+.archive-search-fields label { display: grid; gap: 4px; min-inline-size: 0; font-size: .84rem; }
+.archive-search-keyword { grid-column: 1 / -1; }
+.archive-search-fields .lab-select { border-color: var(--muted); }
+.archive-search-fields button { justify-self: end; min-block-size: 44px; }
+#archive-search-status { align-self: center; font-size: .84rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+.archive-search-empty { padding-block: 12px; border-block-start: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
 .archive-index-group {
   display: grid;
   grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr);
@@ -1336,6 +1345,8 @@ dialog::backdrop { background: var(--scrim); }
 @media (max-width: 480px) {
   .cover:has(.cover-draft-list)::before { min-block-size: 100px; }
   .archive-index-group { grid-template-columns: minmax(0, 1fr); }
+  .archive-search-fields { grid-template-columns: minmax(0, 1fr); }
+  .archive-search-fields button { justify-self: start; }
   .archive-index-group > h3 { padding-block: 2px; }
   .archive-index-group { padding-block: 6px; }
   .archive-index-list > li { flex: 1 1 100%; }

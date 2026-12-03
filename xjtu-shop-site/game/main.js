@@ -2,7 +2,7 @@ import './style.css';
 import { applyDocumentLang, getLang, setLang } from '../src/shared/i18n.js';
 import { createArchiveHearing, reviewArchiveHearing } from './archive-hearing.js';
 import { archiveHearingEntryHtml, archiveHearingHtml, syncHearingPreview } from './archive-hearing-view.js';
-import { archiveIndexHtml, decodeArchiveDraftOrder, nextArchiveStage, secondaryArchiveDrafts, updateArchiveDraftOrder } from './archive-index.js';
+import { archiveIndexHtml, archiveRouteContent, decodeArchiveDraftOrder, nextArchiveStage, secondaryArchiveDrafts, updateArchiveDraftOrder } from './archive-index.js';
 import { caseComparisonHtml, syncCaseComparison } from './case-comparison-view.js';
 import { cases, judgeCase, runExperiment } from './cases.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
@@ -372,6 +372,8 @@ let weeklyAttempt = null;
 let testPlan = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
+const archiveSearch = { open: false, query: '', skill: '', filter: 'all' };
+let archiveRouteData;
 let coverDraftsExpanded = false;
 let coverDraftReturn = null;
 let observer;
@@ -597,6 +599,7 @@ function archiveHtml() {
       preservation: preservationProgress(),
       rechecks: reviewed.size === rechecks.length ? 'complete' : 'ready',
       final: finalDraft ? 'draft' : recordedFinals.length === finalTestBaselines.length ? 'complete' : 'ready',
+      testPlan: 'ready',
     }),
     ...(weekly && { weekly: weeklySession?.matches ? 'complete' : weeklySession?.selected ? 'draft' : 'ready' }),
   };
@@ -609,6 +612,7 @@ function archiveHtml() {
   const draftSection = activeDraft ? (activeDraft.action === 'recheck' ? 'rechecks' : 'cases') : null;
   if (draftSection) indexProgress[draftSection] = 'draft';
   const nextStage = nextArchiveStage(indexProgress, draftSection);
+  archiveRouteData = { progress: indexProgress, next: nextStage };
   const activity = allDone && !activeDraft ? nextStage : null;
   const nextReview = activity?.key === 'rechecks' ? rechecks.findIndex(({ id }) => !reviewed.has(id)) : -1;
   const activityAction = nextReview >= 0 ? 'recheck' : activity?.action;
@@ -666,7 +670,7 @@ function archiveHtml() {
             <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
           </button>`).join('')}</div>
       </div>
-      ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded)}
+      ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded, archiveSearch)}
     </div>
     ${practiceUnlocked ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
     ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
@@ -1083,14 +1087,29 @@ function applyPreferences() {
   footer.innerHTML = `<span>${t('teaching')}</span><span>${t('audio')}</span>`;
 }
 
+function rememberArchiveRoutes() {
+  const routes = game.querySelector('#archive-route-content[data-filtered="false"]');
+  if (routes) {
+    archiveFutureExpanded = new Set(Array.from(routes.querySelectorAll('details[open]'), ({ dataset }) => dataset.archiveFuture));
+  }
+}
+
+function refreshArchiveRoutes() {
+  rememberArchiveRoutes();
+  const { progress, next } = archiveRouteData;
+  const { html, status, filtered } = archiveRouteContent(progress, lang, next, archiveFutureExpanded, archiveSearch);
+  const routes = game.querySelector('#archive-route-content');
+  routes.innerHTML = html;
+  routes.dataset.filtered = filtered;
+  game.querySelector('#archive-search-status').textContent = status;
+  game.querySelector('[data-action="archive-search-clear"]').hidden = !filtered;
+}
+
 function render({ focus, top = false, animate = false, scrollFocusToStart = false } = {}) {
   applyPreferences();
   const visibleCover = game.querySelector('.cover');
   if (visibleCover) coverDraftsExpanded = Boolean(visibleCover.querySelector('.cover-draft-list')?.open);
-  const visibleRoutes = game.querySelector('.archive-index');
-  if (visibleRoutes) {
-    archiveFutureExpanded = new Set(Array.from(visibleRoutes.querySelectorAll('details[open]'), ({ dataset }) => dataset.archiveFuture));
-  }
+  rememberArchiveRoutes();
   const visibleHistory = game.querySelector('.weekly-history');
   if (visibleHistory) weeklyHistoryOpen = visibleHistory.open;
   const visibleNotebook = game.querySelector('#review-notebook');
@@ -1155,6 +1174,8 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (attempt?.citation?.withdrawal?.open) game.innerHTML = reviewWithdrawalHtml(currentCase(), attempt, lang);
   else if (attempt?.citation?.open) game.innerHTML = reviewCitationHtml(currentCase(), attempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
+  const searchQuery = game.querySelector('#archive-search-query');
+  if (searchQuery) searchQuery.value = archiveSearch.query;
   if (columnTitleSession?.returnTo === 'cross-check') {
     game.querySelector('.column-title-layout').insertAdjacentHTML('beforebegin', columnCrossCheckSourceHtml(columnTitleSession.puzzleId, lang));
   }
@@ -2648,7 +2669,22 @@ function syncSelection() {
 
 game.addEventListener('keydown', handleChipDefenseKeys);
 
+game.addEventListener('toggle', (event) => {
+  if (!event.target.matches('.archive-search') || !event.target.isConnected || archiveSearch.open === event.target.open) return;
+  archiveSearch.open = event.target.open;
+  refreshArchiveRoutes();
+}, true);
+
+function updateArchiveSearchQuery({ target, isComposing }) {
+  if (target.id !== 'archive-search-query' || isComposing || target.value === archiveSearch.query) return;
+  archiveSearch.query = target.value;
+  refreshArchiveRoutes();
+}
+
+game.addEventListener('compositionend', updateArchiveSearchQuery);
+
 game.addEventListener('input', (event) => {
+  updateArchiveSearchQuery(event);
   const { name, value } = event.target;
   if (name === 'wave-offset') moveWaveOffset(Number(value));
   if (name === 'wave-probe') moveWaveProbe(Number(value));
@@ -2671,6 +2707,11 @@ function syncTestPlanControls() {
 }
 
 game.addEventListener('change', (event) => {
+  if (event.target.id === 'archive-search-filter' || event.target.id === 'archive-search-skill') {
+    archiveSearch[event.target.id === 'archive-search-skill' ? 'skill' : 'filter'] = event.target.value;
+    refreshArchiveRoutes();
+    return;
+  }
   if (event.target.matches('select[data-three-column-slot]')) {
     selectThreeColumn(Number(event.target.dataset.threeColumnSlot), event.target.value);
     return;
@@ -2998,6 +3039,18 @@ document.addEventListener('click', (event) => {
     case 'archive':
       showArchive();
       break;
+    case 'archive-search-clear': {
+      archiveSearch.query = '';
+      archiveSearch.skill = '';
+      archiveSearch.filter = 'all';
+      const query = game.querySelector('#archive-search-query');
+      query.value = '';
+      game.querySelector('#archive-search-skill').value = '';
+      game.querySelector('#archive-search-filter').value = 'all';
+      refreshArchiveRoutes();
+      query.focus();
+      break;
+    }
     case 'review-list':
       showArchive(true);
       break;
