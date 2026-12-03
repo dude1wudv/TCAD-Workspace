@@ -37,6 +37,7 @@ const editorialCopy = {
   zh: {
     primaryCta: '阅读技术文档',
     secondaryCta: '研究流程与自动化',
+    gameCta: '玩《翻转档案》',
     artworkAlt: '14 nm DRAM 深沟槽晶格与质子散射编辑示意图',
     artworkCaption: '图 00 · 14 nm 鞍型鳍 1T1C 存储单元、Geant4 核非弹性输运与 Sentaurus TCAD 多物理场耦合评估示意',
     featuredTitle: '核心研究方向',
@@ -147,6 +148,7 @@ const editorialCopy = {
   en: {
     primaryCta: 'Read documentation',
     secondaryCta: 'Workflow & automation',
+    gameCta: 'Play Flip Archive',
     artworkAlt: 'Minimalist architectural illustration of a 14 nm DRAM trench lattice and particle scattering trajectory',
     artworkCaption: 'Fig. 00 · Coupled assessment chain across 14 nm saddle-fin 1T1C silicon geometry, Geant4 inelastic transport, and Sentaurus TCAD.',
     featuredTitle: 'Featured Research',
@@ -401,6 +403,7 @@ function render() {
             <div class="hero-actions">
               <a class="btn btn-primary" href="/docs/">${escapeHtml(ed.primaryCta)}</a>
               <a class="text-link" href="/workflow/">${escapeHtml(ed.secondaryCta)} ${icon('arrow')}</a>
+              <a class="text-link" href="/game/">${escapeHtml(ed.gameCta)} ${icon('arrow')}</a>
             </div>
           </div>
         </div>
