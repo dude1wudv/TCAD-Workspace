@@ -456,6 +456,12 @@ a.archive-stage:hover { background: var(--surface); }
   font: inherit;
 }
 #review-prediction:disabled, .read-contrast-plan select:disabled { background: var(--quiet); color: var(--muted); }
+#review-prediction:enabled { border-color: var(--muted); }
+.review-test-hint { margin-block-start: 8px; border-block-start: 1px solid var(--line); }
+.review-test-hint > summary { min-block-size: 44px; padding: 12px 8px; color: var(--accent); font-weight: 650; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.review-test-hint > summary:focus-visible { outline-offset: -3px; }
+.review-test-hint > summary:active { background: var(--accent-soft); }
+.review-test-hint > p { margin-block-end: 8px; padding-inline: 8px; color: var(--muted); }
 .review-prediction-feedback {
   margin-block-end: 12px;
   padding-block-end: 8px;

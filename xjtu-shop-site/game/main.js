@@ -60,7 +60,7 @@ import { checkRepeatTrials, createRepeatTrials, repeatTrialConditions, repeatTri
 import { repeatTrialsEntryHtml, repeatTrialsHtml, syncRepeatTrialRecords } from './repeat-trials-view.js';
 import { checkReviewCitations, reviewCitationEntryHtml, reviewCitationHtml } from './review-citation-view.js';
 import { reviewNotebookHtml, syncReviewNotebook } from './review-notebook.js';
-import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
+import { reviewPredictionFeedbackHtml, reviewPredictionHtml, syncReviewPrediction } from './review-prediction.js';
 import { compareReviewWithdrawal, reviewWithdrawalHtml } from './review-withdrawal-view.js';
 import { createSpotReview, decodeSpotReview, reviewSpotReview, spotReviewDecisions, spotReviewIds } from './spot-review.js';
 import { spotReviewEntryHtml, spotReviewHtml } from './spot-review-view.js';
@@ -2662,11 +2662,8 @@ function syncSelection() {
     }
     game.querySelector('#final-draft-status').textContent = finalDraftMessage(attempt.predictions);
   }
-  const reviewPrediction = game.querySelector('#review-prediction');
-  if (reviewPrediction) {
-    reviewPrediction.disabled = !selected;
-    reviewPrediction.value = attempt.reviewPrediction ?? '';
-  }
+  const reviewPrediction = game.querySelector('.review-prediction');
+  if (reviewPrediction) syncReviewPrediction(reviewPrediction, attempt, lang);
   const comparison = game.querySelector('.case-comparison');
   if (comparison) syncCaseComparison(comparison, handoffBaseline, selected, lang);
   game.querySelector('[data-action="run"]').disabled = !readyToRun();
@@ -2734,6 +2731,7 @@ game.addEventListener('change', (event) => {
     syncSelection();
   } else if (event.target.id === 'review-prediction') {
     attempt.reviewPrediction = value || null;
+    syncReviewPrediction(event.target.closest('.review-prediction'), attempt, lang);
     updateDraft();
   } else if (name === 'answer') {
     attempt.answer = value;
