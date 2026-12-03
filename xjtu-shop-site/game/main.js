@@ -10,7 +10,7 @@ import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
 import { chargeChoices, decodeChargeWindow, evaluateChargeWindow } from './charge-window.js';
 import { chargeWindowEntryHtml, chargeWindowHtml } from './charge-window-view.js';
 import { canFileChipDefense, chipDefenseCells, chipDefenseEdge, chipDefenseMapIds, chipDefenseMaps, chipDefenseSize, decodeChipDefense } from './chip-defense.js';
-import { chipDefenseEntryHtml, chipDefenseHtml, chipDefenseMapLabel } from './chip-defense-view.js';
+import { chipDefenseEntryHtml, chipDefenseHtml, chipDefenseMapLabel, chipDefenseRouteDraftsHtml } from './chip-defense-view.js';
 import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
 import { canFileHitMix, createHitMixDraft, decodeHitMix, hitMixAnswers, hitMixCapacity, hitMixReady, hitMixSlot, hitMixStrengths } from './hit-mix.js';
@@ -375,7 +375,7 @@ let archiveFutureExpanded = new Set();
 const archiveSearch = { open: false, query: '', skill: '', filter: 'all' };
 let archiveRouteData;
 let coverDraftsExpanded = false;
-let coverDraftReturn = null;
+let draftReturn = null;
 let observer;
 const testAudio = new Audio(experimentSound);
 const closeAudio = new Audio(closedSound);
@@ -613,7 +613,6 @@ function archiveHtml() {
   if (caseDrafts.some(Boolean)) indexProgress.cases = 'draft';
   if (reviewDrafts.some(Boolean)) indexProgress.rechecks = 'draft';
   const nextStage = nextArchiveStage(indexProgress, draftSection);
-  archiveRouteData = { progress: indexProgress, next: nextStage };
   const activity = allDone && !activeDraft ? nextStage : null;
   const nextReview = activity?.key === 'rechecks' ? rechecks.findIndex(({ id }) => !reviewed.has(id)) : -1;
   const activityAction = nextReview >= 0 ? 'recheck' : activity?.action;
@@ -623,6 +622,10 @@ function archiveHtml() {
     chipDefense: chipDefenseMapIds.filter(canResumeChipDefenseMap),
     probeCalibration: probeCalibrationSave.draft ? 'draft' : null,
   };
+  const routeDrafts = {
+    chipDefense: chipDefenseUnlocked() ? chipDefenseRouteDraftsHtml(resumeValues.chipDefense, chipDefenseSave.drafts, lang) : '',
+  };
+  archiveRouteData = { progress: indexProgress, next: nextStage, drafts: routeDrafts };
   const [resumeStage, ...otherDrafts] = [
     ...secondaryArchiveDrafts(indexProgress, primaryAction, resumeValues, draftOrder),
     ...otherInvestigations,
@@ -682,7 +685,7 @@ function archiveHtml() {
             <span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>
           </button>`).join('')}</div>
       </div>
-      ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded, archiveSearch)}
+      ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded, archiveSearch, routeDrafts)}
     </div>
     ${practiceUnlocked ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
     ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
@@ -1113,8 +1116,8 @@ function rememberArchiveRoutes() {
 
 function refreshArchiveRoutes() {
   rememberArchiveRoutes();
-  const { progress, next } = archiveRouteData;
-  const { html, status, filtered } = archiveRouteContent(progress, lang, next, archiveFutureExpanded, archiveSearch);
+  const { progress, next, drafts } = archiveRouteData;
+  const { html, status, filtered } = archiveRouteContent(progress, lang, next, archiveFutureExpanded, archiveSearch, drafts);
   const routes = game.querySelector('#archive-route-content');
   routes.innerHTML = html;
   routes.dataset.filtered = filtered;
@@ -1198,12 +1201,12 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   }
   redraw(animate);
   if (top) window.scrollTo(0, 0);
-  if (coverDraftReturn && game.querySelector('.cover')) {
-    const { id, entry, returnToButton } = coverDraftReturn;
+  if (draftReturn && game.querySelector('.cover')) {
+    const { id, entry, returnToButton } = draftReturn;
     const resumeButton = game.querySelector(`[data-draft-id="${id}"]`);
     const primary = game.querySelector(`[data-current-draft="${id}"]`);
     const focusTarget = primary ?? (resumeButton ? (returnToButton ? resumeButton : null) : game.querySelector(entry));
-    coverDraftReturn = null;
+    draftReturn = null;
     if (focusTarget) {
       focusTarget.focus();
       return;
@@ -2929,7 +2932,7 @@ document.addEventListener('click', (event) => {
   if (!button || button.disabled) return;
   const { action, value } = button.dataset;
   if (button.dataset.draftId) {
-    coverDraftReturn = {
+    draftReturn = {
       id: button.dataset.draftId,
       entry: button.dataset.draftEntry,
       returnToButton: button.classList.contains('cover-draft-option') || button.hasAttribute('data-return-to-draft'),

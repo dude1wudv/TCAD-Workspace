@@ -224,6 +224,11 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
   list-style: none;
 }
 .archive-index-list > li { min-inline-size: 0; max-inline-size: 100%; }
+.archive-index-list > li:has(.archive-stage-drafts) { flex-basis: 100%; }
+.archive-stage-drafts { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+.archive-stage-drafts > button { padding-inline: 4px; }
+.archive-stage-drafts > button > span { text-decoration: underline; text-underline-offset: .2em; }
+.archive-stage-drafts small { display: block; color: var(--muted); font-size: .75rem; font-weight: 400; }
 .archive-stage {
   display: flex;
   flex-wrap: wrap;

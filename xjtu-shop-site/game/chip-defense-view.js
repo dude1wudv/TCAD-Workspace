@@ -1,4 +1,4 @@
-import { chipDefenseCells, chipDefenseMapIds, chipDefenseMaps, chipDefenseEdge, runChipDefense } from './chip-defense.js';
+import { canFileChipDefense, chipDefenseCells, chipDefenseMapIds, chipDefenseMaps, chipDefenseEdge, runChipDefense } from './chip-defense.js';
 
 const copy = {
   zh: {
@@ -6,6 +6,7 @@ const copy = {
     entry: { ready: '在微缩芯片上布防，拦住每一条路线。', draft: '有草稿 · 继续布防', complete: '两张地图已归档 · 可重练' },
     intro: '这是一个虚构的路段保护谜题。用有限的防护拦住所有路线，可以反复尝试，无时间限制。',
     maps: '选择地图', shared: '地图甲', coverage: '地图乙', locked: '地图甲归档后解锁地图乙。',
+    resumeMap: (map) => `续玩${map}`, needsReplay: '待预览回放', needsShields: '调整布防', readyToFile: '可归档',
     board: '布防棋盘', instructions: '依次选相邻两格来布防，再选同一段的两端即可撤下。方向键移动，Esc 取消选点。',
     readOnly: '原档可沿箭头读图。用方向键查看各格。',
     budget: (used, total) => `防护 ${used} / ${total}`, selected: (cell) => `已选 ${cell}，请选择相邻格。`,
@@ -26,6 +27,7 @@ const copy = {
     entry: { ready: 'Place shields on a miniature chip and stop every route.', draft: 'Draft saved · Continue', complete: 'Both maps filed · Replay available' },
     intro: 'A fictional puzzle about protecting segments on a chip. Use your limited shields to stop every route. Try as often as you like, with no time limit.',
     maps: 'Choose a map', shared: 'Map A', coverage: 'Map B', locked: 'File Map A to unlock Map B.',
+    resumeMap: (map) => `Resume ${map}`, needsReplay: 'Replay pending', needsShields: 'Adjust shields', readyToFile: 'Ready to file',
     board: 'Defense board', instructions: 'Choose two neighboring cells to place a shield. Choose both ends again to remove it. Use arrow keys to move and Esc to clear the selection.',
     readOnly: 'Follow the arrows to read the filed board. Use arrow keys to explore the cells.',
     budget: (used, total) => `Shields ${used} / ${total}`, selected: (cell) => `${cell} selected. Choose a neighboring cell.`,
@@ -57,6 +59,19 @@ export function chipDefenseEntryHtml(progress, lang) {
     <span class="file-copy"><strong>${c.title}</strong><small${progress === 'ready' ? '' : ' class="file-draft"'}>${c.entry[progress]}</small></span>
     <span class="file-arrow" aria-hidden="true">↗</span>
   </button>`;
+}
+
+export function chipDefenseRouteDraftsHtml(maps, drafts, lang) {
+  if (!maps.length) return '';
+  const c = copy[lang];
+  return `<div class="archive-stage-drafts">${maps.map((mapId) => {
+    const { edges, reviewed } = drafts[mapId];
+    const status = !reviewed ? c.needsReplay : canFileChipDefense(mapId, edges) ? c.readyToFile : c.needsShields;
+    return `<button type="button" class="text-button" data-action="chip-defense-open" data-value="${mapId}"
+      data-draft-id="route-chip-defense-${mapId}" data-draft-entry="#archive-stage-chipDefense" data-return-to-draft>
+      <span>${c.resumeMap(c[mapId])}</span><small>${status}</small>
+    </button>`;
+  }).join('')}</div>`;
 }
 
 function routeSegments(paths, results) {

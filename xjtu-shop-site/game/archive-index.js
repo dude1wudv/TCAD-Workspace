@@ -124,7 +124,7 @@ export function secondaryArchiveDrafts(progress, primaryAction, resumeValues = {
   return drafts.sort((a, b) => rank(a) - rank(b));
 }
 
-function stageHtml(stage, status, next, lang, c, showStatus = false) {
+function stageHtml(stage, status, next, lang, c, showStatus = false, draftsHtml = '') {
   const { key, href, gate, after } = stage;
   if (!status) {
     const prerequisite = gate ? c[gate] : c.after(stageByKey[after][lang]);
@@ -133,12 +133,12 @@ function stageHtml(stage, status, next, lang, c, showStatus = false) {
     </span></li>`;
   }
 
-  return `<li data-archive-stage="${key}"><a class="archive-stage" href="${href}" data-archive-jump>
+  return `<li data-archive-stage="${key}"><a class="archive-stage" id="archive-stage-${key}" href="${href}" data-archive-jump>
     <span>${stage[lang]}</span>
     ${next ? `<span class="archive-index-next">${status === 'draft' ? c.resume : c.next}</span>`
       : status === 'draft' || status === 'complete' ? `<small class="archive-index-status">${c[status]}</small>`
         : showStatus || stage.optional ? `<small class="archive-index-status">${showStatus ? c.open : c.optional}</small>` : ''}
-  </a></li>`;
+  </a>${draftsHtml}</li>`;
 }
 
 const normalizeTerm = (value) => value.normalize('NFKC').toLowerCase().trim();
@@ -161,7 +161,7 @@ function hasArchiveFilter(search) {
   return search.open && (Boolean(normalizeTerm(search.query)) || search.filter !== 'all' || Boolean(search.skill));
 }
 
-export function archiveRouteContent(progress, lang, next, expanded, search) {
+export function archiveRouteContent(progress, lang, next, expanded, search, drafts = {}) {
   const c = copy[lang];
   const filtered = hasArchiveFilter(search);
   const matches = filtered ? findArchiveActivities(progress, search.query, search.filter, search.skill) : groups;
@@ -174,7 +174,7 @@ export function archiveRouteContent(progress, lang, next, expanded, search) {
         <h3 id="archive-route-${group.id}">${group[lang]}</h3>
         <div>
           <ul class="archive-index-list">
-            ${rows.map((stage) => stageHtml(stage, progress[stage.key], stage.key === next?.key, lang, c, filtered)).join('')}
+            ${rows.map((stage) => stageHtml(stage, progress[stage.key], stage.key === next?.key, lang, c, filtered, drafts[stage.key])).join('')}
           </ul>
           ${!filtered && future.length ? `<details class="archive-index-future" data-archive-future="${group.id}"${expanded.has(group.id) ? ' open' : ''}>
             <summary>${c.future(future.length)}</summary>
@@ -186,9 +186,9 @@ export function archiveRouteContent(progress, lang, next, expanded, search) {
   return { html, filtered, status: filtered ? c.matches(count) : '' };
 }
 
-export function archiveIndexHtml(progress, lang, next, expanded, search = { open: false, query: '', skill: '', filter: 'all' }) {
+export function archiveIndexHtml(progress, lang, next, expanded, search = { open: false, query: '', skill: '', filter: 'all' }, drafts) {
   const c = copy[lang];
-  const { html, filtered, status } = archiveRouteContent(progress, lang, next, expanded, search);
+  const { html, filtered, status } = archiveRouteContent(progress, lang, next, expanded, search, drafts);
   return `<nav class="archive-index" aria-labelledby="archive-index-label">
     <div class="archive-index-heading"><h2 class="archive-index-label" id="archive-index-label" tabindex="-1">${c.title}</h2></div>
     <details class="archive-search"${search.open ? ' open' : ''}>
