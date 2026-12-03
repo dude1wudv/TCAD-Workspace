@@ -67,6 +67,11 @@ import { decodeWriteBitStudy, emptyWriteBitDraft, writeBitSamples, writeBitTarge
 import { writeBitEntryHtml, writeBitStudyHtml } from './write-bit-study-view.js';
 import { canRunReadingSchedule, decodeReadingSchedule, encodeReadingSchedule, evaluateReadingSchedule, scheduleChoices, scheduleTimes } from './reading-schedule.js';
 import { readingScheduleEntryHtml, readingScheduleHtml, scheduleCountText } from './reading-schedule-view.js';
+import {
+  citeRefutation, createRefutation, decodeRefutation, nextRefutation, readRefutation,
+  refutationRounds, refutationStorageKey, retryRefutation,
+} from './refutation.js';
+import { refutationEntryHtml, refutationHtml } from './refutation-view.js';
 import { encodeSaveBackup, maxSaveBackupBytes, parseSaveBackup, readSaveRecords, replaceSaveRecords } from './save-backup.js';
 import { saveBackupDialogHtml, saveBackupLabel, saveBackupPreviewHtml, saveBackupStatus } from './save-backup-view.js';
 import { candidatesFor, createFinalTest, evaluateFinalTest, evaluateTestPlan, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
@@ -253,6 +258,7 @@ const settings = {
   writeBitStudy: 'flip-archive-write-bit-v1',
   comparisonSandbox: 'flip-archive-comparison-sandbox-v1',
   reproduction: reproductionStorageKey,
+  refutation: refutationStorageKey,
   folio: folioStorageKey,
   sourceAudit: 'flip-archive-source-audit-v1',
   readingSchedule: 'flip-archive-reading-schedule-v1',
@@ -374,6 +380,9 @@ let reproductionSave = decodeReproduction(stored(settings.reproduction)) ?? crea
 let reproductionOpen = false;
 let reproductionAnswer = '';
 let reproductionError = '';
+let refutationSave = decodeRefutation(stored(settings.refutation)) ?? createRefutation();
+let refutationOpen = false;
+let refutationError = '';
 let folioSave = decodeFolio(stored(settings.folio)) ?? [];
 let folioOpen = false;
 let folioUndo;
@@ -529,6 +538,7 @@ function validBackupRecord(key, value) {
   if (key === settings.rechecks) return value === '' || value.split(',').every((id) => rechecks.some((file) => file.id === id));
   if (key === settings.comparisonSandbox) return decodeSandbox(value) !== null;
   if (key === settings.reproduction) return decodeReproduction(value) !== null;
+  if (key === settings.refutation) return decodeRefutation(value) !== null;
   if (key === settings.folio) return decodeFolio(value) !== null;
   if (backupFinals.has(key)) return value === '1';
   if (backupCaseRuns.has(key)) return Boolean(decodeCaseRun(backupCaseRuns.get(key), value));
@@ -687,6 +697,7 @@ function archiveHtml() {
   const practiceUnlocked = completed > readComparisonIndex;
   const writeBitProgress = writeBitSave.lastDraft ? 'draft' : writeBitSave.a.filed ? 'complete' : 'ready';
   const reproductionStatus = reproductionProgress();
+  const refutationStatus = refutationProgress();
   const sourceAuditProgress = sourceAuditSave.draft ? 'draft' : sourceAuditSave.filed ? 'complete' : 'ready';
   const finalDraft = allDone ? readFinalDraft() : null;
   const recordedFinals = allDone ? finalTestBaselines.filter(({ id }) => hasFinalRecord(id)) : [];
@@ -699,6 +710,7 @@ function archiveHtml() {
     ...(practiceUnlocked && { writeBitStudy: writeBitProgress }),
     ...(practiceUnlocked && { sandbox: 'ready' }),
     ...(practiceUnlocked && { reproduction: reproductionStatus }),
+    ...(practiceUnlocked && { refutation: refutationStatus }),
     ...(practiceUnlocked && { folio: 'ready' }),
     ...(chipDefenseUnlocked() && { chipDefense: chipDefenseProgress() }),
     ...(practiceUnlocked && { sourceAudit: sourceAuditProgress }),
@@ -830,6 +842,7 @@ function archiveHtml() {
     ${practiceUnlocked ? writeBitEntryHtml(writeBitProgress, lang, writeBitSave) : ''}
     ${practiceUnlocked ? sandboxEntryHtml(lang) : ''}
     ${practiceUnlocked ? reproductionEntryHtml(reproductionStatus, lang) : ''}
+    ${practiceUnlocked ? refutationEntryHtml(refutationStatus, lang) : ''}
     ${practiceUnlocked ? folioEntryHtml(folioSave.length, lang) : ''}
     ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang, nextChipDefenseMap()) : ''}
     ${practiceUnlocked ? sourceAuditEntryHtml(sourceAuditProgress, lang) : ''}
@@ -1372,6 +1385,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (writeBitSession) game.innerHTML = writeBitStudyHtml(writeBitSave, writeBitSession, lang);
   else if (folioOpen) game.innerHTML = folioHtml(folioSave, lang, Boolean(folioUndo));
+  else if (refutationOpen) game.innerHTML = refutationHtml(refutationSave, lang, refutationError);
   else if (reproductionOpen) game.innerHTML = reproductionHtml(
     reproductionSave, lang, reproductionAnswer, reproductionError, folioHas({ kind: 'reproduction' }),
     game.querySelector('#reproduction-recap')?.open ?? false,
@@ -2850,7 +2864,8 @@ function filePreservation() {
 
 function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
-  const archiveEntry = folioOpen ? '#folio-entry' : reproductionOpen ? '#reproduction-entry'
+  const archiveEntry = folioOpen ? '#folio-entry' : refutationOpen ? '#refutation-entry'
+    : reproductionOpen ? '#reproduction-entry'
     : sandboxOpen ? '#sandbox-entry' : writeBitSession ? '#write-bit-entry'
     : caseOverviewBit !== null ? '#case-overview-entry' : attempt?.archiveReview ? `[data-case-review="${attempt.index}"]` : null;
   caseOverviewBit = null;
@@ -2866,6 +2881,7 @@ function showArchive(reviews = false) {
   sandboxFolioEntry = '';
   sandboxPreview = undefined;
   reproductionOpen = false;
+  refutationOpen = false;
   folioOpen = false;
   scheduleAttempt = null;
   waveAttempt = null;
@@ -2916,6 +2932,22 @@ function saveReproduction(next) {
   reproductionSave = next;
   save(settings.reproduction, JSON.stringify(next));
   rememberArchiveDraft('reproduction', reproductionProgress() === 'draft');
+}
+
+function refutationProgress() {
+  const { rounds } = refutationSave;
+  const last = rounds.at(-1);
+  if (rounds.length === refutationRounds.length && last.filed) return 'complete';
+  return rounds.length > 1 || last.runs.length ? 'draft' : 'ready';
+}
+
+function saveRefutation(next, focus, top = false) {
+  if (next === refutationSave) return;
+  refutationSave = next;
+  refutationError = '';
+  save(settings.refutation, JSON.stringify(next));
+  rememberArchiveDraft('refutation', refutationProgress() === 'draft');
+  render({ focus, top, scrollFocusToStart: !top });
 }
 
 function folioHas(entry) {
@@ -3502,7 +3534,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || caseOverviewBit !== null || weeklyAttempt || testPlan || practiceAttempt || writeBitSession || sandboxOpen || reproductionOpen || folioOpen || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
+  if (returning && unmodified && (attempt || caseOverviewBit !== null || weeklyAttempt || testPlan || practiceAttempt || writeBitSession || sandboxOpen || reproductionOpen || refutationOpen || folioOpen || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -3941,6 +3973,37 @@ document.addEventListener('click', (event) => {
     case 'folio-download':
       if (!folioOpen || !folioSave.length) break;
       downloadGameFile(new Blob([folioMarkdown(folioSave, lang)], { type: 'text/markdown;charset=utf-8' }), 'flip-archive-evidence.md');
+      break;
+    case 'refutation-open':
+      if (completed <= readComparisonIndex) break;
+      refutationOpen = true;
+      refutationError = '';
+      render({ focus: '#refutation-title', top: true });
+      break;
+    case 'refutation-back':
+      if (refutationOpen) showArchive();
+      break;
+    case 'refutation-read':
+      if (refutationOpen) saveRefutation(readRefutation(refutationSave, value), `#refutation-result-${CSS.escape(value)}`);
+      break;
+    case 'refutation-cite': {
+      const round = refutationSave.rounds.at(-1);
+      if (!refutationOpen || round.filed || !round.runs.includes(value)) break;
+      const next = citeRefutation(refutationSave, value);
+      if (next === refutationSave) {
+        refutationError = 'mismatch';
+        render({ focus: '#refutation-error', scrollFocusToStart: true });
+      } else {
+        play(closeAudio);
+        saveRefutation(next, '#refutation-filed');
+      }
+      break;
+    }
+    case 'refutation-retry':
+      if (refutationOpen) saveRefutation(retryRefutation(refutationSave), '#refutation-title', true);
+      break;
+    case 'refutation-next':
+      if (refutationOpen) saveRefutation(nextRefutation(refutationSave), '#refutation-title', true);
       break;
     case 'reproduction-open':
       if (completed <= readComparisonIndex) break;
