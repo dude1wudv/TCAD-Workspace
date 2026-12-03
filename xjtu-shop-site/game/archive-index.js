@@ -1,3 +1,5 @@
+import { chipDefenseMapIds } from './chip-defense.js';
+
 const groups = [
   {
     id: 'investigation', zh: '主线调查', en: 'Case investigation', stages: [
@@ -56,7 +58,7 @@ const skillStages = {
 };
 const archiveDraftIds = new Set([
   'sourceAudit', 'alertReview', 'probeCalibration', 'hitMix', 'preservation',
-  'missingPage', 'columnTitle', 'final', 'weekly', 'chipDefense:shared', 'chipDefense:coverage',
+  'missingPage', 'columnTitle', 'final', 'weekly', ...chipDefenseMapIds.map((id) => `chipDefense:${id}`),
 ]);
 
 const copy = {

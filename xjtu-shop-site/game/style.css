@@ -1977,7 +1977,9 @@ dialog::backdrop { background: var(--scrim); }
 }
 .chip-defense [data-route="2"] { --chip-line-style: dashed; }
 .chip-defense [data-route="3"] { --chip-line-style: dotted; }
+.chip-defense [data-route="4"] { --chip-line-style: double; }
 .chip-defense-trace { position: absolute; inset: 0; --chip-line-weight: 2px; }
+.chip-defense-trace[data-route="4"] { --chip-line-weight: 3px; }
 .chip-defense-trace[data-track="traveled"] { --chip-line-weight: 4px; color: var(--chip-active); }
 .horizontal > .chip-defense-trace { border-top: var(--chip-line-weight) var(--chip-line-style); transform: translateY(-50%); }
 .vertical > .chip-defense-trace { border-left: var(--chip-line-weight) var(--chip-line-style); transform: translateX(-50%); }
@@ -2023,6 +2025,7 @@ dialog::backdrop { background: var(--scrim); }
 .chip-defense-routes > li { display: grid; gap: 2px; font-size: .83rem; }
 .chip-defense-routes strong { display: flex; align-items: center; gap: 8px; }
 .chip-defense-swatch { inline-size: 25px; border-block-start: 2px var(--chip-line-style); color: var(--accent); }
+.chip-defense-swatch[data-route="4"] { border-block-start-width: 3px; }
 .chip-defense-coordinates { font: 550 .79rem/1.6 var(--mono); }
 .chip-defense-register { border-block-start: 1px solid var(--line); padding-block-start: 8px; }
 .chip-defense-register h3 { margin-block-end: 4px; font-size: .85rem; }

@@ -16,8 +16,27 @@ export const chipDefenseMaps = {
       ['A3', 'B3', 'C3', 'C2', 'D2'],
     ],
   },
+  junction: {
+    budget: 2,
+    paths: [
+      ['A1', 'B1', 'B2', 'C2', 'D2'],
+      ['B1', 'B2', 'B3', 'C3', 'D3'],
+      ['A3', 'B3', 'C3', 'C2', 'D2'],
+      ['A3', 'B3', 'B4', 'C4', 'D4'],
+    ],
+  },
 };
 export const chipDefenseMapIds = Object.keys(chipDefenseMaps);
+
+export function chipDefensePreviousMap(mapId) {
+  return chipDefenseMapIds[chipDefenseMapIds.indexOf(mapId) - 1];
+}
+
+export function chipDefenseMapUnlocked(mapId, filed) {
+  if (mapId === chipDefenseMapIds[0]) return true;
+  const previousMap = chipDefensePreviousMap(mapId);
+  return previousMap !== undefined && Boolean(filed?.[previousMap]);
+}
 
 export function chipDefenseEdge(first, second) {
   const a = chipDefenseCells.indexOf(first);

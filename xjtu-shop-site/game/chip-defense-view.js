@@ -1,11 +1,13 @@
-import { canFileChipDefense, chipDefenseCells, chipDefenseMapIds, chipDefenseMaps, chipDefenseEdge, runChipDefense } from './chip-defense.js';
+import { canFileChipDefense, chipDefenseCells, chipDefenseMapIds, chipDefenseMaps, chipDefenseMapUnlocked, chipDefensePreviousMap, chipDefenseEdge, runChipDefense } from './chip-defense.js';
 
 const copy = {
   zh: {
     title: '芯片布防', back: '档案库',
-    entry: { ready: '在微缩芯片上布防，拦住每一条路线。', draft: '有草稿 · 继续布防', complete: '两张地图已归档 · 可重练' },
+    entry: { ready: '在微缩芯片上布防，拦住每一条路线。', draft: '有草稿 · 继续布防', complete: '全部地图已归档，可重练。' },
     intro: '这是一个虚构的路段保护谜题。用有限的防护拦住所有路线，可以反复尝试，无时间限制。',
-    maps: '选择地图', shared: '地图甲', coverage: '地图乙', locked: '地图甲归档后解锁地图乙。',
+    maps: '选择地图', shared: '地图甲', coverage: '地图乙', junction: '地图丙',
+    locked: (map, previous) => `${previous}归档后解锁${map}。`, mapReady: (map) => `${map}已开放。`,
+    junctionBrief: '在虚构芯片上，用两处防护拦住四条路线。观察共用路段，再用回放核对每条路线。',
     resumeMap: (map) => `续玩${map}`, needsReplay: '待预览回放', needsShields: '调整布防', readyToFile: '可归档',
     board: '布防棋盘', instructions: '依次选相邻两格来布防，再选同一段的两端即可撤下。方向键移动，Esc 取消选点。',
     readOnly: '原档可沿箭头读图。用方向键查看各格。',
@@ -27,13 +29,15 @@ const copy = {
     comparison: (count, total) => `与调整前相比，${total} 条路线中有 ${count} 条的结果改变。`,
     sameOutcome: '与调整前相比，各路线的结果相同。',
     previousOutcome: (outcome) => `调整前${outcome}`,
-    traveled: (cells) => `已走 ${cells}`, filed: '地图已归档', next: '前往地图乙 →',
+    traveled: (cells) => `已走 ${cells}`, filed: '地图已归档', next: (map) => `前往${map}`,
   },
   en: {
     title: 'Chip defense', back: 'Archive',
-    entry: { ready: 'Place shields on a miniature chip and stop every route.', draft: 'Draft saved · Continue', complete: 'Both maps filed · Replay available' },
+    entry: { ready: 'Place shields on a miniature chip and stop every route.', draft: 'Draft saved · Continue', complete: 'All maps filed. Play again anytime.' },
     intro: 'A fictional puzzle about protecting segments on a chip. Use your limited shields to stop every route. Try as often as you like, with no time limit.',
-    maps: 'Choose a map', shared: 'Map A', coverage: 'Map B', locked: 'File Map A to unlock Map B.',
+    maps: 'Choose a map', shared: 'Map A', coverage: 'Map B', junction: 'Map C',
+    locked: (map, previous) => `File ${previous} to unlock ${map}.`, mapReady: (map) => `${map} is ready to play.`,
+    junctionBrief: 'Stop four routes with two shields on a fictional chip. Look for shared segments, then replay to check each route.',
     resumeMap: (map) => `Resume ${map}`, needsReplay: 'Replay pending', needsShields: 'Adjust shields', readyToFile: 'Ready to file',
     board: 'Defense board', instructions: 'Choose two neighboring cells to place a shield. Choose both ends again to remove it. Use arrow keys to move and Esc to clear the selection.',
     readOnly: 'Follow the arrows to read the filed board. Use arrow keys to explore the cells.',
@@ -55,7 +59,7 @@ const copy = {
     comparison: (count, total) => `${count} of ${total} route outcomes changed after the adjustment.`,
     sameOutcome: 'All route outcomes match the replay before the adjustment.',
     previousOutcome: (outcome) => `Before: ${outcome}`,
-    traveled: (cells) => `Traveled ${cells}`, filed: 'Map filed', next: 'Go to Map B →',
+    traveled: (cells) => `Traveled ${cells}`, filed: 'Map filed', next: (map) => `Go to ${map}`,
   },
 };
 
@@ -67,10 +71,11 @@ export function chipDefenseMapLabel(mapId, lang) {
   return copy[lang][mapId];
 }
 
-export function chipDefenseEntryHtml(progress, lang) {
+export function chipDefenseEntryHtml(progress, lang, nextMap) {
   const c = copy[lang];
+  const description = progress === 'ready' && chipDefensePreviousMap(nextMap) ? c.mapReady(c[nextMap]) : c.entry[progress];
   return `<button class="file chip-defense-entry" id="chip-defense-entry" type="button" data-action="chip-defense-open">
-    <span class="file-copy"><strong>${c.title}</strong><small${progress === 'ready' ? '' : ' class="file-draft"'}>${c.entry[progress]}</small></span>
+    <span class="file-copy"><strong>${c.title}</strong><small${progress === 'ready' ? '' : ' class="file-draft"'}>${description}</small></span>
     <span class="file-arrow" aria-hidden="true">↗</span>
   </button>`;
 }
@@ -185,10 +190,11 @@ function resultsHtml(results, stopped, previous, canAdjust, c) {
 }
 
 function outcomeHtml(mapId, draft, c) {
+  const next = chipDefenseMapIds[chipDefenseMapIds.indexOf(mapId) + 1];
   return `<section class="chip-defense-detail chip-defense-outcome" id="chip-defense-outcome" tabindex="-1" aria-labelledby="chip-defense-outcome-title">
     <h2 id="chip-defense-outcome-title">${c.filed}</h2>
     <div class="chip-defense-actions">
-      ${mapId === 'shared' ? `<button class="button primary" type="button" data-action="chip-defense-switch" data-value="coverage">${c.next}</button>` : ''}
+      ${next ? `<button class="button primary" type="button" data-action="chip-defense-switch" data-value="${next}">${c.next(c[next])}</button>` : ''}
       <button class="button ghost" type="button" data-action="chip-defense-restart">${draft ? c.resume : c.restart}</button>
     </div>
   </section>`;
@@ -206,7 +212,8 @@ export function chipDefenseHtml(state, save, lang) {
   const segments = routeSegments(paths, results, inspectedRoute);
   const inspected = results?.[inspectedRoute - 1];
   const lastCell = inspected?.traveled.at(-1);
-  const coverageLocked = !save.filed.shared && !(filed && mapId === 'shared');
+  const isLocked = (id) => !chipDefenseMapUnlocked(id, save.filed);
+  const firstLocked = chipDefenseMapIds.find(isLocked);
   const pending = !reviewed && previousReplayEdges;
   const status = warning === 'adjacent' ? c.adjacent(first) : warning === 'budget' ? c.overBudget(first) : first ? c.selected(first) : pending ? c.replayPending : '';
 
@@ -217,11 +224,11 @@ export function chipDefenseHtml(state, save, lang) {
         ${!filed && save.filed[mapId] ? `<button class="text-button" type="button" data-action="chip-defense-saved">${c.saved}</button>` : ''}
       </div>
       <h1 tabindex="-1">${c.title}</h1>
-      <p>${c.intro}</p>
+      <p>${mapId === 'junction' ? c.junctionBrief : c.intro}</p>
     </header>
     <div class="chip-defense-maps" role="group" aria-label="${c.maps}">
-      ${chipDefenseMapIds.map((id) => `<button class="button ghost" type="button" data-action="chip-defense-switch" data-value="${id}" aria-pressed="${mapId === id}"${id === 'coverage' && coverageLocked ? ' disabled' : ''}>${c[id]}</button>`).join('')}
-      ${coverageLocked ? `<p>${c.locked}</p>` : ''}
+      ${chipDefenseMapIds.map((id) => `<button class="button ghost" type="button" data-action="chip-defense-switch" data-value="${id}" aria-pressed="${mapId === id}"${isLocked(id) ? ' disabled' : ''}${id === firstLocked ? ' aria-describedby="chip-defense-map-lock"' : ''}>${c[id]}</button>`).join('')}
+      ${firstLocked ? `<p id="chip-defense-map-lock">${c.locked(c[firstLocked], c[chipDefensePreviousMap(firstLocked)])}</p>` : ''}
     </div>
     <div class="chip-defense-layout">
       <section class="panel chip-defense-workbench" aria-labelledby="chip-defense-board-title">

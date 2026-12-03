@@ -9,7 +9,7 @@ import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAu
 import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
 import { chargeChoices, decodeChargeWindow, evaluateChargeWindow } from './charge-window.js';
 import { chargeWindowEntryHtml, chargeWindowHtml } from './charge-window-view.js';
-import { canFileChipDefense, chipDefenseCells, chipDefenseEdge, chipDefenseMapIds, chipDefenseMaps, chipDefenseSize, decodeChipDefense } from './chip-defense.js';
+import { canFileChipDefense, chipDefenseCells, chipDefenseEdge, chipDefenseMapIds, chipDefenseMaps, chipDefenseMapUnlocked, chipDefenseSize, decodeChipDefense } from './chip-defense.js';
 import { chipDefenseEntryHtml, chipDefenseHtml, chipDefenseMapLabel, chipDefenseRouteDraftsHtml } from './chip-defense-view.js';
 import { conditionAxes } from './condition-grid.js';
 import { conditionComparisonHtml, conditionGridEntryHtml, conditionGridHtml } from './condition-grid-view.js';
@@ -407,16 +407,16 @@ const orderTrialComplete = () => orderTrialCases.every((caseId) => orderTrialRec
 const probeCalibrationUnlocked = () => orderTrialUnlocked() && orderTrialComplete();
 const probeCalibrationProgress = () => probeCalibrationSave.filed ? 'complete' : probeCalibrationSave.draft ? 'draft' : 'ready';
 const chipDefenseUnlocked = () => completed >= 2;
-const canResumeChipDefenseMap = (id) => chipDefenseMapIds.includes(id) && chipDefenseSave.drafts[id] !== null &&
-  (id !== 'coverage' || chipDefenseSave.filed.shared !== null);
+const canResumeChipDefenseMap = (id) => chipDefenseMapUnlocked(id, chipDefenseSave.filed) && chipDefenseSave.drafts[id] !== null;
+const nextChipDefenseMap = () => chipDefenseMapIds.find((id) => chipDefenseSave.filed[id] === null);
 function chipDefenseDraftMap(order) {
   const recentMaps = order.map((entry) => entry.split(':')[1]);
   return recentMaps.find(canResumeChipDefenseMap) ?? chipDefenseMapIds.find(canResumeChipDefenseMap);
 }
 const preservationProgress = () => preservationSave.draft ? 'draft' : preservationSave.filed ? 'complete' : 'ready';
 const chipDefenseProgress = () => {
-  if (chipDefenseMapIds.every((id) => chipDefenseSave.filed[id] !== null)) return 'complete';
-  return chipDefenseMapIds.some((id) => chipDefenseSave.drafts[id] || chipDefenseSave.filed[id]) ? 'draft' : 'ready';
+  if (!nextChipDefenseMap()) return 'complete';
+  return chipDefenseMapIds.some(canResumeChipDefenseMap) ? 'draft' : 'ready';
 };
 const missingPageProgress = () => missingPageSave.draft ? 'draft' : missingPageSave.completed.length ? 'complete' : 'ready';
 const columnTitleUnlocked = () => completed === cases.length && missingPageSave.completed.length > 0;
@@ -689,7 +689,7 @@ function archiveHtml() {
     </div>
     ${practiceUnlocked ? `<button class="text-button" type="button" data-action="revisit-read-times">${t('revisitReadTimes')} <span aria-hidden="true">↗</span></button>
     ${readTimePracticeEntryHtml(practiceCompleted, lang)}` : ''}
-    ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang) : ''}
+    ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang, nextChipDefenseMap()) : ''}
     ${practiceUnlocked ? sourceAuditEntryHtml(sourceAuditProgress, lang) : ''}
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
     ${waveUnlocked() ? waveAlignmentEntryHtml(waveFiled, lang) : ''}
@@ -1908,14 +1908,13 @@ function openChipDefense(resumeMap) {
   if (!chipDefenseUnlocked()) return;
   const draftMap = chipDefenseDraftMap(readArchiveDraftOrder());
   const mapId = (canResumeChipDefenseMap(resumeMap) ? resumeMap : null)
-    ?? chipDefenseMapIds.find((id) => chipDefenseSave.filed[id] === null) ?? draftMap ?? chipDefenseMapIds[0];
+    ?? draftMap ?? nextChipDefenseMap() ?? chipDefenseMapIds[0];
   chipDefenseSession = createChipDefenseSession(mapId);
   render({ focus: 'h1', top: true });
 }
 
 function switchChipDefense(mapId) {
-  if (!chipDefenseSession || !chipDefenseMapIds.includes(mapId) || chipDefenseSession.mapId === mapId) return;
-  if (mapId === 'coverage' && chipDefenseSave.filed.shared === null) return;
+  if (!chipDefenseSession || chipDefenseSession.mapId === mapId || !chipDefenseMapUnlocked(mapId, chipDefenseSave.filed)) return;
   chipDefenseSession = createChipDefenseSession(mapId);
   render({ focus: `[data-action="chip-defense-switch"][data-value="${mapId}"]`, top: true });
 }
