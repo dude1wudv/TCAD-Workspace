@@ -14,6 +14,10 @@ const copy = {
     },
     copy: '复制 A 到 B',
     run: '读取两组',
+    predictionTitle: '先预测',
+    predictionLabel: '两组读出的位相同吗？',
+    predictionOptions: { '': '跳过预测', same: '读数相同', different: '读数不同' },
+    predictionFeedback: (predicted, actual, match) => `你猜${predicted}，实际${actual}。${match ? '猜对了。' : '猜错了。'}`,
     result: '读取结果',
     recent: '最近读取',
     reading: '读数',
@@ -39,6 +43,10 @@ const copy = {
     },
     copy: 'Copy A to B',
     run: 'Read both samples',
+    predictionTitle: 'Predict first',
+    predictionLabel: 'Will the two bits match?',
+    predictionOptions: { '': 'Skip prediction', same: 'Same bits', different: 'Different bits' },
+    predictionFeedback: (predicted, actual, match) => `You predicted ${predicted.toLowerCase()} and got ${actual.toLowerCase()}. ${match ? 'Correct.' : 'Incorrect.'}`,
     result: 'Read results',
     recent: 'Recent readings',
     reading: 'reading',
@@ -79,13 +87,20 @@ function sandboxFeedback(state, c) {
   const { differences, readings } = sandboxComparison(state);
   const fields = differences.map((field) => c.fields[field]);
   const status = fields.length ? c.different(fields) : c.same;
+  const prediction = state.prediction === 'same' || state.prediction === 'different' ? state.prediction : '';
+  let predictionFeedback = '';
   let note = '';
   if (readings) {
+    const same = readings[0] === readings[1];
     if (fields.length === 0) note = c.sameResult;
-    else if (fields.length === 1) note = c.oneResult(fields[0], readings[0] === readings[1]);
+    else if (fields.length === 1) note = c.oneResult(fields[0], same);
     else note = c.mixedResult;
+    if (prediction) {
+      const actual = same ? 'same' : 'different';
+      predictionFeedback = c.predictionFeedback(c.predictionOptions[prediction], c.predictionOptions[actual], prediction === actual);
+    }
   }
-  return { differences, status, readings, note };
+  return { differences, status, readings, note, prediction, predictionFeedback };
 }
 
 function historyHtml(history, c, open) {
@@ -120,9 +135,10 @@ function historyHtml(history, c, open) {
   </details>`;
 }
 
-export function sandboxHtml(state, lang, historyOpen = false) {
+export function sandboxHtml(state, lang, historyOpen = false, predictionOpen) {
   const c = copy[lang];
-  const { differences, status, readings, note } = sandboxFeedback(state, c);
+  const { differences, status, readings, note, prediction, predictionFeedback } = sandboxFeedback(state, c);
+  const open = predictionOpen ?? Boolean(prediction);
   return `<article class="comparison-sandbox">
     <header class="lab-heading">
       <div class="lab-navigation"><button class="text-button" type="button" data-action="sandbox-back"><span aria-hidden="true">←</span> ${c.back}</button></div>
@@ -132,19 +148,31 @@ export function sandboxHtml(state, lang, historyOpen = false) {
     <div class="sandbox-samples">
       ${samples.map((id) => sampleHtml(id, state[id], c, differences)).join('')}
     </div>
-    <p class="sandbox-status" id="sandbox-comparison-status" role="status">${status}</p>
-    <div class="sandbox-actions">
-      <button class="button ghost" type="button" data-action="sandbox-copy">${c.copy}</button>
-      <button class="button primary" type="button" data-action="sandbox-run" aria-controls="sandbox-result">${c.run}</button>
+    <div class="sandbox-toolbar">
+      <p class="sandbox-status" id="sandbox-comparison-status" role="status">${status}</p>
+      <details id="sandbox-prediction" class="sandbox-prediction"${state.ran ? ' hidden' : ''}${open ? ' open' : ''}>
+        <summary>${c.predictionTitle}</summary>
+        <label class="sandbox-prediction-field">
+          <span>${c.predictionLabel}</span>
+          <select id="sandbox-prediction-choice" class="lab-select">
+            ${Object.entries(c.predictionOptions).map(([value, label]) => `<option value="${value}"${prediction === value ? ' selected' : ''}>${label}</option>`).join('')}
+          </select>
+        </label>
+      </details>
+      <div class="sandbox-actions">
+        <button class="button ghost" type="button" data-action="sandbox-copy">${c.copy}</button>
+        <button class="button primary" type="button" data-action="sandbox-run" aria-controls="sandbox-result">${c.run}</button>
+      </div>
     </div>
     <section class="sandbox-result" id="sandbox-result" aria-labelledby="sandbox-result-title"${readings ? '' : ' hidden'}>
-      <h2 id="sandbox-result-title" tabindex="-1">${c.result}</h2>
+      <h2 id="sandbox-result-title" tabindex="-1"${predictionFeedback ? ' aria-describedby="sandbox-prediction-feedback"' : ''}>${c.result}</h2>
       <dl class="sandbox-readings">
         ${samples.map((id, index) => `<div class="sandbox-reading">
           <dt>${c.sample(id)}</dt>
           <dd class="sandbox-bit" data-sandbox-reading="${id}">${readings?.[index] ?? ''}</dd>
         </div>`).join('')}
       </dl>
+      <p id="sandbox-prediction-feedback" class="sandbox-prediction-feedback"${predictionFeedback ? '' : ' hidden'}>${predictionFeedback}</p>
       <p class="sandbox-result-note">${note}</p>
     </section>
     ${historyHtml(state.history, c, historyOpen)}
@@ -159,16 +187,24 @@ export function syncSandboxFeedback(game, state, lang) {
   const statusNode = game.querySelector('#sandbox-comparison-status');
   if (!statusNode) return;
 
-  const { differences, status, readings, note } = sandboxFeedback(state, copy[lang]);
+  const { differences, status, readings, note, prediction, predictionFeedback } = sandboxFeedback(state, copy[lang]);
   for (const input of game.querySelectorAll('[data-sandbox-field]')) {
     input.closest('label').toggleAttribute('data-sandbox-different', differences.includes(input.dataset.sandboxField));
   }
   updateText(statusNode, status);
 
+  const predictionDetails = game.querySelector('#sandbox-prediction');
+  if (predictionDetails.hidden !== state.ran) predictionDetails.hidden = state.ran;
+  const predictionChoice = predictionDetails.querySelector('#sandbox-prediction-choice');
+  if (predictionChoice.value !== prediction) predictionChoice.value = prediction;
+
   const result = game.querySelector('#sandbox-result');
   samples.forEach((id, index) => {
     updateText(result.querySelector(`[data-sandbox-reading="${id}"]`), String(readings?.[index] ?? ''));
   });
+  const predictionFeedbackNode = result.querySelector('#sandbox-prediction-feedback');
+  updateText(predictionFeedbackNode, predictionFeedback);
+  if (predictionFeedbackNode.hidden !== !predictionFeedback) predictionFeedbackNode.hidden = !predictionFeedback;
   updateText(result.querySelector('.sandbox-result-note'), note);
   if (result.hidden !== !readings) result.hidden = !readings;
 }

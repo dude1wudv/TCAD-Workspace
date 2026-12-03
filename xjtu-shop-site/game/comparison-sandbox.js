@@ -6,6 +6,7 @@ export const sandboxFields = {
 
 const fields = Object.keys(sandboxFields);
 const historyLimit = 5;
+const predictions = ['same', 'different'];
 
 function sameSample(left, right) {
   return fields.every((field) => left[field] === right[field]);
@@ -13,6 +14,12 @@ function sameSample(left, right) {
 
 function sameRun(left, right) {
   return sameSample(left.a, right.a) && sameSample(left.b, right.b);
+}
+
+function clearSandboxPrediction(state) {
+  if (!Object.hasOwn(state, 'prediction')) return state;
+  const { prediction, ...rest } = state;
+  return rest;
 }
 
 export function createSandbox() {
@@ -44,9 +51,11 @@ export function decodeSandbox(raw) {
   const b = decodeSample(saved.b);
   if (!a || !b) return null;
 
-  const { ran } = saved;
+  const { ran, prediction } = saved;
+  const state = { a, b, ran };
+  if (predictions.includes(prediction)) state.prediction = prediction;
   if (!Object.hasOwn(saved, 'history')) {
-    return { a, b, ran, history: ran ? [{ a, b }] : [] };
+    return { ...state, history: ran ? [{ a, b }] : [] };
   }
   if (!Array.isArray(saved.history) || saved.history.length > historyLimit) return null;
 
@@ -61,7 +70,14 @@ export function decodeSandbox(raw) {
     const run = { a, b };
     if (!history.some((previous) => sameRun(previous, run))) history.push(run);
   }
-  return { a, b, ran, history };
+  return { ...state, history };
+}
+
+export function setSandboxPrediction(state, value) {
+  if (state.ran) return state;
+  if (value === '') return clearSandboxPrediction(state);
+  if (!predictions.includes(value) || state.prediction === value) return state;
+  return { ...state, prediction: value };
 }
 
 export function changeSandbox(state, sample, field, value) {
@@ -69,12 +85,12 @@ export function changeSandbox(state, sample, field, value) {
   if (typeof field !== 'string' || !Object.hasOwn(sandboxFields, field)) return state;
   if (!sandboxFields[field].includes(value)) return state;
   if (state[sample][field] === value) return state;
-  return { ...state, [sample]: { ...state[sample], [field]: value }, ran: false };
+  return { ...clearSandboxPrediction(state), [sample]: { ...state[sample], [field]: value }, ran: false };
 }
 
 export function copySandbox(state) {
   if (sameSample(state.a, state.b)) return state;
-  return { ...state, b: { ...state.a }, ran: false };
+  return { ...clearSandboxPrediction(state), b: { ...state.a }, ran: false };
 }
 
 export function runSandbox(state) {
@@ -91,7 +107,7 @@ export function restoreSandboxRun(state, index) {
   if (!Number.isInteger(index) || index < 0) return state;
   const run = state.history?.[index];
   if (!run) return state;
-  return { ...state, a: run.a, b: run.b, ran: true };
+  return { ...clearSandboxPrediction(state), a: run.a, b: run.b, ran: true };
 }
 
 function readSample({ written, disturbance, time }) {

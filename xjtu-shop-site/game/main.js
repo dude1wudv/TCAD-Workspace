@@ -7,7 +7,7 @@ import { caseComparisonHtml, syncCaseComparison } from './case-comparison-view.j
 import { caseOverviewHtml, caseOverviewResultsHtml } from './case-overview-view.js';
 import { caseRunHtml } from './case-run-view.js';
 import { cases, decodeCaseRun, judgeCase, runExperiment, standardCaseRecords } from './cases.js';
-import { changeSandbox, copySandbox, createSandbox, decodeSandbox, restoreSandboxRun, runSandbox } from './comparison-sandbox.js';
+import { changeSandbox, copySandbox, createSandbox, decodeSandbox, restoreSandboxRun, runSandbox, setSandboxPrediction } from './comparison-sandbox.js';
 import { sandboxEntryHtml, sandboxHtml, syncSandboxFeedback } from './comparison-sandbox-view.js';
 import { glossaryHtml, glossaryLabel } from './glossary-view.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
@@ -1343,7 +1343,8 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (writeBitSession) game.innerHTML = writeBitStudyHtml(writeBitSave, writeBitSession, lang);
   else if (sandboxOpen) {
     const historyOpen = game.querySelector('#sandbox-history')?.open ?? false;
-    game.innerHTML = sandboxHtml(sandboxSave, lang, historyOpen);
+    const predictionOpen = game.querySelector('#sandbox-prediction')?.open;
+    game.innerHTML = sandboxHtml(sandboxSave, lang, historyOpen, predictionOpen);
   }
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else if (testPlan) game.innerHTML = testPlanHtml(testPlan, lang);
@@ -3182,6 +3183,8 @@ game.addEventListener('change', (event) => {
   if (sandboxOpen && dataset.sandboxSample && dataset.sandboxField) {
     saveSandbox(changeSandbox(sandboxSave, dataset.sandboxSample, dataset.sandboxField, value));
     syncSandboxFeedback(game, sandboxSave, lang);
+  } else if (sandboxOpen && event.target.id === 'sandbox-prediction-choice') {
+    saveSandbox(setSandboxPrediction(sandboxSave, value));
   } else if (name === 'experiment') {
     selectExperiment(value);
   } else if (dataset.prediction !== undefined) {

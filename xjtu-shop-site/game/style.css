@@ -760,8 +760,14 @@ a.archive-stage:hover { background: var(--surface); }
 .sandbox-field .lab-select { padding-inline: clamp(4px, 1.5vw, 12px); }
 .sandbox-field[data-sandbox-different] > span { color: var(--accent); font-weight: 650; }
 .sandbox-field[data-sandbox-different] .lab-select { border-color: var(--accent); }
-.sandbox-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
-.sandbox-status { min-block-size: 1lh; margin-block-start: 12px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.sandbox-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; gap: 0 12px; }
+.sandbox-actions { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.sandbox-status { padding-block: 8px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.sandbox-toolbar:has(.sandbox-prediction[open]:not([hidden])) .sandbox-status, .sandbox-prediction[open] { grid-column: 1 / -1; }
+.sandbox-prediction > summary { min-block-size: 44px; padding-block: 12px; color: var(--accent); cursor: pointer; font-size: .88rem; font-weight: 650; -webkit-tap-highlight-color: transparent; }
+.sandbox-prediction > summary:active { background: var(--quiet); }
+.sandbox-prediction-field { display: grid; gap: 4px; max-inline-size: 20rem; margin-block-end: 12px; font-size: .88rem; }
+.sandbox-prediction-feedback { margin-block: 12px; padding-inline-start: 12px; border-inline-start: 2px solid var(--accent); font-size: .88rem; line-height: 1.55; }
 .sandbox-result { scroll-margin-block-start: 16px; margin-block-start: 20px; padding-block-start: 16px; border-block-start: 1px solid var(--line); }
 .sandbox-result h2 { font: 650 1.38rem/1.2 var(--serif); }
 .sandbox-readings { margin-block: 8px 12px; }
@@ -787,10 +793,15 @@ a.archive-stage:hover { background: var(--surface); }
 .sandbox-history-restore { min-inline-size: 44px; }
 
 @media (max-width: 420px) {
-  .comparison-sandbox .lab-heading { padding-block-end: 8px; }
-  .comparison-sandbox .lab-navigation { margin-block-end: 4px; }
-  .sandbox-sample { padding-block-end: 12px; }
-  .sandbox-field + .sandbox-field, .sandbox-actions, .sandbox-status { margin-block-start: 8px; }
+  .comparison-sandbox .lab-heading { padding-block-end: 4px; }
+  .comparison-sandbox .lab-navigation { margin-block-end: 0; }
+  .sandbox-sample { padding-block-end: 8px; }
+  .sandbox-field + .sandbox-field { margin-block-start: 8px; }
+  .sandbox-status { padding-block: 4px; }
+}
+
+@media (max-width: 360px) {
+  .comparison-sandbox:lang(en) .lab-heading h1 { font-size: 1.75rem; }
 }
 
 .test-plan-field .lab-select:enabled { border-color: var(--muted); }
