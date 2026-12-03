@@ -117,6 +117,8 @@ const copy = {
     advisorTitle: '助手的离线建议',
     verdict: '提交判断', choose: '做完两次实验后，用记录选出你的结论。',
     submit: '提交结论', missing: '还缺一组对照', wrong: '再看两条读数', solved: '结案',
+    retryWithRecord: (name) => `保留「${name}」，补做对照`,
+    checkCaseEvidence: '查看对照读数',
     next: '调查下一案', allDone: '三案全部结案',
     handoff: '结案交接', openHandoff: '整理结案交接',
     handoffQuestion: '哪次对照的读数与事故不同？',
@@ -184,6 +186,8 @@ const copy = {
     advisorTitle: 'Offline research suggestion',
     verdict: 'Make a finding', choose: 'Run both tests and use their records to choose your conclusion.',
     submit: 'Submit finding', missing: 'One comparison is missing', wrong: 'Check both readings', solved: 'Case closed',
+    retryWithRecord: (name) => `Keep “${name}” and run the missing test`,
+    checkCaseEvidence: 'View the comparison readings',
     next: 'Investigate next case', allDone: 'All three cases closed',
     handoff: 'Case handoff', openHandoff: 'Prepare the case handoff',
     handoffQuestion: 'Which test gave a different reading from the original incident?',
@@ -983,6 +987,10 @@ function selectReadMarker(sample) {
   game.querySelector('#read-marker-note').textContent = readMarkerNote(record);
 }
 
+function recordToKeep(caseFile, records) {
+  return records.find(({ id }) => caseFile.required.includes(id));
+}
+
 function verdictHtml(caseFile) {
   const { records, answer, result, index, review } = attempt;
   const solved = result === 'pass';
@@ -992,6 +1000,10 @@ function verdictHtml(caseFile) {
   const candidates = review && result ? candidatesFor(records) : [];
   const canAnswer = !result && (review ? records.length > 0 : records.length === 2);
   const canContinue = inconclusive && records.length < 2;
+  const retained = !review && result === 'missing' ? recordToKeep(caseFile, records) : null;
+  const showReadComparison = solved && caseFile === cases[readComparisonIndex];
+  const evidenceLink = !review && (solved || result === 'wrong')
+    ? `<a class="evidence-return" href="#evidence-summary-title" data-evidence-jump>${t('checkCaseEvidence')}</a>` : '';
   let title = heading[result];
   if (inconclusive) title = canContinue ? 'insufficient' : 'insufficientFinal';
   else if (solved && review) title = 'recheckDone';
@@ -1008,8 +1020,13 @@ function verdictHtml(caseFile) {
       ${review ? `<p>${t(candidates.length > 1 ? 'inconclusive' : 'finding')}</p>
         <ul>${caseFile.answers.filter(({ id }) => candidates.includes(id)).map(({ label }) => `<li>${text(label)}</li>`).join('')}</ul>`
         : `<p>${text(explanation[result])}</p>`}
+      ${showReadComparison ? '' : evidenceLink}
     </div>` : ''}
-    ${solved && caseFile === cases[readComparisonIndex] ? readComparisonHtml(records) : ''}
+    ${retained ? `<div class="case-retry-actions">
+      <button type="button" class="button primary" data-action="retry-with-record">${t('retryWithRecord')(text(retained.label))}</button>
+      <button type="button" class="button ghost" data-action="reset">${t('reset')}</button>
+    </div>` : ''}
+    ${showReadComparison ? `${readComparisonHtml(records)}${evidenceLink}` : ''}
     ${!review && records.length === 2 ? evidenceSummaryHtml(records, caseFile === handoffCase ? handoffBaseline : null) : ''}
     ${canAnswer && review && records.length === 1 ? `<p class="verdict-note">${t('decideReview')}</p>` : ''}
     ${canAnswer ? `<fieldset class="options answer-options" aria-label="${t('verdict')}">
@@ -1028,7 +1045,7 @@ function verdictHtml(caseFile) {
     ${solved && review ? `<button type="button" class="button primary" data-action="review-list">${t('rechecks')}</button>` : ''}
     ${canContinue ? `<button type="button" class="button primary" data-action="continue-review">${t('continueReview')}</button>` : ''}
     ${inconclusive && !canContinue ? `<button type="button" class="button primary" data-action="review-list">${t('rechecks')}</button>` : ''}
-    ${result === 'missing' || result === 'wrong' ? `<button type="button" class="button primary" data-action="${result === 'wrong' ? 'revise' : 'reset'}">${t(result === 'wrong' ? 'retryFinding' : 'reset')}</button>` : ''}
+    ${!retained && (result === 'missing' || result === 'wrong') ? `<button type="button" class="button primary" data-action="${result === 'wrong' ? 'revise' : 'reset'}">${t(result === 'wrong' ? 'retryFinding' : 'reset')}</button>` : ''}
   </section>`;
 }
 
@@ -3188,6 +3205,18 @@ document.addEventListener('click', (event) => {
     case 'reset':
       openCase(attempt.index, attempt.review, true);
       break;
+    case 'retry-with-record': {
+      if (!attempt || attempt.review || attempt.result !== 'missing') break;
+      const retained = recordToKeep(caseFile, attempt.records);
+      if (!retained) break;
+      attempt.records = [retained];
+      attempt.selected = caseFile.required.find((id) => id !== retained.id);
+      attempt.result = null;
+      attempt.answer = null;
+      updateDraft();
+      render({ focus: '#controls-title', scrollFocusToStart: true });
+      break;
+    }
     case 'revise':
       attempt.result = null;
       attempt.answer = null;

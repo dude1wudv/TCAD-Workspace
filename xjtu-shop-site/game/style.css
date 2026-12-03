@@ -417,8 +417,10 @@ a.archive-stage:hover { background: var(--surface); }
   font-size: .87rem;
 }
 .handoff-evidence li { padding-block: 6px; border-block-end: 1px solid var(--line); }
-.handoff-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.handoff-actions .button { min-inline-size: 0; overflow-wrap: anywhere; }
+.handoff-actions, .case-retry-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+:is(.handoff-actions, .case-retry-actions) .button { min-inline-size: 0; overflow-wrap: anywhere; }
+.case-retry-actions { margin-block-end: 12px; }
+#controls-title { scroll-margin-block-start: 16px; }
 
 .reading-comparison { width: 100%; margin-bottom: 13px; border-collapse: collapse; font-size: .84rem; }
 .reading-comparison caption { padding-bottom: 5px; text-align: start; font-weight: 650; }
@@ -1354,7 +1356,7 @@ dialog::backdrop { background: var(--scrim); }
   .archive-index-group > h3 { padding-block: 2px; }
   .archive-index-group { padding-block: 6px; }
   .archive-index-list > li { flex: 1 1 100%; }
-  .handoff-actions .button { inline-size: 100%; text-align: center; }
+  :is(.handoff-actions, .case-retry-actions) .button { inline-size: 100%; text-align: center; }
   .weekly-history-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 3px; }
   .weekly-history-row .file-copy { grid-column: 1; }
   .weekly-history-row .file-arrow { grid-column: 2; grid-row: 1 / span 2; }
