@@ -201,6 +201,10 @@ export const cases = [
   },
 ]
 
+export function standardCaseRecords(caseFile) {
+  return caseFile.required.map((id) => caseFile.experiments.find((experiment) => experiment.id === id))
+}
+
 export function runExperiment(caseFile, records, experimentId) {
   if (records.length >= 2 || records.some((record) => record.id === experimentId)) {
     return records

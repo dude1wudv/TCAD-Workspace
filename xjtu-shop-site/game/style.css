@@ -353,6 +353,30 @@ a.archive-stage:hover { background: var(--surface); }
 .case-review .verdict > p { margin-block-end: 12px; }
 .case-review .read-comparison { margin-block-start: 12px; }
 .case-review .evidence-summary { margin-block-end: 0; padding-block-end: 0; border-block-end: 0; }
+.case-overview-entry { margin-block-start: 8px; scroll-margin-block-start: 16px; text-decoration: underline; text-underline-offset: .2em; }
+.case-overview { max-inline-size: 64rem; margin-inline: auto; }
+.case-overview-bits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-inline-size: 17rem; }
+.case-overview-source { margin-block-start: 8px; color: var(--muted); font-size: .82rem; }
+.case-overview-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 16px 0 0;
+  padding: 0;
+  border-block: 1px solid var(--line);
+  list-style: none;
+}
+.case-overview-results > li { min-inline-size: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.case-overview-results > li + li { border-inline-start: 1px solid var(--line); }
+.case-overview-results h2 { font: 630 1.35rem/1.2 var(--serif); overflow-wrap: break-word; }
+.case-overview-condition { font-weight: 690; }
+.case-overview-context { color: var(--muted); font-size: .86rem; }
+.case-overview-results .text-button {
+  align-self: start;
+  margin-block-start: auto;
+  scroll-margin-block-start: 16px;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
 .panel { min-width: 0; padding: 16px; border: 1px solid var(--line); color: var(--ink); background: var(--surface); border-radius: var(--radius-panel); }
 .panel-heading { min-height: 44px; margin-bottom: 8px; flex-wrap: wrap; row-gap: 4px; }
 .board { width: 100%; aspect-ratio: 1280 / 853; position: relative; overflow: hidden; border-radius: var(--radius-control); background: var(--visual-base); }
@@ -1325,6 +1349,9 @@ dialog::backdrop { background: var(--scrim); }
   #weekly-history-summary { padding-inline: 9px; }
   .lab { grid-template-columns: minmax(0, 1fr); }
   .lab, .lab-procedure { gap: 10px; }
+  .case-overview-results { grid-template-columns: minmax(0, 1fr); }
+  .case-overview-results > li { gap: 4px; padding: 12px 0 4px; }
+  .case-overview-results > li + li { border-inline-start: 0; border-block-start: 1px solid var(--line); }
   .weekly-grid, .read-practice-grid, .conflict-grid, .condition-grid-layout, .paired-review-layout, .repeat-trials-layout, .read-contrast-layout, .model-shift-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .weekly-replay-content, .hearing-review { grid-template-columns: minmax(0, 1fr); }
   #weekly-replay-result:not(:empty) { margin-block-start: 8px; }

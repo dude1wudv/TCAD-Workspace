@@ -4,7 +4,8 @@ import { createArchiveHearing, reviewArchiveHearing } from './archive-hearing.js
 import { archiveHearingEntryHtml, archiveHearingHtml, syncHearingPreview } from './archive-hearing-view.js';
 import { archiveIndexHtml, archiveRouteContent, decodeArchiveDraftOrder, nextArchiveStage, secondaryArchiveDrafts, updateArchiveDraftOrder } from './archive-index.js';
 import { caseComparisonHtml, syncCaseComparison } from './case-comparison-view.js';
-import { cases, judgeCase, runExperiment } from './cases.js';
+import { caseOverviewHtml, caseOverviewResultsHtml } from './case-overview-view.js';
+import { cases, judgeCase, runExperiment, standardCaseRecords } from './cases.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
 import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
 import { chargeChoices, decodeChargeWindow, evaluateChargeWindow } from './charge-window.js';
@@ -92,6 +93,7 @@ const copy = {
     draftReady: '有未完记录', testsRun: '已做实验',
     learn: '认识存储格', archive: '案件档案', closedCount: '已结案', closed: '已结案',
     reviewCase: '复看', reviewCaseLabel: (name) => `复看案件：${name}`, replayCase: '重玩', resumeCase: '续玩',
+    compareCases: '三案对照',
     archivedEvidence: '结案依据', standardComparison: '读数来自本案预设的标准教学对照。',
     locked: '待解锁', ready: '可调查', case: '案件',
     specimen: '芯片观测台', boardAlt: '微缩芯片放在铜夹固定的陶瓷底座上',
@@ -163,6 +165,7 @@ const copy = {
     draftReady: 'In progress', testsRun: 'Tests run',
     learn: 'Meet the memory cell', archive: 'Case files', closedCount: 'closed', closed: 'Closed',
     reviewCase: 'Revisit', reviewCaseLabel: (name) => `Revisit case: ${name}`, replayCase: 'Replay', resumeCase: 'Resume',
+    compareCases: 'Compare the cases',
     archivedEvidence: 'Case evidence', standardComparison: 'Readings come from the standard teaching comparison for this case.',
     locked: 'Locked', ready: 'Ready', case: 'Case',
     specimen: 'Chip workbench', boardAlt: 'Miniature silicon chip held in a ceramic cradle by copper clamps',
@@ -381,6 +384,7 @@ let testPlan = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
 const archiveSearch = { open: false, query: '', skill: '', filter: 'all' };
+let caseOverviewBit = null;
 let archiveRouteData;
 let coverDraftsExpanded = false;
 let draftReturn = null;
@@ -431,7 +435,7 @@ const columnTitleUnlocked = () => completed === cases.length && missingPageSave.
 const columnTitleProgress = () => columnTitleSave.draft ? 'draft' : columnTitleSave.completed.length ? 'complete' : 'ready';
 const handoffCase = cases.find(({ id }) => id === 'two-chances');
 const handoffBaseline = handoffCase.experiments.find(({ id }) => id === 'near-high');
-const handoffEvidence = handoffCase.required.map((id) => handoffCase.experiments.find((experiment) => experiment.id === id));
+const handoffEvidence = standardCaseRecords(handoffCase);
 const activeReadMarker = () => attempt.readMarker ?? 'early';
 const canRun = () => attempt.records.length < 2 && attempt.result !== 'pass';
 const readyToRun = () => attempt.selected && !attempt.predictions?.includes(null);
@@ -698,6 +702,8 @@ function archiveHtml() {
               data-action="${index === readComparisonIndex ? 'revisit-read-times' : 'revisit-case'}" data-case-review="${index}"
               aria-label="${index === readComparisonIndex ? t('revisitReadTimes') : t('reviewCaseLabel')(text(entry.title))}">${t('reviewCase')}</button>` : ''}
           </div>`).join('')}</div>
+        ${allDone ? `<button class="text-button case-overview-entry" type="button" id="case-overview-entry"
+          data-action="case-overview-open">${t('compareCases')}</button>` : ''}
       </div>
       ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded, archiveSearch, routeDrafts)}
     </div>
@@ -1082,9 +1088,10 @@ function caseHtml(caseFile) {
 function archivedCaseHtml(caseFile) {
   const { index, records } = attempt;
   const baseline = caseFile === handoffCase ? handoffBaseline : null;
+  const fromOverview = caseOverviewBit !== null;
   return `<article class="case-review">
     <header class="lab-heading">
-      <button type="button" class="text-button" data-action="archive">← ${t('archive')}</button>
+      <button type="button" class="text-button" data-action="${fromOverview ? 'case-overview-back' : 'archive'}">← ${t(fromOverview ? 'compareCases' : 'archive')}</button>
       <h1 tabindex="-1">${text(caseFile.title)}</h1>
       <p>${t('standardComparison')}</p>
     </header>
@@ -1241,6 +1248,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (attempt?.citation?.withdrawal?.open) game.innerHTML = reviewWithdrawalHtml(currentCase(), attempt, lang);
   else if (attempt?.citation?.open) game.innerHTML = reviewCitationHtml(currentCase(), attempt, lang);
   else if (attempt?.archiveReview) game.innerHTML = archivedCaseHtml(currentCase());
+  else if (caseOverviewBit !== null) game.innerHTML = caseOverviewHtml(caseOverviewBit, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   const searchQuery = game.querySelector('#archive-search-query');
   if (searchQuery) searchQuery.value = archiveSearch.query;
@@ -1321,7 +1329,7 @@ function openCase(index, review = false, reset = false) {
 function revisitCase(index) {
   const caseFile = cases[index];
   if (!caseFile || index >= completed) return;
-  const records = caseFile.required.map((id) => caseFile.experiments.find((experiment) => experiment.id === id));
+  const records = standardCaseRecords(caseFile);
   attempt = { index, records, archiveReview: true };
   render({ focus: index === readComparisonIndex ? '#read-comparison-title' : 'h1', top: true });
 }
@@ -2619,7 +2627,9 @@ function filePreservation() {
 
 function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
-  const reviewEntry = !reviews && attempt?.archiveReview ? `[data-case-review="${attempt.index}"]` : null;
+  const archiveEntry = caseOverviewBit !== null ? '#case-overview-entry'
+    : attempt?.archiveReview ? `[data-case-review="${attempt.index}"]` : null;
+  caseOverviewBit = null;
   attempt = null;
   matrixAttempt = null;
   hitMixSession = null;
@@ -2648,8 +2658,8 @@ function showArchive(reviews = false) {
   crossCheckBeforeReview = null;
   weeklyAttempt = null;
   testPlan = null;
-  const focus = reviewEntry ?? (returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1');
-  render({ focus, top: !reviews && !reviewEntry, scrollFocusToStart: Boolean(reviewEntry) });
+  const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : archiveEntry ?? 'h1';
+  render({ focus, top: !reviews && !archiveEntry, scrollFocusToStart: !reviews && Boolean(archiveEntry) });
 }
 
 function openWeekly(week) {
@@ -2985,7 +2995,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || testPlan || practiceAttempt || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
+  if (returning && unmodified && (attempt || caseOverviewBit !== null || weeklyAttempt || testPlan || practiceAttempt || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -3118,8 +3128,33 @@ document.addEventListener('click', (event) => {
       render({ focus: '#review-withdrawal-entry' });
       break;
     case 'archive':
+    case 'case-overview-close':
       showArchive();
       break;
+    case 'case-overview-open':
+      if (completed !== cases.length) break;
+      caseOverviewBit = 0;
+      render({ focus: 'h1', top: true });
+      break;
+    case 'case-overview-bit': {
+      if (caseOverviewBit === null || (value !== '0' && value !== '1') || caseOverviewBit === Number(value)) break;
+      caseOverviewBit = Number(value);
+      for (const marker of game.querySelectorAll('[data-action="case-overview-bit"]')) {
+        marker.setAttribute('aria-pressed', String(marker === button));
+      }
+      game.querySelector('#case-overview-results').innerHTML = caseOverviewResultsHtml(caseOverviewBit, lang);
+      break;
+    }
+    case 'case-overview-review':
+      if (caseOverviewBit !== null) revisitCase(Number(value));
+      break;
+    case 'case-overview-back': {
+      if (caseOverviewBit === null || !attempt?.archiveReview) break;
+      const index = attempt.index;
+      attempt = null;
+      render({ focus: `[data-action="case-overview-review"][data-value="${index}"]`, scrollFocusToStart: true });
+      break;
+    }
     case 'archive-search-clear': {
       archiveSearch.query = '';
       archiveSearch.skill = '';
