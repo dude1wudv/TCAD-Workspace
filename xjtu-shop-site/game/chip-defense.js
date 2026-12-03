@@ -25,6 +25,15 @@ export const chipDefenseMaps = {
       ['A3', 'B3', 'B4', 'C4', 'D4'],
     ],
   },
+  fallback: {
+    budget: 3,
+    requiresFallback: true,
+    paths: [
+      ['A3', 'A2', 'B2', 'B1', 'C1', 'D1'],
+      ['A1', 'B1', 'C1', 'C2', 'C3', 'D3', 'D4'],
+      ['A2', 'B2', 'B3', 'C3', 'D3', 'D2'],
+    ],
+  },
 };
 export const chipDefenseMapIds = Object.keys(chipDefenseMaps);
 
@@ -56,8 +65,21 @@ export function runChipDefense(mapId, edges) {
   });
 }
 
+export function chipDefenseFallbacks(mapId, edges) {
+  return edges.map((edge) => {
+    const remaining = edges.filter((shield) => shield !== edge);
+    const escaped = runChipDefense(mapId, remaining)
+      .flatMap(({ stoppedAt }, index) => stoppedAt === null ? [index + 1] : []);
+    return { edge, escaped };
+  });
+}
+
 export function canFileChipDefense(mapId, edges) {
-  return validPlan(mapId, edges) && runChipDefense(mapId, edges).every(({ stoppedAt }) => stoppedAt !== null);
+  if (!validPlan(mapId, edges) || !runChipDefense(mapId, edges).every(({ stoppedAt }) => stoppedAt !== null)) {
+    return false;
+  }
+  if (!chipDefenseMaps[mapId].requiresFallback) return true;
+  return edges.length >= 2 && chipDefenseFallbacks(mapId, edges).every(({ escaped }) => escaped.length === 0);
 }
 
 function validPlan(mapId, edges) {

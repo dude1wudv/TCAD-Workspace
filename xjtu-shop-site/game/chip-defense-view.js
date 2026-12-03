@@ -1,13 +1,18 @@
-import { canFileChipDefense, chipDefenseCells, chipDefenseMapIds, chipDefenseMaps, chipDefenseMapUnlocked, chipDefensePreviousMap, chipDefenseEdge, runChipDefense } from './chip-defense.js';
+import { canFileChipDefense, chipDefenseCells, chipDefenseFallbacks, chipDefenseMapIds, chipDefenseMaps, chipDefenseMapUnlocked, chipDefensePreviousMap, chipDefenseEdge, runChipDefense } from './chip-defense.js';
 
 const copy = {
   zh: {
     title: '芯片布防', back: '档案库',
     entry: { ready: '在微缩芯片上布防，拦住每一条路线。', draft: '有草稿 · 继续布防', complete: '全部地图已归档，可重练。' },
     intro: '这是一个虚构的路段保护谜题。用有限的防护拦住所有路线，可以反复尝试，无时间限制。',
-    maps: '选择地图', shared: '地图甲', coverage: '地图乙', junction: '地图丙',
+    maps: '选择地图', shared: '地图甲', coverage: '地图乙', junction: '地图丙', fallback: '地图丁',
     locked: (map, previous) => `${previous}归档后解锁${map}。`, mapReady: (map) => `${map}已开放。`,
     junctionBrief: '在虚构芯片上，用两处防护拦住四条路线。观察共用路段，再用回放核对每条路线。',
+    fallbackBrief: '在这张虚构芯片上布置三处防护。任意一处失效时，三条路线都要被挡住。',
+    fallbackTitle: '备用防护检查', fallbackPass: '任意一处失效时，仍能挡住全部路线。',
+    fallbackFail: '有路线在失去一处防护后到达终点。调整布防后再回放。',
+    fallbackOmit: (edge) => `失效 ${edge}`, fallbackHolds: '全部挡住',
+    fallbackEscapes: (routes) => `路线 ${routes.join('、')} 到达终点`,
     resumeMap: (map) => `续玩${map}`, needsReplay: '待预览回放', needsShields: '调整布防', readyToFile: '可归档',
     board: '布防棋盘', instructions: '依次选相邻两格来布防，再选同一段的两端即可撤下。方向键移动，Esc 取消选点。',
     readOnly: '原档可沿箭头读图。用方向键查看各格。',
@@ -45,9 +50,16 @@ const copy = {
     title: 'Chip defense', back: 'Archive',
     entry: { ready: 'Place shields on a miniature chip and stop every route.', draft: 'Draft saved · Continue', complete: 'All maps filed. Play again anytime.' },
     intro: 'A fictional puzzle about protecting segments on a chip. Use your limited shields to stop every route. Try as often as you like, with no time limit.',
-    maps: 'Choose a map', shared: 'Map A', coverage: 'Map B', junction: 'Map C',
+    maps: 'Choose a map', shared: 'Map A', coverage: 'Map B', junction: 'Map C', fallback: 'Map D',
     locked: (map, previous) => `File ${previous} to unlock ${map}.`, mapReady: (map) => `${map} is ready to play.`,
     junctionBrief: 'Stop four routes with two shields on a fictional chip. Look for shared segments, then replay to check each route.',
+    fallbackBrief: 'Place three shields on this fictional chip. All three routes must stop even if any one shield fails.',
+    fallbackTitle: 'Backup shield check', fallbackPass: 'Every route still stops when any one shield fails.',
+    fallbackFail: 'One shield failure can let routes through. Adjust the shields and replay.',
+    fallbackOmit: (edge) => `Without ${edge}`, fallbackHolds: 'All routes stopped',
+    fallbackEscapes: (routes) => routes.length === 1
+      ? `Route ${routes[0]} reaches the finish`
+      : `Routes ${routes.join(', ')} reach the finish`,
     resumeMap: (map) => `Resume ${map}`, needsReplay: 'Replay pending', needsShields: 'Adjust shields', readyToFile: 'Ready to file',
     board: 'Defense board', instructions: 'Choose two neighboring cells to place a shield. Choose both ends again to remove it. Use arrow keys to move and Esc to clear the selection.',
     readOnly: 'Follow the arrows to read the filed board. Use arrow keys to explore the cells.',
@@ -195,7 +207,21 @@ function adjustButton(cell, c) {
   return `<button class="text-button chip-defense-adjust" type="button" data-action="chip-defense-adjust"${cell ? ` data-value="${cell}"` : ''}>${cell ? c.adjustAt(cell) : c.adjustBoard}</button>`;
 }
 
-function resultsHtml(results, { stopped, previous, canAdjust, omittedShield, guess }, c) {
+function fallbackCheckHtml(fallbacks, c) {
+  const passed = fallbacks.every(({ escaped }) => escaped.length === 0);
+  return `<section class="chip-defense-fallbacks" aria-labelledby="chip-defense-fallback-title">
+    <h3 id="chip-defense-fallback-title">${c.fallbackTitle}</h3>
+    <p id="chip-defense-fallback-status">${passed ? c.fallbackPass : c.fallbackFail}</p>
+    <dl>
+      ${fallbacks.map(({ edge, escaped }) => `<div data-chip-fallback="${edge}">
+        <dt>${c.fallbackOmit(segmentLabel(edge))}</dt>
+        <dd>${escaped.length ? c.fallbackEscapes(escaped) : c.fallbackHolds}</dd>
+      </div>`).join('')}
+    </dl>
+  </section>`;
+}
+
+function resultsHtml(results, { stopped, previous, canAdjust, omittedShield, guess, fallbacks }, c) {
   const changed = previous ? results.filter(({ stoppedAt }, index) => stoppedAt !== previous[index].stoppedAt) : [];
   const laterStops = omittedShield ? changed.filter(({ stoppedAt }) => stoppedAt !== null).length : 0;
   const arrived = results.length - stopped;
@@ -203,13 +229,14 @@ function resultsHtml(results, { stopped, previous, canAdjust, omittedShield, gue
   const comparison = omittedShield ? c.omissionComparison : c.comparison;
   const same = omittedShield ? c.omissionSame : c.sameOutcome;
   const reference = omittedShield ? c.filedOutcome : c.previousOutcome;
-  return `<section class="chip-defense-detail" id="chip-defense-results" tabindex="-1" aria-labelledby="chip-defense-results-title" aria-describedby="chip-defense-summary${guessed ? ' chip-defense-prediction-result' : ''}${previous ? ' chip-defense-comparison' : ''}">
+  return `<section class="chip-defense-detail" id="chip-defense-results" tabindex="-1" aria-labelledby="chip-defense-results-title" aria-describedby="chip-defense-summary${guessed ? ' chip-defense-prediction-result' : ''}${previous ? ' chip-defense-comparison' : ''}${fallbacks ? ' chip-defense-fallback-status' : ''}">
     <h2 id="chip-defense-results-title">${omittedShield ? c.omitted(segmentLabel(omittedShield)) : c.results}</h2>
     <p id="chip-defense-summary">${omittedShield ? c.arrivedCount(arrived) : c.summary(stopped, results.length)}</p>
     ${guessed ? `<p id="chip-defense-prediction-result">${c.predictionResult(guess, arrived)}</p>` : ''}
     ${previous ? `<p id="chip-defense-comparison">${changed.length ? comparison(changed.length, results.length) : same}${laterStops ? ` ${c.stoppedLater(laterStops)}` : ''}</p>` : ''}
     ${omittedShield ? `<button class="text-button chip-defense-restore" type="button" data-action="chip-defense-restore">${c.restore}</button>` : ''}
     ${canAdjust ? adjustButton(null, c) : ''}
+    ${fallbacks ? fallbackCheckHtml(fallbacks, c) : ''}
     <ol class="chip-defense-results-list" role="list">${results.map((result, index) => `<li data-chip-path="${index + 1}" data-stopped-at="${result.stoppedAt ?? ''}">
       <button class="text-button" type="button" data-action="chip-defense-inspect" data-value="${index + 1}" aria-controls="chip-defense-board">${c.inspect(index + 1)}</button>
       <span>${routeOutcome(result, c)}</span>
@@ -261,14 +288,15 @@ function outcomeHtml({ mapId, edges, omittedShield, omissionPrediction }, draft,
 export function chipDefenseHtml(state, save, lang) {
   const c = copy[lang];
   const { mapId, edges, first, reviewed, previousReplayEdges, warning, filed, inspectedRoute, omittedShield } = state;
-  const { budget, paths } = chipDefenseMaps[mapId];
+  const { budget, paths, requiresFallback } = chipDefenseMaps[mapId];
   const shields = new Set(edges);
   shields.delete(omittedShield);
   const results = reviewed || filed ? runChipDefense(mapId, [...shields]) : null;
   const referenceEdges = omittedShield ? edges : previousReplayEdges;
   const previous = reviewed && referenceEdges ? runChipDefense(mapId, referenceEdges) : null;
   const stopped = results?.filter(({ stoppedAt }) => stoppedAt).length ?? 0;
-  const canFile = reviewed && stopped === paths.length;
+  const canFile = reviewed && !filed && canFileChipDefense(mapId, edges);
+  const fallbacks = requiresFallback && !omittedShield && stopped === paths.length ? chipDefenseFallbacks(mapId, edges) : null;
   const segments = routeSegments(paths, results, inspectedRoute);
   const inspected = results?.[inspectedRoute - 1];
   const lastCell = inspected?.traveled.at(-1);
@@ -284,7 +312,7 @@ export function chipDefenseHtml(state, save, lang) {
         ${!filed && save.filed[mapId] ? `<button class="text-button" type="button" data-action="chip-defense-saved">${c.saved}</button>` : ''}
       </div>
       <h1 tabindex="-1">${c.title}</h1>
-      <p>${mapId === 'junction' ? c.junctionBrief : c.intro}</p>
+      <p>${requiresFallback ? c.fallbackBrief : mapId === 'junction' ? c.junctionBrief : c.intro}</p>
     </header>
     <div class="chip-defense-maps" role="group" aria-label="${c.maps}">
       ${chipDefenseMapIds.map((id) => `<button class="button ghost" type="button" data-action="chip-defense-switch" data-value="${id}" aria-pressed="${mapId === id}"${isLocked(id) ? ' disabled' : ''}${id === firstLocked ? ' aria-describedby="chip-defense-map-lock"' : ''}>${c[id]}</button>`).join('')}
@@ -313,7 +341,7 @@ export function chipDefenseHtml(state, save, lang) {
       <div class="panel chip-defense-notes">
         ${filed ? outcomeHtml(state, save.drafts[mapId], paths.length, c) : ''}
         ${routeKeyHtml(paths, shields, c)}
-        ${results ? resultsHtml(results, { stopped, previous, canAdjust: !filed && !inspected, omittedShield, guess: state.omissionPrediction?.count }, c) : ''}
+        ${results ? resultsHtml(results, { stopped, previous, canAdjust: !filed && !inspected, omittedShield, guess: state.omissionPrediction?.count, fallbacks }, c) : ''}
       </div>
     </div>
   </div>`;

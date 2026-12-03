@@ -1905,6 +1905,10 @@ dialog::backdrop { background: var(--scrim); }
   color: var(--muted);
   background: var(--quiet);
 }
+@media (max-width: 380px) {
+  .chip-defense-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .chip-defense-maps p { grid-column: 1 / -1; }
+}
 .chip-defense-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
@@ -1927,6 +1931,18 @@ dialog::backdrop { background: var(--scrim); }
 .chip-defense-prediction h4 { margin: 0; font-size: .94rem; text-wrap: balance; }
 .chip-defense-guess-options { gap: 4px; }
 .chip-defense-guess-options .button { min-inline-size: 44px; }
+.chip-defense-fallbacks { display: grid; gap: 8px; padding-block: 8px; border-block: 1px solid var(--line); }
+.chip-defense-fallbacks dl, .chip-defense-fallbacks dd { margin: 0; }
+.chip-defense-fallbacks dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding-block: 8px;
+  border-block-start: 1px solid var(--line);
+  font-size: .84rem;
+}
+.chip-defense-fallbacks dt { color: var(--muted); }
 
 #chip-defense-board {
   --chip-gap: clamp(18px, 4vw, 24px);
