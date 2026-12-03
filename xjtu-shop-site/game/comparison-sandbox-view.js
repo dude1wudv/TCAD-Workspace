@@ -1,0 +1,131 @@
+import { sandboxComparison, sandboxFields } from './comparison-sandbox.js';
+
+const copy = {
+  zh: {
+    title: '对照沙盒',
+    entry: '设置两组条件，看看哪些变化会影响读数。',
+    back: '返回档案',
+    scope: '沙盒按虚构的教学规则读数，结论只适用于这里。',
+    sample: (id) => `样本 ${id.toUpperCase()}`,
+    fields: { written: '写入位', disturbance: '扰动', time: '读取时刻' },
+    options: {
+      none: '无扰动', transient: '短暂扰动', persistent: '持续扰动',
+      early: '提前读取', regular: '按时读取',
+    },
+    copy: '复制 A 到 B',
+    run: '读取两组',
+    result: '读取结果',
+    same: 'A 和 B 的条件相同。',
+    different: (fields) => `${fields.length} 项条件不同（${fields.join('、')}）。`,
+    sameResult: '三项条件都相同，两组按同一条教学规则读出了同一个值。',
+    oneResult: (field, same) => `只改了${field}，在这组教学条件下，读数${same ? '保持不变' : '发生了变化'}。`,
+    mixedResult: '多项条件同时改变，无论读数是否相同，都要每次只改一项才能分清各项的影响。',
+  },
+  en: {
+    title: 'Comparison sandbox',
+    entry: 'Set up two samples and see which changes affect the readings.',
+    back: 'Back to archive',
+    scope: 'This sandbox uses a fictional teaching rule. Its results apply only here.',
+    sample: (id) => `Sample ${id.toUpperCase()}`,
+    fields: { written: 'Written bit', disturbance: 'Disturbance', time: 'Read time' },
+    options: {
+      none: 'None', transient: 'Transient', persistent: 'Persistent',
+      early: 'Early', regular: 'On time',
+    },
+    copy: 'Copy A to B',
+    run: 'Read both samples',
+    result: 'Read results',
+    same: 'A and B have the same conditions.',
+    different: (fields) => `${fields.length} ${fields.length === 1 ? 'condition differs' : 'conditions differ'} (${fields.join(', ')}).`,
+    sameResult: 'All three conditions match, so the teaching rule gives both samples the same reading.',
+    oneResult: (field, same) => `Only ${field.toLowerCase()} changed, and under these teaching conditions the reading ${same ? 'stayed the same' : 'changed'}.`,
+    mixedResult: 'Several conditions changed together, so change one at a time to see what each does, even if these readings match.',
+  },
+};
+
+const samples = ['a', 'b'];
+
+export function sandboxEntryHtml(lang) {
+  const c = copy[lang];
+  return `<button class="file archive-entry sandbox-entry" id="sandbox-entry" type="button" data-action="sandbox-open">
+    <span class="file-copy"><strong>${c.title}</strong><small>${c.entry}</small></span>
+    <span class="file-arrow" aria-hidden="true">↗</span>
+  </button>`;
+}
+
+function sampleHtml(id, sample, c, differences) {
+  return `<fieldset class="sandbox-sample">
+    <legend>${c.sample(id)}</legend>
+    ${Object.entries(sandboxFields).map(([field, values]) => `<label class="sandbox-field"${differences.includes(field) ? ' data-sandbox-different' : ''}>
+      <span>${c.fields[field]}</span>
+      <select class="lab-select" data-sandbox-sample="${id}" data-sandbox-field="${field}">
+        ${values.map((value) => `<option value="${value}"${sample[field] === value ? ' selected' : ''}>${c.options[value] ?? value}</option>`).join('')}
+      </select>
+    </label>`).join('')}
+  </fieldset>`;
+}
+
+function sandboxFeedback(state, c) {
+  const { differences, readings } = sandboxComparison(state);
+  const fields = differences.map((field) => c.fields[field]);
+  const status = fields.length ? c.different(fields) : c.same;
+  let note = '';
+  if (readings) {
+    if (fields.length === 0) note = c.sameResult;
+    else if (fields.length === 1) note = c.oneResult(fields[0], readings[0] === readings[1]);
+    else note = c.mixedResult;
+  }
+  return { differences, status, readings, note };
+}
+
+export function sandboxHtml(state, lang) {
+  const c = copy[lang];
+  const { differences, status, readings, note } = sandboxFeedback(state, c);
+  return `<article class="comparison-sandbox">
+    <header class="lab-heading">
+      <div class="lab-navigation"><button class="text-button" type="button" data-action="sandbox-back"><span aria-hidden="true">←</span> ${c.back}</button></div>
+      <h1 tabindex="-1">${c.title}</h1>
+      <p class="sandbox-scope">${c.scope}</p>
+    </header>
+    <div class="sandbox-samples">
+      ${samples.map((id) => sampleHtml(id, state[id], c, differences)).join('')}
+    </div>
+    <p class="sandbox-status" id="sandbox-comparison-status" role="status">${status}</p>
+    <div class="sandbox-actions">
+      <button class="button ghost" type="button" data-action="sandbox-copy">${c.copy}</button>
+      <button class="button primary" type="button" data-action="sandbox-run" aria-controls="sandbox-result">${c.run}</button>
+    </div>
+    <section class="sandbox-result" id="sandbox-result" aria-labelledby="sandbox-result-title"${readings ? '' : ' hidden'}>
+      <h2 id="sandbox-result-title" tabindex="-1">${c.result}</h2>
+      <dl class="sandbox-readings">
+        ${samples.map((id, index) => `<div class="sandbox-reading">
+          <dt>${c.sample(id)}</dt>
+          <dd class="sandbox-bit" data-sandbox-reading="${id}">${readings?.[index] ?? ''}</dd>
+        </div>`).join('')}
+      </dl>
+      <p class="sandbox-result-note">${note}</p>
+    </section>
+  </article>`;
+}
+
+function updateText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+export function syncSandboxFeedback(game, state, lang) {
+  const statusNode = game.querySelector('#sandbox-comparison-status');
+  if (!statusNode) return;
+
+  const { differences, status, readings, note } = sandboxFeedback(state, copy[lang]);
+  for (const input of game.querySelectorAll('[data-sandbox-field]')) {
+    input.closest('label').toggleAttribute('data-sandbox-different', differences.includes(input.dataset.sandboxField));
+  }
+  updateText(statusNode, status);
+
+  const result = game.querySelector('#sandbox-result');
+  samples.forEach((id, index) => {
+    updateText(result.querySelector(`[data-sandbox-reading="${id}"]`), String(readings?.[index] ?? ''));
+  });
+  updateText(result.querySelector('.sandbox-result-note'), note);
+  if (result.hidden !== !readings) result.hidden = !readings;
+}

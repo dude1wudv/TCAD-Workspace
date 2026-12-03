@@ -7,6 +7,8 @@ import { caseComparisonHtml, syncCaseComparison } from './case-comparison-view.j
 import { caseOverviewHtml, caseOverviewResultsHtml } from './case-overview-view.js';
 import { caseRunHtml } from './case-run-view.js';
 import { cases, decodeCaseRun, judgeCase, runExperiment, standardCaseRecords } from './cases.js';
+import { changeSandbox, copySandbox, createSandbox, decodeSandbox, runSandbox } from './comparison-sandbox.js';
+import { sandboxEntryHtml, sandboxHtml, syncSandboxFeedback } from './comparison-sandbox-view.js';
 import { glossaryHtml, glossaryLabel } from './glossary-view.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
 import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
@@ -239,6 +241,7 @@ const settings = {
   caseRun: 'flip-archive-case-run-v1',
   readTimePractice: 'flip-archive-read-time-practice-v1',
   writeBitStudy: 'flip-archive-write-bit-v1',
+  comparisonSandbox: 'flip-archive-comparison-sandbox-v1',
   sourceAudit: 'flip-archive-source-audit-v1',
   readingSchedule: 'flip-archive-reading-schedule-v1',
   waveAlignment: 'flip-archive-wave-alignment-v1',
@@ -351,6 +354,8 @@ let practiceAttempt = null;
 let practiceCompleted = savedPracticeProgress();
 let writeBitSave = decodeWriteBitStudy(stored(settings.writeBitStudy));
 let writeBitSession = null;
+let sandboxSave = decodeSandbox(stored(settings.comparisonSandbox)) ?? createSandbox();
+let sandboxOpen = false;
 let scheduleRecord = decodeReadingSchedule(stored(settings.readingSchedule));
 let scheduleAttempt = null;
 let waveFiled = stored(settings.waveAlignment) === '1';
@@ -499,6 +504,7 @@ function validBackupRecord(key, value) {
     return /^\d+$/.test(value) && Number(value) <= max;
   }
   if (key === settings.rechecks) return value === '' || value.split(',').every((id) => rechecks.some((file) => file.id === id));
+  if (key === settings.comparisonSandbox) return decodeSandbox(value) !== null;
   if (backupFinals.has(key)) return value === '1';
   if (backupCaseRuns.has(key)) return Boolean(decodeCaseRun(backupCaseRuns.get(key), value));
   if (backupDrafts.has(key)) {
@@ -665,6 +671,7 @@ function archiveHtml() {
     cases: allDone ? 'complete' : 'ready',
     ...(practiceUnlocked && { practice: practiceCompleted === readTimeRounds.length ? 'complete' : 'ready' }),
     ...(practiceUnlocked && { writeBitStudy: writeBitProgress }),
+    ...(practiceUnlocked && { sandbox: 'ready' }),
     ...(chipDefenseUnlocked() && { chipDefense: chipDefenseProgress() }),
     ...(practiceUnlocked && { sourceAudit: sourceAuditProgress }),
     ...(scheduleUnlocked() && { schedule: scheduleRecord ? 'complete' : 'ready' }),
@@ -793,6 +800,7 @@ function archiveHtml() {
     </div>
     ${practiceUnlocked ? readTimePracticeEntryHtml(practiceCompleted, lang) : ''}
     ${practiceUnlocked ? writeBitEntryHtml(writeBitProgress, lang, writeBitSave) : ''}
+    ${practiceUnlocked ? sandboxEntryHtml(lang) : ''}
     ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang, nextChipDefenseMap()) : ''}
     ${practiceUnlocked ? sourceAuditEntryHtml(sourceAuditProgress, lang) : ''}
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
@@ -1333,6 +1341,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (scheduleAttempt) game.innerHTML = readingScheduleHtml(scheduleAttempt, lang);
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (writeBitSession) game.innerHTML = writeBitStudyHtml(writeBitSave, writeBitSession, lang);
+  else if (sandboxOpen) game.innerHTML = sandboxHtml(sandboxSave, lang);
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else if (testPlan) game.innerHTML = testPlanHtml(testPlan, lang);
   else if (attempt?.citation?.withdrawal?.open) game.innerHTML = reviewWithdrawalHtml(currentCase(), attempt, lang);
@@ -2797,8 +2806,8 @@ function filePreservation() {
 
 function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
-  const archiveEntry = writeBitSession ? '#write-bit-entry' : caseOverviewBit !== null ? '#case-overview-entry'
-    : attempt?.archiveReview ? `[data-case-review="${attempt.index}"]` : null;
+  const archiveEntry = sandboxOpen ? '#sandbox-entry' : writeBitSession ? '#write-bit-entry'
+    : caseOverviewBit !== null ? '#case-overview-entry' : attempt?.archiveReview ? `[data-case-review="${attempt.index}"]` : null;
   caseOverviewBit = null;
   attempt = null;
   matrixAttempt = null;
@@ -2808,6 +2817,7 @@ function showArchive(reviews = false) {
   preservationMode = null;
   practiceAttempt = null;
   writeBitSession = null;
+  sandboxOpen = false;
   scheduleAttempt = null;
   waveAttempt = null;
   repeatTrialsAttempt = null;
@@ -2831,6 +2841,12 @@ function showArchive(reviews = false) {
   testPlan = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : archiveEntry ?? 'h1';
   render({ focus, top: !reviews && !archiveEntry, scrollFocusToStart: !reviews && Boolean(archiveEntry) });
+}
+
+function saveSandbox(next) {
+  if (next === sandboxSave) return;
+  sandboxSave = next;
+  save(settings.comparisonSandbox, JSON.stringify(next));
 }
 
 function openWeekly(week) {
@@ -3160,7 +3176,10 @@ game.addEventListener('change', (event) => {
     return;
   }
   const { name, value, dataset } = event.target;
-  if (name === 'experiment') {
+  if (sandboxOpen && dataset.sandboxSample && dataset.sandboxField) {
+    saveSandbox(changeSandbox(sandboxSave, dataset.sandboxSample, dataset.sandboxField, value));
+    syncSandboxFeedback(game, sandboxSave, lang);
+  } else if (name === 'experiment') {
     selectExperiment(value);
   } else if (dataset.prediction !== undefined) {
     attempt.predictions[dataset.prediction] = Number(value);
@@ -3344,7 +3363,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || caseOverviewBit !== null || weeklyAttempt || testPlan || practiceAttempt || writeBitSession || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
+  if (returning && unmodified && (attempt || caseOverviewBit !== null || weeklyAttempt || testPlan || practiceAttempt || writeBitSession || sandboxOpen || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -3687,6 +3706,24 @@ document.addEventListener('click', (event) => {
       break;
     case 'practice-back':
       returnFromPractice();
+      break;
+    case 'sandbox-open':
+      if (completed <= readComparisonIndex) break;
+      sandboxOpen = true;
+      render({ focus: 'h1', top: true });
+      break;
+    case 'sandbox-back':
+      showArchive();
+      break;
+    case 'sandbox-copy':
+      if (!sandboxOpen) break;
+      saveSandbox(copySandbox(sandboxSave));
+      render({ focus: '[data-action="sandbox-copy"]' });
+      break;
+    case 'sandbox-run':
+      if (!sandboxOpen) break;
+      saveSandbox(runSandbox(sandboxSave));
+      render({ focus: '#sandbox-result-title', scrollFocusToStart: true });
       break;
     case 'write-bit-open':
       openWriteBitStudy();
