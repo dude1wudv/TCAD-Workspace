@@ -2651,12 +2651,11 @@ game.addEventListener('input', (event) => {
 function syncTestPlanControls() {
   if (!testPlan) return;
   testPlan.followups.forEach((selected, branch) => {
-    const other = testPlan.followups[branch === 0 ? 1 : 0];
     const select = game.querySelector(`[name="test-plan-after-${branch}"]`);
     if (!select) return;
     select.disabled = !testPlan.first;
     for (const option of select.options) {
-      option.disabled = Boolean(testPlan.first && (option.value === testPlan.first || option.value === other));
+      option.disabled = Boolean(testPlan.first && option.value === testPlan.first);
     }
     select.value = selected;
   });
@@ -2775,10 +2774,7 @@ game.addEventListener('change', (event) => {
     testPlan.followups = ['', ''];
     syncTestPlanControls();
   } else if (name === 'test-plan-after-0' || name === 'test-plan-after-1') {
-    const branch = Number(name.at(-1));
-    const other = branch === 0 ? 1 : 0;
-    testPlan.followups[branch] = value;
-    if (value && testPlan.followups[other] === value) testPlan.followups[other] = '';
+    testPlan.followups[Number(name.at(-1))] = value;
     syncTestPlanControls();
   } else if (name === 'read-practice-time' && practiceAttempt && readTimeChoices.includes(Number(value))) {
     practiceAttempt.selected = Number(value);

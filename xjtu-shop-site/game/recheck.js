@@ -105,8 +105,7 @@ export const planConditions = conditions.filter(({ id }) => id !== 'near-high')
 export function evaluateTestPlan(first, followups) {
   const valid = (id) => planConditions.some((condition) => condition.id === id)
   if (!valid(first) || !Array.isArray(followups) || followups.length !== 2
-    || followups.some((id) => id === first || !valid(id))
-    || new Set(followups).size !== followups.length) return null
+    || followups.some((id) => id === first || !valid(id))) return null
 
   const branches = followups.map((condition, bit) => {
     const remaining = finalTestModels.filter(({ readings }) => readings[first] === bit)
