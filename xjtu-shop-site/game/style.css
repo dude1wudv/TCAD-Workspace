@@ -254,7 +254,7 @@ a.archive-stage:hover { background: var(--surface); }
   -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .archive-index-future summary:hover { color: var(--ink); }
-:is(#archive-index-label, #archive-title, #read-practice-entry, #chip-defense-entry, #schedule-entry, #wave-alignment-entry, #repeat-trials-entry, #read-contrast-entry, #archive-hearing-entry, #model-shift-entry, #holdout-entry, #charge-window-entry, #charge-window-outcome, #spot-review-entry, #paired-probe-entry, #paired-probe-outcome, #order-trial-entry, #probe-calibration-entry, #handoff-title, #condition-entry, #paired-review-entry, #conflict-entry, #rechecks-title, #final-entry, #weekly-entry) {
+:is(#archive-index-label, #archive-title, #read-practice-entry, #chip-defense-entry, #schedule-entry, #wave-alignment-entry, #repeat-trials-entry, #read-contrast-entry, #archive-hearing-entry, #model-shift-entry, #holdout-entry, #charge-window-entry, #charge-window-outcome, #spot-review-entry, #paired-probe-entry, #paired-probe-outcome, #order-trial-entry, #probe-calibration-entry, #handoff-title, #condition-entry, #paired-review-entry, #conflict-entry, #rechecks-title, #final-entry, #test-plan-entry, #weekly-entry) {
   scroll-margin-block-start: 16px;
 }
 .archive { margin-block: 32px 8px; }
@@ -280,7 +280,7 @@ a.archive-stage:hover { background: var(--surface); }
 .rechecks { margin-top: 34px; }
 .rechecks > p { max-width: 62ch; margin: -2px 0 14px; color: var(--muted); font-size: .88rem; }
 .rechecks .files { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.final-entry, .archive .weekly-entry { width: 100%; min-height: 68px; border-block-end: 1px solid var(--line); }
+.final-entry, .test-plan-entry, .archive .weekly-entry { width: 100%; min-height: 68px; border-block-end: 1px solid var(--line); }
 .archive :is(.read-practice-entry, .chip-defense-entry, .source-audit-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .alert-review-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry), .file.condition-entry, .file.hit-mix-entry, .file.paired-review-entry, .file.conflict-entry {
   inline-size: 100%;
   min-block-size: 56px;
@@ -628,6 +628,24 @@ a.archive-stage:hover { background: var(--surface); }
 .weekly-practice-models { margin: 0; padding-inline-start: 20px; }
 .weekly-practice-models > li + li { margin-block-start: 8px; }
 .weekly-stage dl.weekly-samples, .weekly-sample dd { margin: 0; }
+.test-plan-models, .test-plan-branches { margin: 0; border-block-end: 1px solid var(--line); }
+.test-plan-models > div, .test-plan-branch { padding-block: 8px; border-block-start: 1px solid var(--line); }
+.test-plan-models dt { font-weight: 650; }
+.test-plan-models dd { margin: 4px 0 0; color: var(--muted); font-size: .88rem; }
+.test-plan-field { display: grid; gap: 4px; }
+.test-plan-field + .test-plan-field { margin-block-start: 8px; }
+.test-plan-field > span, .test-plan-branch h3 { font-size: .88rem; font-weight: 650; }
+.test-plan-field select { inline-size: 100%; min-block-size: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; }
+.test-plan-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.test-plan-field select:disabled { background: var(--quiet); color: var(--muted); }
+.test-plan-baseline { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.test-plan-branch > p { margin-block: 4px 8px; color: var(--muted); font-size: .86rem; }
+.test-plan-branch dl { margin: 0; }
+.test-plan-outcome { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px; padding-block: 4px; border-block-start: 1px solid var(--line); font-size: .86rem; }
+.test-plan-outcome dt { color: var(--muted); font-family: var(--mono); }
+.test-plan-outcome dd { margin: 0; }
+.test-plan-outcome:not([data-candidates="1"]) dd { color: var(--accent); font-weight: 650; }
+.test-plan-unreachable { color: var(--muted); font-style: italic; }
 .weekly-replay-content legend { margin-block-end: 6px; padding: 0; font-weight: 650; }
 .weekly-replay-outcome { color: var(--muted); }
 .weekly-replay-outcome:not(:empty) { margin-block-end: 4px; }

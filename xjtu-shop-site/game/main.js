@@ -55,13 +55,14 @@ import { evaluateReadTime, readTimeChoices, readTimeRounds } from './read-time-p
 import { readTimePracticeEntryHtml, readTimePracticeHtml } from './read-time-practice-view.js';
 import { canRunReadingSchedule, decodeReadingSchedule, encodeReadingSchedule, evaluateReadingSchedule, scheduleChoices, scheduleTimes } from './reading-schedule.js';
 import { readingScheduleEntryHtml, readingScheduleHtml, scheduleCountText } from './reading-schedule-view.js';
-import { candidatesFor, createFinalTest, evaluateFinalTest, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
+import { candidatesFor, createFinalTest, evaluateFinalTest, evaluateTestPlan, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { checkRepeatTrials, createRepeatTrials, repeatTrialConditions, repeatTrialRows } from './repeat-trials.js';
 import { repeatTrialsEntryHtml, repeatTrialsHtml, syncRepeatTrialRecords } from './repeat-trials-view.js';
 import { reviewNotebookHtml, syncReviewNotebook } from './review-notebook.js';
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
 import { createSpotReview, decodeSpotReview, reviewSpotReview, spotReviewDecisions, spotReviewIds } from './spot-review.js';
 import { spotReviewEntryHtml, spotReviewHtml } from './spot-review-view.js';
+import { testPlanEntryHtml, testPlanHtml } from './test-plan-view.js';
 import { drawReadComparison, drawWave, points, showImpact } from './visual.js';
 import { canFileWaveAlignment, canPinWaveReading, waveAlignedOffset, waveOffsetBounds, waveProbeBounds, waveReadPoints } from './wave-alignment.js';
 import { drawWaveAlignment } from './wave-alignment-plot.js';
@@ -366,6 +367,7 @@ let columnTitleSession = null;
 let columnCatalogOpen = false;
 let crossCheckBeforeReview = null;
 let weeklyAttempt = null;
+let testPlan = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
 let coverDraftsExpanded = false;
@@ -698,6 +700,7 @@ function archiveHtml() {
       <span class="file-arrow" aria-hidden="true">↗</span>
     </button>
     ${finalRecordsHtml(recordedFinals)}
+    ${testPlanEntryHtml(lang)}
     ${weekly ? weeklyEntryHtml(weekly, weeklySession, lang)
       + weeklyHistoryHtml(readWeeklyHistory(weekly.week), weeklyHistoryOpen, lang) : ''}
   </section>` : ''}`;
@@ -1145,6 +1148,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (scheduleAttempt) game.innerHTML = readingScheduleHtml(scheduleAttempt, lang);
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
+  else if (testPlan) game.innerHTML = testPlanHtml(testPlan, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   if (columnTitleSession?.returnTo === 'cross-check') {
     game.querySelector('.column-title-layout').insertAdjacentHTML('beforebegin', columnCrossCheckSourceHtml(columnTitleSession.puzzleId, lang));
@@ -1167,6 +1171,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
       '#handoff-title', '#handoff-note', '#final-predict-title', '#review-prediction-feedback',
       '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary',
       '#weekly-practice-result', '#weekly-practice-heading', '[data-action="weekly-practice-open"]',
+      '#test-plan-entry', '#test-plan-result', '[name="test-plan-first"]',
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
       '#source-audit-entry', '#source-audit-error', '#source-audit-outcome', '[data-action="source-audit-open"][data-value="comparison"]',
       '#schedule-entry', '#schedule-board-title', '#schedule-outcome',
@@ -2531,6 +2536,7 @@ function showArchive(reviews = false) {
   columnCatalogOpen = false;
   crossCheckBeforeReview = null;
   weeklyAttempt = null;
+  testPlan = null;
   const focus = returningToHistory ? '#weekly-history-summary' : reviews ? '#rechecks-title' : 'h1';
   render({ focus, top: !reviews });
 }
@@ -2642,6 +2648,22 @@ game.addEventListener('input', (event) => {
   if (name === 'paired-probe-charge') movePairedProbe(Number(value));
 });
 
+function syncTestPlanControls() {
+  if (!testPlan) return;
+  testPlan.followups.forEach((selected, branch) => {
+    const other = testPlan.followups[branch === 0 ? 1 : 0];
+    const select = game.querySelector(`[name="test-plan-after-${branch}"]`);
+    if (!select) return;
+    select.disabled = !testPlan.first;
+    for (const option of select.options) {
+      option.disabled = Boolean(testPlan.first && (option.value === testPlan.first || option.value === other));
+    }
+    select.value = selected;
+  });
+  const check = game.querySelector('[data-action="test-plan-check"]');
+  if (check) check.disabled = !testPlan.followups.every(Boolean);
+}
+
 game.addEventListener('change', (event) => {
   if (event.target.matches('select[data-three-column-slot]')) {
     selectThreeColumn(Number(event.target.dataset.threeColumnSlot), event.target.value);
@@ -2748,6 +2770,16 @@ game.addEventListener('change', (event) => {
   } else if (name === 'weekly-practice-prediction') {
     weeklyAttempt.practice.prediction = value;
     game.querySelector('[data-action="weekly-practice-run"]').disabled = false;
+  } else if (name === 'test-plan-first') {
+    testPlan.first = value;
+    testPlan.followups = ['', ''];
+    syncTestPlanControls();
+  } else if (name === 'test-plan-after-0' || name === 'test-plan-after-1') {
+    const branch = Number(name.at(-1));
+    const other = branch === 0 ? 1 : 0;
+    testPlan.followups[branch] = value;
+    if (value && testPlan.followups[other] === value) testPlan.followups[other] = '';
+    syncTestPlanControls();
   } else if (name === 'read-practice-time' && practiceAttempt && readTimeChoices.includes(Number(value))) {
     practiceAttempt.selected = Number(value);
     game.querySelector('[data-action="practice-read"]').disabled = false;
@@ -2803,7 +2835,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || weeklyAttempt || practiceAttempt || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
+  if (returning && unmodified && (attempt || weeklyAttempt || testPlan || practiceAttempt || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -2885,6 +2917,22 @@ document.addEventListener('click', (event) => {
     case 'weekly-practice-back':
       weeklyAttempt.practice = null;
       render({ focus: '[data-action="weekly-practice-open"]' });
+      break;
+    case 'test-plan-open':
+      testPlan = { first: '', followups: ['', ''], result: null };
+      render({ focus: 'h1', top: true });
+      break;
+    case 'test-plan-check':
+      testPlan.result = evaluateTestPlan(testPlan.first, testPlan.followups);
+      if (testPlan.result) render({ focus: '#test-plan-result' });
+      break;
+    case 'test-plan-edit':
+      testPlan.result = null;
+      render({ focus: '[name="test-plan-first"]' });
+      break;
+    case 'test-plan-back':
+      testPlan = null;
+      render({ focus: '#test-plan-entry' });
       break;
     case 'archive':
       showArchive();

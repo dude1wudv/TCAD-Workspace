@@ -98,6 +98,33 @@ const finalTestAnswers = [...answers, {
   id: farOrHighModel.id,
   label: { zh: '只要落点在远处或命中强度高，就会读出 0。', en: 'Any faraway or high-strength hit gives a reading of 0.' },
 }]
+
+export const planModels = finalTestModels.map((model) => finalTestAnswers.find(({ id }) => id === model.id))
+export const planConditions = conditions.filter(({ id }) => id !== 'near-high')
+
+export function evaluateTestPlan(first, followups) {
+  const valid = (id) => planConditions.some((condition) => condition.id === id)
+  if (!valid(first) || !Array.isArray(followups) || followups.length !== 2
+    || followups.some((id) => id === first || !valid(id))
+    || new Set(followups).size !== followups.length) return null
+
+  const branches = followups.map((condition, bit) => {
+    const remaining = finalTestModels.filter(({ readings }) => readings[first] === bit)
+    const outcomes = [0, 1].map((reading) => ({
+      reading,
+      models: remaining.filter(({ readings }) => readings[condition] === reading).map(({ id }) => id),
+    }))
+    return { bit, condition, outcomes }
+  })
+  return {
+    branches,
+    decisive: branches.every(({ outcomes }) => {
+      const reachable = outcomes.filter(({ models }) => models.length)
+      return reachable.length > 0 && reachable.every(({ models }) => models.length === 1)
+    }),
+  }
+}
+
 const farOrHighExperiments = experimentsFor(farOrHighModel.readings)
 
 const finalTestSetups = [
