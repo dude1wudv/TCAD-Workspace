@@ -15,6 +15,11 @@ const copy = {
     copy: '复制 A 到 B',
     run: '读取两组',
     result: '读取结果',
+    recent: '最近读取',
+    reading: '读数',
+    restore: '复看',
+    restoreLabel: (number) => `复看第 ${number} 条读取记录`,
+    fieldSeparator: '，',
     same: 'A 和 B 的条件相同。',
     different: (fields) => `${fields.length} 项条件不同（${fields.join('、')}）。`,
     sameResult: '三项条件都相同，两组按同一条教学规则读出了同一个值。',
@@ -35,6 +40,11 @@ const copy = {
     copy: 'Copy A to B',
     run: 'Read both samples',
     result: 'Read results',
+    recent: 'Recent readings',
+    reading: 'reading',
+    restore: 'Review',
+    restoreLabel: (number) => `Review reading record ${number}`,
+    fieldSeparator: ', ',
     same: 'A and B have the same conditions.',
     different: (fields) => `${fields.length} ${fields.length === 1 ? 'condition differs' : 'conditions differ'} (${fields.join(', ')}).`,
     sameResult: 'All three conditions match, so the teaching rule gives both samples the same reading.',
@@ -78,7 +88,39 @@ function sandboxFeedback(state, c) {
   return { differences, status, readings, note };
 }
 
-export function sandboxHtml(state, lang) {
+function historyHtml(history, c, open) {
+  if (!history?.length) return '';
+
+  return `<details class="sandbox-history" id="sandbox-history"${open ? ' open' : ''}>
+    <summary>${c.recent} <span class="record-count">(${history.length})</span></summary>
+    <ol class="sandbox-history-list">
+      ${history.map((entry, index) => {
+        const { readings, status } = sandboxFeedback({ ...entry, ran: true }, c);
+        return `<li class="sandbox-history-item">
+          <div class="sandbox-history-samples">
+            ${samples.map((id, sampleIndex) => {
+              const settings = Object.keys(sandboxFields).map((field) => {
+                const value = entry[id][field];
+                return `${c.fields[field]} ${c.options[value] ?? value}`;
+              }).join(c.fieldSeparator);
+              return `<div>
+                <dl class="sandbox-reading">
+                  <dt>${c.sample(id)} ${c.reading}</dt>
+                  <dd class="sandbox-bit">${readings[sampleIndex]}</dd>
+                </dl>
+                <p class="sandbox-history-settings">${settings}</p>
+              </div>`;
+            }).join('')}
+          </div>
+          <p class="sandbox-history-note">${status}</p>
+          <button class="text-button sandbox-history-restore" type="button" data-action="sandbox-history-restore" data-value="${index}" aria-label="${c.restoreLabel(index + 1)}">${c.restore}</button>
+        </li>`;
+      }).join('')}
+    </ol>
+  </details>`;
+}
+
+export function sandboxHtml(state, lang, historyOpen = false) {
   const c = copy[lang];
   const { differences, status, readings, note } = sandboxFeedback(state, c);
   return `<article class="comparison-sandbox">
@@ -105,6 +147,7 @@ export function sandboxHtml(state, lang) {
       </dl>
       <p class="sandbox-result-note">${note}</p>
     </section>
+    ${historyHtml(state.history, c, historyOpen)}
   </article>`;
 }
 

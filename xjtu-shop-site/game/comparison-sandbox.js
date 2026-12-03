@@ -5,12 +5,22 @@ export const sandboxFields = {
 };
 
 const fields = Object.keys(sandboxFields);
+const historyLimit = 5;
+
+function sameSample(left, right) {
+  return fields.every((field) => left[field] === right[field]);
+}
+
+function sameRun(left, right) {
+  return sameSample(left.a, right.a) && sameSample(left.b, right.b);
+}
 
 export function createSandbox() {
   return {
     a: { written: '1', disturbance: 'none', time: 'early' },
     b: { written: '1', disturbance: 'transient', time: 'early' },
     ran: false,
+    history: [],
   };
 }
 
@@ -32,7 +42,26 @@ export function decodeSandbox(raw) {
   if (typeof saved?.ran !== 'boolean') return null;
   const a = decodeSample(saved.a);
   const b = decodeSample(saved.b);
-  return a && b ? { a, b, ran: saved.ran } : null;
+  if (!a || !b) return null;
+
+  const { ran } = saved;
+  if (!Object.hasOwn(saved, 'history')) {
+    return { a, b, ran, history: ran ? [{ a, b }] : [] };
+  }
+  if (!Array.isArray(saved.history) || saved.history.length > historyLimit) return null;
+
+  const history = [];
+  for (const entry of saved.history) {
+    if (!entry || Object.keys(entry).length !== 2) return null;
+    const a = decodeSample(entry.a);
+    const b = decodeSample(entry.b);
+    if (!a || !b) return null;
+    if (Object.keys(entry.a).length !== fields.length || Object.keys(entry.b).length !== fields.length) return null;
+
+    const run = { a, b };
+    if (!history.some((previous) => sameRun(previous, run))) history.push(run);
+  }
+  return { a, b, ran, history };
 }
 
 export function changeSandbox(state, sample, field, value) {
@@ -44,12 +73,25 @@ export function changeSandbox(state, sample, field, value) {
 }
 
 export function copySandbox(state) {
-  if (fields.every((field) => state.a[field] === state.b[field])) return state;
+  if (sameSample(state.a, state.b)) return state;
   return { ...state, b: { ...state.a }, ran: false };
 }
 
 export function runSandbox(state) {
-  return state.ran ? state : { ...state, ran: true };
+  const { a, b, history = [] } = state;
+  if (history[0] && sameRun(history[0], state)) {
+    return state.ran ? state : { ...state, ran: true };
+  }
+
+  const previous = history.filter((run) => !sameRun(run, state));
+  return { ...state, ran: true, history: [{ a, b }, ...previous].slice(0, historyLimit) };
+}
+
+export function restoreSandboxRun(state, index) {
+  if (!Number.isInteger(index) || index < 0) return state;
+  const run = state.history?.[index];
+  if (!run) return state;
+  return { ...state, a: run.a, b: run.b, ran: true };
 }
 
 function readSample({ written, disturbance, time }) {

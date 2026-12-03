@@ -7,7 +7,7 @@ import { caseComparisonHtml, syncCaseComparison } from './case-comparison-view.j
 import { caseOverviewHtml, caseOverviewResultsHtml } from './case-overview-view.js';
 import { caseRunHtml } from './case-run-view.js';
 import { cases, decodeCaseRun, judgeCase, runExperiment, standardCaseRecords } from './cases.js';
-import { changeSandbox, copySandbox, createSandbox, decodeSandbox, runSandbox } from './comparison-sandbox.js';
+import { changeSandbox, copySandbox, createSandbox, decodeSandbox, restoreSandboxRun, runSandbox } from './comparison-sandbox.js';
 import { sandboxEntryHtml, sandboxHtml, syncSandboxFeedback } from './comparison-sandbox-view.js';
 import { glossaryHtml, glossaryLabel } from './glossary-view.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
@@ -1341,7 +1341,10 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (scheduleAttempt) game.innerHTML = readingScheduleHtml(scheduleAttempt, lang);
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (writeBitSession) game.innerHTML = writeBitStudyHtml(writeBitSave, writeBitSession, lang);
-  else if (sandboxOpen) game.innerHTML = sandboxHtml(sandboxSave, lang);
+  else if (sandboxOpen) {
+    const historyOpen = game.querySelector('#sandbox-history')?.open ?? false;
+    game.innerHTML = sandboxHtml(sandboxSave, lang, historyOpen);
+  }
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else if (testPlan) game.innerHTML = testPlanHtml(testPlan, lang);
   else if (attempt?.citation?.withdrawal?.open) game.innerHTML = reviewWithdrawalHtml(currentCase(), attempt, lang);
@@ -3723,6 +3726,11 @@ document.addEventListener('click', (event) => {
     case 'sandbox-run':
       if (!sandboxOpen) break;
       saveSandbox(runSandbox(sandboxSave));
+      render({ focus: '#sandbox-result-title', scrollFocusToStart: true });
+      break;
+    case 'sandbox-history-restore':
+      if (!sandboxOpen) break;
+      saveSandbox(restoreSandboxRun(sandboxSave, Number(value)));
       render({ focus: '#sandbox-result-title', scrollFocusToStart: true });
       break;
     case 'write-bit-open':
