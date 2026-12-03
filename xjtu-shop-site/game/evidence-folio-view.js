@@ -21,6 +21,16 @@ const copy = {
     condition: '条件',
     fields: { written: '写入位', disturbance: '扰动', time: '读取时刻' },
     settings: { none: '无扰动', transient: '短暂扰动', persistent: '持续扰动', early: '提前读取', regular: '按时读取' },
+    compare: {
+      title: '比较收藏读数',
+      columns: ['记录 1', '记录 2'],
+      placeholder: '选择一条记录',
+      sample: (sample) => `样本 ${sample}`,
+      conditions: (fields) => fields.length ? `${fields.join('、')}不同。` : '条件相同。',
+      readings: (same) => same ? '读出位相同。' : '读出位不同。',
+      pending: '选择两条记录后查看比较。',
+      ready: '比较已更新。',
+    },
     differences: (fields) => fields.length ? `A 和 B 的${fields.join('、')}不同。` : 'A 和 B 的条件相同。',
     reading: '读出位',
     reproduction: '最小复现小结',
@@ -47,6 +57,16 @@ const copy = {
     condition: 'Condition',
     fields: { written: 'Written bit', disturbance: 'Disturbance', time: 'Read time' },
     settings: { none: 'None', transient: 'Transient', persistent: 'Persistent', early: 'Early', regular: 'On time' },
+    compare: {
+      title: 'Compare saved readings',
+      columns: ['Record 1', 'Record 2'],
+      placeholder: 'Select a record',
+      sample: (sample) => `Sample ${sample}`,
+      conditions: (fields) => fields.length ? `Different conditions are ${fields.map((field) => field.toLowerCase()).join(', ')}.` : 'Conditions are the same.',
+      readings: (same) => same ? 'The read bits match.' : 'The read bits differ.',
+      pending: 'Select two records to compare.',
+      ready: 'Comparison updated.',
+    },
     differences: (fields) => fields.length ? `A and B differ in ${fields.map((field) => field.toLowerCase()).join(', ')}.` : 'A and B have the same conditions.',
     reading: 'Read bit',
     reproduction: 'Minimal reproduction recap',
@@ -98,7 +118,7 @@ function recordHtml(entry, c, number) {
     ? [columns[0], 'A', columns[2], columns[3], 'B']
     : columns;
   return `<article class="folio-record" id="folio-record-${id}" aria-labelledby="${heading}">
-    <h2 id="${heading}" tabindex="-1">${title}</h2>
+    <h2 id="${heading}" tabindex="-1"><span class="folio-compare-number">#${number}</span> ${title}</h2>
     <p>${summary}</p>
     <table class="folio-table">
       <thead><tr>${displayColumns.map((label, index) => `<th scope="col"${label === columns[index] ? '' : ` aria-label="${columns[index]}"`}>${label}</th>`).join('')}</tr></thead>
@@ -113,6 +133,73 @@ function recordHtml(entry, c, number) {
   </article>`;
 }
 
+function sandboxRecords(entries) {
+  return entries.flatMap((entry, index) => {
+    const id = entry.kind === 'sandbox' && folioEntryId(entry);
+    return id ? [{ entry, id, number: index + 1 }] : [];
+  });
+}
+
+function comparisonSelection(records, comparison) {
+  const left = records.find(({ id }) => id === comparison.left);
+  const right = records.find(({ id }) => id === comparison.right && id !== left?.id);
+  return [left, right];
+}
+
+function comparisonTables(c, left, right) {
+  if (!left || !right) return '';
+
+  return ['a', 'b'].map((side) => {
+    const a = left.entry[side];
+    const b = right.entry[side];
+    const { differences, readings } = sandboxComparison({ a, b, ran: true });
+    const sameReading = readings[0] === readings[1];
+    const rows = Object.keys(sandboxFields).map((field) => [
+      c.fields[field], [settingLabel(c, a[field]), settingLabel(c, b[field])], differences.includes(field),
+    ]);
+    rows.push([c.reading, readings, !sameReading]);
+
+    return `<table class="folio-table folio-compare-table">
+      <caption>${c.compare.sample(side.toUpperCase())}</caption>
+      <thead><tr>${[c.condition, ...c.compare.columns].map((label) => `<th scope="col">${label}</th>`).join('')}</tr></thead>
+      <tbody>
+        ${rows.map(([label, values, changed]) => `<tr><th scope="row">${label}</th>${values.map((value) => `<td${changed ? ' data-folio-changed' : ''}>${value}</td>`).join('')}</tr>`).join('')}
+      </tbody>
+    </table>
+    <p class="folio-compare-note">${c.compare.conditions(differences.map((field) => c.fields[field]))} ${c.compare.readings(sameReading)}</p>`;
+  }).join('');
+}
+
+export function folioComparisonHtml(entries, lang, comparison) {
+  return comparisonTables(copy[lang], ...comparisonSelection(sandboxRecords(entries), comparison));
+}
+
+function comparisonPanelHtml(entries, c, comparison) {
+  const records = sandboxRecords(entries);
+  if (records.length < 2) return '';
+
+  const selected = comparisonSelection(records, comparison);
+  const choices = records.map(({ entry, id, number }) => {
+    const { readings: [a, b] } = sandboxComparison({ a: entry.a, b: entry.b, ran: true });
+    return { id, label: `#${number} (A ${a}, B ${b})` };
+  });
+  const { title, columns, placeholder, pending, ready } = c.compare;
+  return `<details id="folio-compare" class="folio-compare"${comparison.open ? ' open' : ''}>
+    <summary>${title}</summary>
+    <div class="folio-compare-fields">
+      ${['left', 'right'].map((side, index) => `<label for="folio-compare-${side}">
+        ${columns[index]}
+        <select id="folio-compare-${side}" class="lab-select">
+          <option value="">${placeholder}</option>
+          ${choices.map(({ id, label }) => `<option value="${id}"${id === selected[index]?.id ? ' selected' : ''}${id === selected[1 - index]?.id ? ' disabled' : ''}>${label}</option>`).join('')}
+        </select>
+      </label>`).join('')}
+    </div>
+    <p id="folio-compare-status" class="folio-status" role="status" aria-atomic="true" data-pending="${pending}" data-ready="${ready}">${selected.every(Boolean) ? ready : pending}</p>
+    <div id="folio-compare-result">${comparisonTables(c, ...selected)}</div>
+  </details>`;
+}
+
 export function folioEntryHtml(count, lang) {
   const c = copy[lang];
   return `<button class="file archive-entry folio-entry" id="folio-entry" type="button" data-action="folio-open">
@@ -121,7 +208,7 @@ export function folioEntryHtml(count, lang) {
   </button>`;
 }
 
-export function folioHtml(entries, lang, canUndo = false) {
+export function folioHtml(entries, lang, canUndo = false, comparison = { open: false, left: '', right: '' }) {
   const c = copy[lang];
   return `<article class="evidence-folio">
     <header class="lab-heading">
@@ -136,6 +223,7 @@ export function folioHtml(entries, lang, canUndo = false) {
       ${canUndo ? `<button class="text-button" type="button" data-action="folio-undo">${c.undo}</button>` : ''}
     </div>
     <p id="folio-feedback" class="folio-status" role="status"></p>
+    ${comparisonPanelHtml(entries, c, comparison)}
     ${entries.length ? `<ul class="folio-records" role="list">
       ${entries.map((entry, index) => `<li>${recordHtml(entry, c, index + 1)}</li>`).join('')}
     </ul>` : `<p>${c.empty}</p>

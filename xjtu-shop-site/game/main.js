@@ -17,7 +17,7 @@ import {
 } from './comparison-sandbox.js';
 import { sandboxEntryHtml, sandboxHtml, syncSandboxFeedback } from './comparison-sandbox-view.js';
 import { addFolioEntry, decodeFolio, folioEntryId, folioStorageKey, removeFolioEntry } from './evidence-folio.js';
-import { folioEntryHtml, folioHtml, folioMarkdown } from './evidence-folio-view.js';
+import { folioComparisonHtml, folioEntryHtml, folioHtml, folioMarkdown } from './evidence-folio-view.js';
 import { glossaryHtml, glossaryLabel } from './glossary-view.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
 import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
@@ -401,6 +401,7 @@ let claimRevisionError = '';
 let folioSave = decodeFolio(stored(settings.folio)) ?? [];
 let folioOpen = false;
 let folioUndo;
+const folioComparison = { open: false, left: '', right: '' };
 let sandboxFolioEntry = '';
 let sandboxPreview;
 let scheduleRecord = decodeReadingSchedule(stored(settings.readingSchedule));
@@ -1349,6 +1350,8 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   applyPreferences();
   const visibleCover = game.querySelector('.cover');
   if (visibleCover) coverDraftsExpanded = Boolean(visibleCover.querySelector('.cover-draft-list')?.open);
+  const visibleFolioComparison = game.querySelector('#folio-compare');
+  if (visibleFolioComparison) folioComparison.open = visibleFolioComparison.open;
   rememberArchiveRoutes();
   const visibleHistory = game.querySelector('.weekly-history');
   if (visibleHistory) weeklyHistoryOpen = visibleHistory.open;
@@ -1410,7 +1413,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (scheduleAttempt) game.innerHTML = readingScheduleHtml(scheduleAttempt, lang);
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (writeBitSession) game.innerHTML = writeBitStudyHtml(writeBitSave, writeBitSession, lang);
-  else if (folioOpen) game.innerHTML = folioHtml(folioSave, lang, Boolean(folioUndo));
+  else if (folioOpen) game.innerHTML = folioHtml(folioSave, lang, Boolean(folioUndo), folioComparison);
   else if (claimRevisionOpen) game.innerHTML = claimRevisionHtml(
     claimRevisionSave, refutationSave, lang, claimRevisionError, claimRevisionFromRefutation,
   );
@@ -3376,6 +3379,21 @@ function syncTestPlanControls() {
 }
 
 game.addEventListener('change', (event) => {
+  if (folioOpen && (event.target.id === 'folio-compare-left' || event.target.id === 'folio-compare-right')) {
+    const side = event.target.id.endsWith('left') ? 'left' : 'right';
+    const other = side === 'left' ? 'right' : 'left';
+    const { value } = event.target;
+    if (value && (value === folioComparison[other]
+      || !folioSave.some((entry) => entry.kind === 'sandbox' && folioEntryId(entry) === value))) return;
+    folioComparison[side] = value;
+    for (const option of game.querySelector(`#folio-compare-${other}`).options) {
+      option.disabled = option.value !== '' && option.value === value;
+    }
+    game.querySelector('#folio-compare-result').innerHTML = folioComparisonHtml(folioSave, lang, folioComparison);
+    const status = game.querySelector('#folio-compare-status');
+    status.textContent = folioComparison.left && folioComparison.right ? status.dataset.ready : status.dataset.pending;
+    return;
+  }
   if (event.target.id === 'archive-training-path') {
     const pathId = event.target.value;
     if (!trainingPathIds.includes(pathId)) return;
@@ -4031,6 +4049,9 @@ document.addEventListener('click', (event) => {
       if (!saveFolio(removeFolioEntry(folioSave, value))) {
         folioFeedback('storage');
         break;
+      }
+      for (const side of ['left', 'right']) {
+        if (folioComparison[side] === value) folioComparison[side] = '';
       }
       folioUndo = { entry, index };
       render({ focus: '[data-action="folio-undo"]', scrollFocusToStart: true });
