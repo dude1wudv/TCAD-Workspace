@@ -58,6 +58,7 @@ import { readingScheduleEntryHtml, readingScheduleHtml, scheduleCountText } from
 import { candidatesFor, createFinalTest, evaluateFinalTest, evaluateTestPlan, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { checkRepeatTrials, createRepeatTrials, repeatTrialConditions, repeatTrialRows } from './repeat-trials.js';
 import { repeatTrialsEntryHtml, repeatTrialsHtml, syncRepeatTrialRecords } from './repeat-trials-view.js';
+import { checkReviewCitations, reviewCitationEntryHtml, reviewCitationHtml } from './review-citation-view.js';
 import { reviewNotebookHtml, syncReviewNotebook } from './review-notebook.js';
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
 import { createSpotReview, decodeSpotReview, reviewSpotReview, spotReviewDecisions, spotReviewIds } from './spot-review.js';
@@ -977,6 +978,7 @@ function verdictHtml(caseFile) {
     ${review && records.length ? comparisonHtml(caseFile.incident, records) : ''}
     ${review ? reviewPredictionFeedbackHtml(attempt, lang) : ''}
     ${review && canAnswer ? reviewNotebookHtml(caseFile, attempt, lang) : ''}
+    ${review && records.length ? `<div class="citation-entry">${reviewCitationEntryHtml(lang)}</div>` : ''}
     ${result ? `<div class="decision ${result}" role="status" tabindex="-1">
       <h3>${t(title)}</h3>
       ${review ? `<p>${t(candidates.length > 1 ? 'inconclusive' : 'finding')}</p>
@@ -1149,6 +1151,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else if (testPlan) game.innerHTML = testPlanHtml(testPlan, lang);
+  else if (attempt?.citation?.open) game.innerHTML = reviewCitationHtml(currentCase(), attempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   if (columnTitleSession?.returnTo === 'cross-check') {
     game.querySelector('.column-title-layout').insertAdjacentHTML('beforebegin', columnCrossCheckSourceHtml(columnTitleSession.puzzleId, lang));
@@ -1172,6 +1175,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
       '#weekly-outcome', '#weekly-conditions-title', '#weekly-history-summary',
       '#weekly-practice-result', '#weekly-practice-heading', '[data-action="weekly-practice-open"]',
       '#test-plan-entry', '#test-plan-result', '[name="test-plan-first"]',
+      '#review-citation-entry', '#review-citation-summary',
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
       '#source-audit-entry', '#source-audit-error', '#source-audit-outcome', '[data-action="source-audit-open"][data-value="comparison"]',
       '#schedule-entry', '#schedule-board-title', '#schedule-outcome',
@@ -2699,6 +2703,16 @@ game.addEventListener('change', (event) => {
     updateDraft();
     syncReviewNotebook(game.querySelector('#review-notebook'), currentCase(), attempt, lang);
     game.querySelector('[data-action="check-notebook"]').disabled = !attempt.hypothesisNotes.length;
+  } else if (name === 'review-citation') {
+    const { citation } = attempt;
+    citation.choices[dataset.model] = value;
+    delete citation.feedback[dataset.model];
+    citation.checked = false;
+    game.querySelector(`#citation-feedback-${dataset.model}`).textContent = '';
+    game.querySelector('#review-citation-summary').hidden = true;
+    game.querySelector('[data-action="review-citation-check"]').disabled = Array.from(
+      game.querySelectorAll('[name="review-citation"]'), (select) => select.value,
+    ).some((choice) => !choice);
   } else if (name === 'handoff-evidence') {
     game.querySelector('#handoff-note').textContent = '';
     game.querySelector('[data-action="seal-handoff"]').disabled = false;
@@ -2929,6 +2943,24 @@ document.addEventListener('click', (event) => {
     case 'test-plan-back':
       testPlan = null;
       render({ focus: '#test-plan-entry' });
+      break;
+    case 'review-citation-open':
+      if (!attempt?.review || !attempt.records.length) break;
+      attempt.citation ??= { choices: {}, feedback: {}, checked: false };
+      attempt.citation.open = true;
+      render({ focus: 'h1', top: true });
+      break;
+    case 'review-citation-check': {
+      const { records, citation } = attempt;
+      const caseFile = currentCase();
+      citation.feedback = checkReviewCitations(caseFile, [caseFile.incident, ...records], citation.choices);
+      citation.checked = true;
+      render({ focus: '#review-citation-summary' });
+      break;
+    }
+    case 'review-citation-back':
+      attempt.citation.open = false;
+      render({ focus: '#review-citation-entry' });
       break;
     case 'archive':
       showArchive();
@@ -3475,7 +3507,10 @@ document.addEventListener('click', (event) => {
       attempt.selected = null;
       attempt.result = null;
       attempt.answer = null;
-      if (attempt.review) attempt.notebookChecked = false;
+      if (attempt.review) {
+        attempt.notebookChecked = false;
+        delete attempt.citation;
+      }
       updateDraft();
       play(testAudio);
       if (attempt.finalTest) {

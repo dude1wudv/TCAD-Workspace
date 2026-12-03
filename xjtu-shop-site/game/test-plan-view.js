@@ -40,7 +40,7 @@ function conditionLabel(id, lang) {
 function planSelect(name, label, selected, excluded, disabled, c, lang) {
   return `<label class="test-plan-field">
     <span>${label}</span>
-    <select name="${name}"${disabled ? ' disabled' : ''}>
+    <select class="lab-select" name="${name}"${disabled ? ' disabled' : ''}>
       <option value="">${c.choose}</option>
       ${planConditions.map(({ id, label }) => `<option value="${id}"${id === selected ? ' selected' : ''}${id === excluded ? ' disabled' : ''}>${label[lang]}</option>`).join('')}
     </select>
