@@ -2997,7 +2997,7 @@ document.addEventListener('click', (event) => {
       break;
     case 'test-plan-edit':
       testPlan.result = null;
-      render({ focus: '[name="test-plan-first"]' });
+      render({ focus: `[name="test-plan-${value}"]` });
       break;
     case 'test-plan-back':
       testPlan = null;
