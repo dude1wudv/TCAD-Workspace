@@ -146,6 +146,7 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 .button.ghost:hover { background: var(--quiet); }
 .cover-actions > div, .cover-resume-draft { max-inline-size: 100%; }
 .cover-actions .button { overflow-wrap: anywhere; text-align: start; }
+.cover-draft-progress { display: block; margin-block-start: 4px; color: var(--muted); font-size: .78rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .cover-draft-list {
   margin-block-start: 8px;
   border-block: 1px solid var(--line);

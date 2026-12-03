@@ -605,12 +605,13 @@ function archiveHtml() {
   };
   const caseDrafts = cases.map((entry, index) => index <= completed ? readDraft(entry, false) : null);
   const reviewDrafts = allDone ? rechecks.map((entry) => readDraft(entry, true)) : [];
-  const activeDraft = [
-    ...caseDrafts.map((draft, index) => ({ draft, index, action: 'open', title: cases[index].title })),
-    ...reviewDrafts.map((draft, index) => ({ draft, index, action: 'recheck', title: rechecks[index].title })),
-  ].filter(({ draft }) => draft).sort((a, b) => b.draft.updated - a.draft.updated)[0];
+  const [activeDraft, ...otherInvestigations] = [
+    ...caseDrafts.map((draft, index) => ({ draft, value: index, action: 'open', id: cases[index].id, title: cases[index].title })),
+    ...reviewDrafts.map((draft, index) => ({ draft, value: index, action: 'recheck', id: rechecks[index].id, title: rechecks[index].title })),
+  ].filter(({ draft }) => draft).sort((a, b) => b.draft.updated - a.draft.updated);
   const draftSection = activeDraft ? (activeDraft.action === 'recheck' ? 'rechecks' : 'cases') : null;
-  if (draftSection) indexProgress[draftSection] = 'draft';
+  if (caseDrafts.some(Boolean)) indexProgress.cases = 'draft';
+  if (reviewDrafts.some(Boolean)) indexProgress.rechecks = 'draft';
   const nextStage = nextArchiveStage(indexProgress, draftSection);
   archiveRouteData = { progress: indexProgress, next: nextStage };
   const activity = allDone && !activeDraft ? nextStage : null;
@@ -622,15 +623,26 @@ function archiveHtml() {
     chipDefense: chipDefenseMapIds.filter(canResumeChipDefenseMap),
     probeCalibration: probeCalibrationSave.draft ? 'draft' : null,
   };
-  const [resumeStage, ...otherDrafts] = secondaryArchiveDrafts(indexProgress, primaryAction, resumeValues, draftOrder);
+  const [resumeStage, ...otherDrafts] = [
+    ...secondaryArchiveDrafts(indexProgress, primaryAction, resumeValues, draftOrder),
+    ...otherInvestigations,
+  ];
   const resumeLabel = (stage) => {
-    const name = t('resumeActivity')(text(stage));
+    const name = t('resumeActivity')(text(stage.title ?? stage));
     return stage.key === 'chipDefense' && resumeValues.chipDefense.length > 1
       ? `${name} · ${chipDefenseMapLabel(stage.value, lang)}` : name;
   };
-  const resumeButton = (stage, className, arrow = '') => `<button class="button ghost ${className}" type="button"
-    data-action="${stage.action}" data-value="${stage.value}" data-draft-id="${stage.id}" data-draft-entry="${stage.href}">${resumeLabel(stage)}${arrow}</button>`;
-  const primaryIndex = activeDraft?.index ?? (nextReview >= 0 ? nextReview : completed);
+  const draftProgress = (draft) => `${t('testsRun')} ${draft.records.length} / 2`;
+  const resumeButton = (stage, className, arrow = '') => {
+    const entry = stage.href ?? `.files [data-action="${stage.action}"][data-value="${stage.value}"]`;
+    const label = stage.draft
+      ? `<span>${resumeLabel(stage)}<small class="cover-draft-progress">${draftProgress(stage.draft)}</small></span>`
+      : resumeLabel(stage);
+    return `<button class="button ghost ${className}" type="button"
+      data-action="${stage.action}" data-value="${stage.value}" data-draft-id="${stage.id}"
+      data-draft-entry='${entry}'${stage.draft ? ' data-return-to-draft' : ''}>${label}${arrow}</button>`;
+  };
+  const primaryIndex = activeDraft?.value ?? (nextReview >= 0 ? nextReview : completed);
   const heading = activeDraft ? (primaryAction === 'recheck' ? 'resumeReview' : 'resume')
     : allDone ? 'tryRechecks' : completed ? 'resume' : 'start';
   const coverLabel = activity ? t(indexProgress[activity.key] === 'draft' ? 'resumeActivity' : 'openActivity')(text(activity)) : t(heading);
@@ -643,9 +655,9 @@ function archiveHtml() {
       <p class="cover-story">${t('story')}</p>
       <div class="cover-actions">
         <div>
-          <button class="button primary" type="button" data-action="${primaryAction}" data-value="${primaryIndex}" ${destination ? 'aria-describedby="cover-destination"' : ''}>${coverLabel} <span aria-hidden="true">↗</span></button>
+          <button class="button primary" type="button" data-action="${primaryAction}" data-value="${primaryIndex}" ${activeDraft ? `data-current-draft="${activeDraft.id}"` : ''} ${destination ? 'aria-describedby="cover-destination"' : ''}>${coverLabel} <span aria-hidden="true">↗</span></button>
           ${destination ? `<p class="cover-destination" id="cover-destination"><strong>${text(destination)}</strong>
-            ${activeDraft ? `<span>${t('testsRun')} ${activeDraft.draft.records.length} / 2</span>` : ''}</p>` : ''}
+            ${activeDraft ? `<span>${draftProgress(activeDraft.draft)}</span>` : ''}</p>` : ''}
         </div>
         ${resumeStage ? resumeButton(resumeStage, 'cover-resume-draft', ' <span aria-hidden="true">↗</span>') : ''}
       </div>
@@ -1187,9 +1199,10 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   redraw(animate);
   if (top) window.scrollTo(0, 0);
   if (coverDraftReturn && game.querySelector('.cover')) {
-    const { id, entry, fromList } = coverDraftReturn;
+    const { id, entry, returnToButton } = coverDraftReturn;
     const resumeButton = game.querySelector(`[data-draft-id="${id}"]`);
-    const focusTarget = resumeButton ? (fromList ? resumeButton : null) : game.querySelector(entry);
+    const primary = game.querySelector(`[data-current-draft="${id}"]`);
+    const focusTarget = primary ?? (resumeButton ? (returnToButton ? resumeButton : null) : game.querySelector(entry));
     coverDraftReturn = null;
     if (focusTarget) {
       focusTarget.focus();
@@ -2919,7 +2932,7 @@ document.addEventListener('click', (event) => {
     coverDraftReturn = {
       id: button.dataset.draftId,
       entry: button.dataset.draftEntry,
-      fromList: button.classList.contains('cover-draft-option'),
+      returnToButton: button.classList.contains('cover-draft-option') || button.hasAttribute('data-return-to-draft'),
     };
   }
   const caseFile = attempt ? currentCase() : null;
