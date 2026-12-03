@@ -61,6 +61,7 @@ import { repeatTrialsEntryHtml, repeatTrialsHtml, syncRepeatTrialRecords } from 
 import { checkReviewCitations, reviewCitationEntryHtml, reviewCitationHtml } from './review-citation-view.js';
 import { reviewNotebookHtml, syncReviewNotebook } from './review-notebook.js';
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml } from './review-prediction.js';
+import { compareReviewWithdrawal, reviewWithdrawalHtml } from './review-withdrawal-view.js';
 import { createSpotReview, decodeSpotReview, reviewSpotReview, spotReviewDecisions, spotReviewIds } from './spot-review.js';
 import { spotReviewEntryHtml, spotReviewHtml } from './spot-review-view.js';
 import { testPlanEntryHtml, testPlanHtml } from './test-plan-view.js';
@@ -1151,6 +1152,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else if (testPlan) game.innerHTML = testPlanHtml(testPlan, lang);
+  else if (attempt?.citation?.withdrawal?.open) game.innerHTML = reviewWithdrawalHtml(currentCase(), attempt, lang);
   else if (attempt?.citation?.open) game.innerHTML = reviewCitationHtml(currentCase(), attempt, lang);
   else game.innerHTML = attempt ? caseHtml(currentCase()) : archiveHtml();
   if (columnTitleSession?.returnTo === 'cross-check') {
@@ -1176,6 +1178,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
       '#weekly-practice-result', '#weekly-practice-heading', '[data-action="weekly-practice-open"]',
       '#test-plan-entry', '#test-plan-result', '[name="test-plan-first"]',
       '#review-citation-entry', '#review-citation-summary',
+      '#review-withdrawal-entry', '#review-withdrawal-result',
       '#read-practice-title', '#read-practice-outcome', '[data-action="practice-open"]',
       '#source-audit-entry', '#source-audit-error', '#source-audit-outcome', '[data-action="source-audit-open"][data-value="comparison"]',
       '#schedule-entry', '#schedule-board-title', '#schedule-outcome',
@@ -2713,6 +2716,21 @@ game.addEventListener('change', (event) => {
     game.querySelector('[data-action="review-citation-check"]').disabled = Array.from(
       game.querySelectorAll('[name="review-citation"]'), (select) => select.value,
     ).some((choice) => !choice);
+  } else if (name === 'review-withdrawal-record') {
+    Object.assign(attempt.citation.withdrawal, { omitted: value, guess: [], result: null });
+    render({ focus: `[name="review-withdrawal-record"][value="${value}"]` });
+  } else if (name === 'review-withdrawal-guess') {
+    const { withdrawal } = attempt.citation;
+    const guesses = Array.from(game.querySelectorAll('[name="review-withdrawal-guess"]:checked'));
+    if (event.target.checked) {
+      for (const input of guesses) {
+        if (input !== event.target && (value === 'none' || input.value === 'none')) input.checked = false;
+      }
+    }
+    withdrawal.guess = guesses.filter((input) => input.checked).map((input) => input.value);
+    withdrawal.result = null;
+    game.querySelector('#review-withdrawal-feedback').hidden = true;
+    game.querySelector('[data-action="review-withdrawal-check"]').disabled = !withdrawal.guess.length;
   } else if (name === 'handoff-evidence') {
     game.querySelector('#handoff-note').textContent = '';
     game.querySelector('[data-action="seal-handoff"]').disabled = false;
@@ -2961,6 +2979,21 @@ document.addEventListener('click', (event) => {
     case 'review-citation-back':
       attempt.citation.open = false;
       render({ focus: '#review-citation-entry' });
+      break;
+    case 'review-withdrawal-open':
+      attempt.citation.withdrawal ??= { omitted: '', guess: [], result: null };
+      attempt.citation.withdrawal.open = true;
+      render({ focus: 'h1', top: true });
+      break;
+    case 'review-withdrawal-check': {
+      const { records, citation: { withdrawal } } = attempt;
+      withdrawal.result = compareReviewWithdrawal(records, withdrawal.omitted);
+      if (withdrawal.result) render({ focus: '#review-withdrawal-result' });
+      break;
+    }
+    case 'review-withdrawal-back':
+      attempt.citation.withdrawal.open = false;
+      render({ focus: '#review-withdrawal-entry' });
       break;
     case 'archive':
       showArchive();

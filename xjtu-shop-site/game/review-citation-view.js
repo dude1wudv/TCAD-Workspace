@@ -1,4 +1,5 @@
 import { candidatesFor, recheckPredictedReading } from './recheck.js';
+import { reviewWithdrawalEntryHtml } from './review-withdrawal-view.js';
 
 const copy = {
   zh: {
@@ -60,6 +61,8 @@ export function reviewCitationHtml(caseFile, { records, citation }, lang) {
   const { choices, feedback, checked } = citation;
   const models = modelsFor(caseFile);
   const passed = checked && models.every(({ id }) => feedback[id]?.correct);
+  const fitting = candidatesFor(records);
+  const canWithdraw = passed && records.length === 2 && fitting.length < models.length;
   const evidence = [caseFile.incident, ...records];
   return `<div class="weekly-challenge review-citation">
     <header class="lab-heading">
@@ -74,7 +77,8 @@ export function reviewCitationHtml(caseFile, { records, citation }, lang) {
       <section class="panel weekly-stage" aria-labelledby="review-citation-answers">
         <h2 id="review-citation-answers">${c.answers}</h2>
         <div class="decision${passed ? ' pass' : ''}" id="review-citation-summary" tabindex="-1"${checked ? '' : ' hidden'}>
-          ${checked ? `<p>${passed ? c.done(candidatesFor(records).length) : c.retry}</p>` : ''}
+          ${checked ? `<p>${passed ? c.done(fitting.length) : c.retry}</p>` : ''}
+          ${canWithdraw ? `<div class="withdrawal-entry">${reviewWithdrawalEntryHtml(lang)}</div>` : ''}
         </div>
         <div class="citation-choices">${models.map(({ id, label }) => `<div class="citation-choice" data-citation-model="${id}">
           <label class="citation-field" for="citation-choice-${id}">${label[lang]}

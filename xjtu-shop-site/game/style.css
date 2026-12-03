@@ -656,6 +656,16 @@ a.archive-stage:hover { background: var(--surface); }
 .citation-choice [data-citation-feedback]:not(:empty) { margin-block-start: 8px; font-size: .88rem; }
 .citation-choice [data-correct="true"] { color: var(--evidence); }
 .citation-choice [data-correct="false"] { color: var(--accent); }
+.withdrawal-entry { margin-block-start: 8px; }
+#review-withdrawal-entry { scroll-margin-block-start: 16px; }
+.withdrawal-before { color: var(--muted); font-size: .88rem; }
+.withdrawal-before strong { display: block; color: var(--ink); }
+.withdrawal-results { margin: 0; border-block-end: 1px solid var(--line); }
+.withdrawal-results > div { padding-block: 8px; border-block-start: 1px solid var(--line); }
+.withdrawal-results dt { font-weight: 650; }
+.withdrawal-results dd { margin: 4px 0 0; font-size: .88rem; }
+.withdrawal-results [data-restored="true"] dd { color: var(--evidence); }
+.withdrawal-results dd span { display: block; color: var(--muted); }
 .weekly-replay-content legend { margin-block-end: 6px; padding: 0; font-weight: 650; }
 .weekly-replay-outcome { color: var(--muted); }
 .weekly-replay-outcome:not(:empty) { margin-block-end: 4px; }
