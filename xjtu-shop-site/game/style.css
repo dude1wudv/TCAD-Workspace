@@ -195,8 +195,20 @@ h1 { font-family: var(--serif); font-weight: 700; line-height: 1.14; }
 }
 .archive-index-heading { padding-block: 8px; }
 .archive-index-label { font: 630 1.45rem/1.2 var(--serif); }
-.archive-search { border-block-start: 1px solid var(--line); }
-.archive-search > summary { min-block-size: 44px; padding-block: 12px; color: var(--accent); font-size: .88rem; font-weight: 650; cursor: pointer; }
+:is(.archive-training, .archive-search) { border-block-start: 1px solid var(--line); }
+:is(.archive-training, .archive-search) > summary { min-block-size: 44px; padding-block: 12px; color: var(--accent); font-size: .88rem; font-weight: 650; cursor: pointer; }
+.archive-training-fields { padding-block-end: 12px; }
+.archive-training-fields label { display: grid; gap: 4px; max-inline-size: 20rem; font-size: .84rem; }
+.archive-training-fields .lab-select { inline-size: 100%; min-block-size: 44px; border-color: var(--muted); }
+#archive-training-content { max-inline-size: 38rem; padding-block-end: 12px; }
+.archive-training-goal { margin-block-end: 4px; line-height: 1.45; }
+.archive-training-progress, .archive-training-step-status { color: var(--muted); font-size: .82rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.archive-training-steps { list-style: none; margin: 8px 0 12px; padding: 0; border-block-start: 1px solid var(--line); }
+.archive-training-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); align-items: baseline; gap: 8px; padding-block: 8px; border-block-end: 1px solid var(--line); }
+.archive-training-steps > li > span:first-child { font-size: .88rem; font-weight: 650; }
+.archive-training-steps > li[aria-current="step"] > span:first-child { color: var(--accent); }
+.archive-training-step-status { text-align: end; }
+#archive-training-next { min-block-size: 44px; }
 .archive-search-fields { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px 12px; align-items: start; padding-block: 0 8px; }
 .archive-search-fields label { display: grid; gap: 4px; min-inline-size: 0; font-size: .84rem; }
 .archive-search-keyword { grid-column: 1 / -1; }

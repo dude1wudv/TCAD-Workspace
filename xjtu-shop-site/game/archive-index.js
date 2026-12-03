@@ -1,4 +1,5 @@
 import { chipDefenseMapIds } from './chip-defense.js';
+import { trainingNextStep, trainingPanelHtml, trainingStepsHtml } from './archive-training.js';
 
 const groups = [
   {
@@ -132,10 +133,28 @@ export function secondaryArchiveDrafts(progress, primaryAction, resumeValues = {
   return drafts.sort((a, b) => rank(a) - rank(b));
 }
 
+function stagePrerequisite({ gate, after }, lang) {
+  const c = copy[lang];
+  return gate ? c[gate] : after ? c.after(stageByKey[after][lang]) : '';
+}
+
+export function archiveTrainingTarget(progress, pathId) {
+  return stageByKey[trainingNextStep(progress, pathId)]?.href;
+}
+
+function describeTrainingStage(key, lang) {
+  const stage = stageByKey[key];
+  return { label: stage[lang], prerequisite: stagePrerequisite(stage, lang) };
+}
+
+export function archiveTrainingContent(progress, lang, pathId) {
+  return trainingStepsHtml(progress, lang, pathId, (key) => describeTrainingStage(key, lang));
+}
+
 function stageHtml(stage, status, next, lang, c, showStatus = false, draftsHtml = '') {
-  const { key, href, gate, after } = stage;
+  const { key, href } = stage;
   if (!status) {
-    const prerequisite = gate ? c[gate] : c.after(stageByKey[after][lang]);
+    const prerequisite = stagePrerequisite(stage, lang);
     return `<li data-archive-stage="${key}"><span class="archive-stage archive-stage-locked">
       <strong>${stage[lang]}</strong><small>${prerequisite}</small>
     </span></li>`;
@@ -194,11 +213,12 @@ export function archiveRouteContent(progress, lang, next, expanded, search, draf
   return { html, filtered, status: filtered ? c.matches(count) : '' };
 }
 
-export function archiveIndexHtml(progress, lang, next, expanded, search = { open: false, query: '', skill: '', filter: 'all' }, drafts) {
+export function archiveIndexHtml(progress, lang, next, expanded, search = { open: false, query: '', skill: '', filter: 'all' }, drafts, training) {
   const c = copy[lang];
   const { html, filtered, status } = archiveRouteContent(progress, lang, next, expanded, search, drafts);
   return `<nav class="archive-index" aria-labelledby="archive-index-label">
     <div class="archive-index-heading"><h2 class="archive-index-label" id="archive-index-label" tabindex="-1">${c.title}</h2></div>
+    ${training ? trainingPanelHtml(progress, lang, training.pathId, training.open, (key) => describeTrainingStage(key, lang)) : ''}
     <details class="archive-search"${search.open ? ' open' : ''}>
       <summary>${c.find}</summary>
       <div class="archive-search-fields">
