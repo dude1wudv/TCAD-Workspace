@@ -29,6 +29,11 @@ const copy = {
     comparison: (count, total) => `与调整前相比，${total} 条路线中有 ${count} 条的结果改变。`,
     sameOutcome: '与调整前相比，各路线的结果相同。',
     previousOutcome: (outcome) => `调整前${outcome}`,
+    omission: '撤盾对照', omissionHelp: '临时撤下一处防护，看看路线会走到哪里。原档保留。',
+    omit: (edge) => `撤下 ${edge}`, omitted: (edge) => `临时撤下 ${edge}`,
+    restore: '恢复原档回放', filedOutcome: (outcome) => `原档中${outcome}`,
+    omissionComparison: (count, total) => `与原档相比，${total} 条路线中有 ${count} 条的结果改变。`,
+    omissionSame: '各路线的结果与原档相同。',
     traveled: (cells) => `已走 ${cells}`, filed: '地图已归档', next: (map) => `前往${map}`,
   },
   en: {
@@ -59,6 +64,11 @@ const copy = {
     comparison: (count, total) => `${count} of ${total} route outcomes changed after the adjustment.`,
     sameOutcome: 'All route outcomes match the replay before the adjustment.',
     previousOutcome: (outcome) => `Before: ${outcome}`,
+    omission: 'Shield removal trial', omissionHelp: 'Temporarily remove one shield to see where the routes go. The filed plan stays saved.',
+    omit: (edge) => `Remove ${edge}`, omitted: (edge) => `Trial without ${edge}`,
+    restore: 'Restore filed replay', filedOutcome: (outcome) => `Filed replay: ${outcome}`,
+    omissionComparison: (count, total) => `${count} of ${total} route outcomes differ from the filed replay.`,
+    omissionSame: 'All route outcomes match the filed replay.',
     traveled: (cells) => `Traveled ${cells}`, filed: 'Map filed', next: (map) => `Go to ${map}`,
   },
 };
@@ -146,7 +156,7 @@ function boardHtml(state, paths, segments, shields, c) {
       </button>
     </div>`;
   });
-  return `<div id="chip-defense-board" role="grid" aria-labelledby="chip-defense-board-title" aria-describedby="chip-defense-instructions${state.inspectedRoute ? ' chip-defense-inspection' : ''}"${readOnly ? ' aria-readonly="true"' : ''}>
+  return `<div id="chip-defense-board" role="grid" aria-labelledby="chip-defense-board-title" aria-describedby="chip-defense-instructions${state.inspectedRoute ? ' chip-defense-inspection' : ''}${state.omittedShield ? ' chip-defense-omission-board' : ''}"${readOnly ? ' aria-readonly="true"' : ''}>
     ${Array.from({ length: gridSize }, (_, row) => `<div class="chip-defense-row" role="row">${cells.slice(row * gridSize, (row + 1) * gridSize).join('')}</div>`).join('')}
   </div>`;
 }
@@ -173,23 +183,27 @@ function adjustButton(cell, c) {
   return `<button class="text-button chip-defense-adjust" type="button" data-action="chip-defense-adjust"${cell ? ` data-value="${cell}"` : ''}>${cell ? c.adjustAt(cell) : c.adjustBoard}</button>`;
 }
 
-function resultsHtml(results, stopped, previous, canAdjust, c) {
+function resultsHtml(results, { stopped, previous, canAdjust, omittedShield }, c) {
   const changed = previous ? results.filter(({ stoppedAt }, index) => stoppedAt !== previous[index].stoppedAt).length : 0;
+  const comparison = omittedShield ? c.omissionComparison : c.comparison;
+  const same = omittedShield ? c.omissionSame : c.sameOutcome;
+  const reference = omittedShield ? c.filedOutcome : c.previousOutcome;
   return `<section class="chip-defense-detail" id="chip-defense-results" tabindex="-1" aria-labelledby="chip-defense-results-title" aria-describedby="chip-defense-summary${previous ? ' chip-defense-comparison' : ''}">
-    <h2 id="chip-defense-results-title">${c.results}</h2>
+    <h2 id="chip-defense-results-title">${omittedShield ? c.omitted(segmentLabel(omittedShield)) : c.results}</h2>
     <p id="chip-defense-summary">${c.summary(stopped, results.length)}</p>
-    ${previous ? `<p id="chip-defense-comparison">${changed ? c.comparison(changed, results.length) : c.sameOutcome}</p>` : ''}
+    ${previous ? `<p id="chip-defense-comparison">${changed ? comparison(changed, results.length) : same}</p>` : ''}
+    ${omittedShield ? `<button class="text-button chip-defense-restore" type="button" data-action="chip-defense-restore">${c.restore}</button>` : ''}
     ${canAdjust ? adjustButton(null, c) : ''}
     <ol class="chip-defense-results-list" role="list">${results.map((result, index) => `<li data-chip-path="${index + 1}" data-stopped-at="${result.stoppedAt ?? ''}">
       <button class="text-button" type="button" data-action="chip-defense-inspect" data-value="${index + 1}" aria-controls="chip-defense-board">${c.inspect(index + 1)}</button>
       <span>${routeOutcome(result, c)}</span>
-      ${previous && previous[index].stoppedAt !== result.stoppedAt ? `<small data-chip-previous>${c.previousOutcome(routeOutcome(previous[index], c))}</small>` : ''}
+      ${previous && previous[index].stoppedAt !== result.stoppedAt ? `<small data-chip-previous>${reference(routeOutcome(previous[index], c))}</small>` : ''}
       <small>${c.traveled(routeLabel(result.traveled))}</small>
     </li>`).join('')}</ol>
   </section>`;
 }
 
-function outcomeHtml(mapId, draft, c) {
+function outcomeHtml({ mapId, edges, omittedShield }, draft, c) {
   const next = chipDefenseMapIds[chipDefenseMapIds.indexOf(mapId) + 1];
   return `<section class="chip-defense-detail chip-defense-outcome" id="chip-defense-outcome" tabindex="-1" aria-labelledby="chip-defense-outcome-title">
     <h2 id="chip-defense-outcome-title">${c.filed}</h2>
@@ -197,16 +211,23 @@ function outcomeHtml(mapId, draft, c) {
       ${next ? `<button class="button primary" type="button" data-action="chip-defense-switch" data-value="${next}">${c.next(c[next])}</button>` : ''}
       <button class="button ghost" type="button" data-action="chip-defense-restart">${draft ? c.resume : c.restart}</button>
     </div>
+    <h3 id="chip-defense-omission-title">${c.omission}</h3>
+    <p id="chip-defense-omission-help">${c.omissionHelp}</p>
+    <div class="chip-defense-actions" role="group" aria-labelledby="chip-defense-omission-title" aria-describedby="chip-defense-omission-help">
+      ${edges.map((edge) => `<button class="button ghost chip-defense-omit" type="button" data-action="chip-defense-omit" data-value="${edge}" aria-pressed="${edge === omittedShield}" aria-controls="chip-defense-results">${c.omit(segmentLabel(edge))}</button>`).join('')}
+    </div>
   </section>`;
 }
 
 export function chipDefenseHtml(state, save, lang) {
   const c = copy[lang];
-  const { mapId, edges, first, reviewed, previousReplayEdges, warning, filed, inspectedRoute } = state;
+  const { mapId, edges, first, reviewed, previousReplayEdges, warning, filed, inspectedRoute, omittedShield } = state;
   const { budget, paths } = chipDefenseMaps[mapId];
   const shields = new Set(edges);
+  shields.delete(omittedShield);
   const results = reviewed || filed ? runChipDefense(mapId, [...shields]) : null;
-  const previous = reviewed && previousReplayEdges ? runChipDefense(mapId, previousReplayEdges) : null;
+  const referenceEdges = omittedShield ? edges : previousReplayEdges;
+  const previous = reviewed && referenceEdges ? runChipDefense(mapId, referenceEdges) : null;
   const stopped = results?.filter(({ stoppedAt }) => stoppedAt).length ?? 0;
   const canFile = reviewed && stopped === paths.length;
   const segments = routeSegments(paths, results, inspectedRoute);
@@ -233,6 +254,7 @@ export function chipDefenseHtml(state, save, lang) {
     <div class="chip-defense-layout">
       <section class="panel chip-defense-workbench" aria-labelledby="chip-defense-board-title">
         <div class="chip-defense-board-heading"><h2 id="chip-defense-board-title" tabindex="-1">${inspected ? c.route(inspectedRoute) : c.board}</h2><span>${c.budget(shields.size, budget)}</span></div>
+        ${omittedShield ? `<p id="chip-defense-omission-board">${c.omitted(segmentLabel(omittedShield))}</p>` : ''}
         <p id="chip-defense-instructions">${inspected ? c.inspectBoard : filed ? c.readOnly : c.instructions}</p>
         ${inspected ? `<div id="chip-defense-inspection">
           <p>${routeOutcome(inspected, c)}</p>
@@ -250,9 +272,9 @@ export function chipDefenseHtml(state, save, lang) {
           </div>`}
       </section>
       <div class="panel chip-defense-notes">
-        ${filed ? outcomeHtml(mapId, save.drafts[mapId], c) : ''}
+        ${filed ? outcomeHtml(state, save.drafts[mapId], c) : ''}
         ${routeKeyHtml(paths, shields, c)}
-        ${results ? resultsHtml(results, stopped, previous, !filed && !inspected, c) : ''}
+        ${results ? resultsHtml(results, { stopped, previous, canAdjust: !filed && !inspected, omittedShield }, c) : ''}
       </div>
     </div>
   </div>`;

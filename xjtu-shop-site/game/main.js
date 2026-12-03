@@ -1897,6 +1897,7 @@ function createChipDefenseSession(mapId, mode = 'resume') {
     edges: filed ? record : draft?.edges ?? [],
     reviewed: filed || (draft?.reviewed ?? false),
     previousReplayEdges: null,
+    omittedShield: null,
     first: null,
     cursor: chipDefenseCells[0],
     warning: null,
@@ -3541,6 +3542,24 @@ document.addEventListener('click', (event) => {
     case 'chip-defense-file':
       fileChipDefense();
       break;
+    case 'chip-defense-omit': {
+      const state = chipDefenseSession;
+      if (!state?.filed || !state.edges.includes(value)) break;
+      state.omittedShield = value;
+      state.inspectedRoute = null;
+      render({ focus: '#chip-defense-results', scrollFocusToStart: true });
+      break;
+    }
+    case 'chip-defense-restore': {
+      const state = chipDefenseSession;
+      const edge = state?.omittedShield;
+      if (!edge) break;
+      state.omittedShield = null;
+      state.inspectedRoute = null;
+      const focus = `[data-action="chip-defense-omit"][data-value="${edge}"]`;
+      render({ focus, scrollFocusToStart: true });
+      break;
+    }
     case 'chip-defense-restart':
       showChipDefense('work');
       break;

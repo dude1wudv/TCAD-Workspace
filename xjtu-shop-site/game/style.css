@@ -1917,9 +1917,10 @@ dialog::backdrop { background: var(--scrim); }
 .chip-defense :is(#chip-defense-instructions, #chip-defense-status, .chip-defense-detail p) { color: var(--muted); font-size: .84rem; }
 .chip-defense #chip-defense-status:empty { display: none; }
 .chip-defense #chip-defense-status.chip-defense-warning { color: var(--accent); font-weight: 650; }
-.chip-defense :is(#chip-defense-board, #chip-defense-board-title, #chip-defense-results, #chip-defense-outcome, [data-action="chip-defense-inspect"]) { scroll-margin-block-start: 16px; }
-#chip-defense-inspection { padding-inline-start: 8px; border-inline-start: 2px solid var(--accent); }
-.chip-defense-adjust, .chip-defense-inspection-actions .text-button, .chip-defense-results-list .text-button { justify-self: start; text-decoration: underline; text-underline-offset: .2em; }
+.chip-defense :is(#chip-defense-board, #chip-defense-board-title, #chip-defense-results, #chip-defense-outcome, .chip-defense-omit, [data-action="chip-defense-inspect"]) { scroll-margin-block-start: 16px; }
+:is(#chip-defense-inspection, #chip-defense-omission-board) { padding-inline-start: 8px; border-inline-start: 2px solid var(--accent); }
+.chip-defense :is(.chip-defense-adjust, .chip-defense-restore, .chip-defense-inspection-actions .text-button, .chip-defense-results-list .text-button) { justify-self: start; text-decoration: underline; text-underline-offset: .2em; }
+.chip-defense-omit[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 
 #chip-defense-board {
   --chip-gap: clamp(18px, 4vw, 24px);
