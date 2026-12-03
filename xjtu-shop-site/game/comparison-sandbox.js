@@ -107,7 +107,11 @@ export function restoreSandboxRun(state, index) {
   if (!Number.isInteger(index) || index < 0) return state;
   const run = state.history?.[index];
   if (!run) return state;
-  return { ...clearSandboxPrediction(state), a: run.a, b: run.b, ran: true };
+  return loadSandboxRun(state, run);
+}
+
+export function loadSandboxRun(state, { a, b }) {
+  return { ...clearSandboxPrediction(state), a, b, ran: true };
 }
 
 function readSample({ written, disturbance, time }) {

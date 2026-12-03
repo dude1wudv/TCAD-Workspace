@@ -1,4 +1,5 @@
 import { reproductionAxes, reproductionReport, reproductionRounds } from './reproduction.js';
+import { folioPinButton } from './evidence-folio-view.js';
 
 const fields = ['written', 'disturbance', 'time'];
 
@@ -154,8 +155,8 @@ function choiceHtml(answer, error, readings, target, c) {
   </fieldset>`;
 }
 
-function recapHtml(c) {
-  return `<details class="reproduction-recap" id="reproduction-recap">
+function recapHtml(c, open) {
+  return `<details class="reproduction-recap" id="reproduction-recap"${open ? ' open' : ''}>
     <summary>${c.recap}</summary>
     <table class="reproduction-reference">
       <caption>${c.recapNote}</caption>
@@ -171,16 +172,19 @@ function recapHtml(c) {
   </details>`;
 }
 
-function outcomeHtml(round, final, c) {
+function outcomeHtml(round, final, c, lang, pinned, recapOpen) {
   return `<section class="reproduction-outcome" aria-labelledby="reproduction-outcome">
     <h2 id="reproduction-outcome" tabindex="-1">${final ? c.complete : c.filed}</h2>
     <p>${c.finding[round]}</p>
-    ${final ? recapHtml(c) : ''}
-    <button class="button primary" type="button" data-action="${final ? 'reproduction-back' : 'reproduction-next'}">${final ? c.back : c.next}</button>
+    ${final ? recapHtml(c, recapOpen) : ''}
+    <div class="reproduction-outcome-actions">
+      <button class="button primary" type="button" data-action="${final ? 'reproduction-back' : 'reproduction-next'}">${final ? c.back : c.next}</button>
+      ${final ? folioPinButton(lang, 'reproduction', 'recap', pinned) : ''}
+    </div>
   </section>`;
 }
 
-export function reproductionHtml(state, lang, answer = '', error = '') {
+export function reproductionHtml(state, lang, answer = '', error = '', pinned = false, recapOpen = false) {
   const c = copy[lang];
   const { round, filed } = state;
   const { a, b, readings, trials } = reproductionReport(state);
@@ -198,7 +202,7 @@ export function reproductionHtml(state, lang, answer = '', error = '') {
     </header>
     ${referenceHtml(a, b, readings, c)}
     ${trialsHtml(testReadings, c)}
-    ${filed ? outcomeHtml(round, round === total - 1, c)
+    ${filed ? outcomeHtml(round, round === total - 1, c, lang, pinned, recapOpen)
       : ready ? choiceHtml(answer, error, testReadings, readings[1], c)
         : ''}
   </article>`;

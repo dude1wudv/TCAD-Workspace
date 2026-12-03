@@ -312,10 +312,10 @@ a.archive-stage:hover { background: var(--surface); }
   overflow-wrap: anywhere;
 }
 .archive :is(.read-practice-entry, .write-bit-entry, .sandbox-entry, .chip-defense-entry, .source-audit-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .alert-review-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry) { border-inline-end: 0; }
-.archive .reproduction-entry { inline-size: 100%; min-block-size: 56px; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
+.archive :is(.reproduction-entry, .folio-entry) { inline-size: 100%; min-block-size: 56px; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
 .archive .read-practice-entry + .write-bit-entry,
 .archive .write-bit-entry + .sandbox-entry,
-.archive :is(.sandbox-entry, .reproduction-entry) + :is(.chip-defense-entry, .source-audit-entry),
+.archive :is(.sandbox-entry, .reproduction-entry, .folio-entry) + :is(.chip-defense-entry, .source-audit-entry),
 .archive .chip-defense-entry + .source-audit-entry,
 .archive .source-audit-entry + .schedule-entry,
 .archive .schedule-entry + .wave-alignment-entry,
@@ -844,6 +844,25 @@ a.archive-stage:hover { background: var(--surface); }
 .reproduction-recap > summary { min-block-size: 44px; padding-block: 12px; color: var(--accent); font-weight: 650; cursor: pointer; }
 .reproduction-recap > summary:focus-visible { outline-offset: -3px; }
 .reproduction-recap th:first-child { white-space: nowrap; }
+.sandbox-record-actions, .reproduction-outcome-actions, .folio-actions, .folio-pin-group { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.folio-pin-group { min-inline-size: 0; }
+.folio-pin { -webkit-tap-highlight-color: transparent; }
+.folio-pin[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.folio-pin-feedback, .folio-status { color: var(--muted); font-size: .84rem; font-variant-numeric: tabular-nums; line-height: 1.45; }
+.folio-status:not(:empty) { margin-block: 8px 12px; }
+.evidence-folio { max-inline-size: 46rem; margin-inline: auto; }
+.folio-records { list-style: none; margin: 16px 0 0; padding: 0; }
+.folio-record { padding-block: 12px; border-block-start: 1px solid var(--line); }
+.folio-record h2 { margin-block-end: 8px; font: 650 1.35rem/1.25 var(--serif); }
+.folio-table { inline-size: 100%; margin-block: 8px; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.folio-table :is(th, td) { padding: 8px 4px; border-block-end: 1px solid var(--line); text-align: start; overflow-wrap: anywhere; }
+.folio-table :is(th, td):first-child { padding-inline-start: 0; }
+.folio-table :is(th, td):last-child { padding-inline-end: 0; }
+#folio-record-reproduction th:first-child { white-space: nowrap; }
+#folio-record-reproduction th { overflow-wrap: normal; }
+.folio-actions .text-button:active { background: var(--quiet); }
+.sandbox-preview-actions { margin-block-start: 12px; }
+.sandbox-preview-actions p { margin-block-end: 8px; color: var(--muted); font-size: .88rem; }
 
 @media (max-width: 420px) {
   .reproduction-lab .lab-heading { padding-block-end: 12px; }

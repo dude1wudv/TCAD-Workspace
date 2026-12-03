@@ -12,6 +12,7 @@ const groups = [
       { key: 'writeBitStudy', href: '#write-bit-entry', action: 'write-bit-open', gate: 'secondCase', optional: true, zh: '写入位对照', en: 'Written-bit comparison', terms: '初始位 翻转 写入 读出 written bit initial bit flip' },
       { key: 'sandbox', href: '#sandbox-entry', action: 'sandbox-open', gate: 'secondCase', optional: true, zh: '对照沙盒', en: 'Comparison sandbox', terms: '自由实验 单变量 写入位 读取时刻 sandbox controlled comparison change one variable' },
       { key: 'reproduction', href: '#reproduction-entry', action: 'reproduction-open', gate: 'secondCase', optional: true, zh: '最小复现', en: 'Minimal reproduction', terms: '单变量 扰动 读时 共同作用 单项变化 复现 controlled test interaction single factor minimal reproduction' },
+      { key: 'folio', href: '#folio-entry', action: 'folio-open', gate: 'secondCase', optional: true, zh: '证据夹', en: 'Evidence folio', terms: '保存 收藏 保留 记录 导出 pin save comparison export Markdown' },
       { key: 'chipDefense', href: '#chip-defense-entry', action: 'chip-defense-open', gate: 'secondCase', optional: true, zh: '芯片布防', en: 'Chip defense', terms: '防护 shield protection' },
       { key: 'sourceAudit', href: '#source-audit-entry', action: 'source-audit-open', gate: 'secondCase', optional: true, zh: '证据溯源', en: 'Trace the evidence' },
       { key: 'schedule', href: '#schedule-entry', action: 'schedule-open', after: 'practice', zh: '读数排程', en: 'Reading schedule' },
@@ -56,7 +57,7 @@ const stageByKey = Object.fromEntries(stages.map((stage) => [stage.key, stage]))
 const skillStages = {
   readings: ['practice', 'schedule', 'waveAlignment', 'readContrast', 'pairedProbe', 'probeCalibration'],
   comparison: ['writeBitStudy', 'sandbox', 'reproduction', 'repeatTrials', 'conflict', 'pairedReview', 'rechecks', 'final', 'weekly'],
-  evidence: ['sourceAudit', 'archiveHearing', 'holdout', 'alertReview', 'preservation', 'missingPage', 'columnTitle'],
+  evidence: ['folio', 'sourceAudit', 'archiveHearing', 'holdout', 'alertReview', 'preservation', 'missingPage', 'columnTitle'],
   planning: ['reproduction', 'chipDefense', 'matrix', 'hitMix', 'chargeWindow', 'spotReview', 'orderTrial', 'testPlan'],
 };
 const archiveDraftIds = new Set([

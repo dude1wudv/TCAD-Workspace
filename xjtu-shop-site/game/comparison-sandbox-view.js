@@ -1,10 +1,14 @@
 import { sandboxComparison, sandboxFields, sandboxSweep } from './comparison-sandbox.js';
+import { folioPinButton } from './evidence-folio-view.js';
 
 const copy = {
   zh: {
     title: '对照沙盒',
     entry: '设置两组条件，看看哪些变化会影响读数。',
     back: '返回档案',
+    folioBack: '返回证据夹',
+    folioUse: '载入此组条件',
+    folioPreview: '载入后会替换沙盒当前的 A/B 设置。',
     scope: '沙盒按虚构的教学规则读数，结论只适用于这里。',
     sample: (id) => `样本 ${id.toUpperCase()}`,
     fields: { written: '写入位', disturbance: '扰动', time: '读取时刻' },
@@ -45,6 +49,9 @@ const copy = {
     title: 'Comparison sandbox',
     entry: 'Set up two samples and see which changes affect the readings.',
     back: 'Back to archive',
+    folioBack: 'Back to evidence folio',
+    folioUse: 'Load these conditions',
+    folioPreview: 'Loading replaces the current A/B settings in the sandbox.',
     scope: 'This sandbox uses a fictional teaching rule. Its results apply only here.',
     sample: (id) => `Sample ${id.toUpperCase()}`,
     fields: { written: 'Written bit', disturbance: 'Disturbance', time: 'Read time' },
@@ -93,8 +100,8 @@ export function sandboxEntryHtml(lang) {
   </button>`;
 }
 
-function sampleHtml(id, sample, c, differences) {
-  return `<fieldset class="sandbox-sample">
+function sampleHtml(id, sample, c, differences, preview) {
+  return `<fieldset class="sandbox-sample"${preview ? ' disabled' : ''}>
     <legend>${c.sample(id)}</legend>
     ${Object.entries(sandboxFields).map(([field, values]) => `<label class="sandbox-field"${differences.includes(field) ? ' data-sandbox-different' : ''}>
       <span>${c.fields[field]}</span>
@@ -171,7 +178,7 @@ function sweepHtml(state, c, { field, ran, open }) {
   </details>`;
 }
 
-function historyHtml(history, c, open) {
+function historyHtml(history, c, lang, open, isPinned) {
   if (!history?.length) return '';
 
   return `<details class="sandbox-history" id="sandbox-history"${open ? ' open' : ''}>
@@ -192,27 +199,30 @@ function historyHtml(history, c, open) {
             }).join('')}
           </div>
           <p class="sandbox-history-note">${status}</p>
-          <button class="text-button sandbox-history-restore" type="button" data-action="sandbox-history-restore" data-value="${index}" aria-label="${c.restoreLabel(index + 1)}">${c.restore}</button>
+          <div class="sandbox-record-actions">
+            <button class="text-button sandbox-history-restore" type="button" data-action="sandbox-history-restore" data-value="${index}" aria-label="${c.restoreLabel(index + 1)}">${c.restore}</button>
+            ${folioPinButton(lang, 'sandbox', index, isPinned({ kind: 'sandbox', ...entry }))}
+          </div>
         </li>`;
       }).join('')}
     </ol>
   </details>`;
 }
 
-export function sandboxHtml(state, lang, historyOpen = false, predictionOpen, sweep = { field: 'disturbance', ran: false, open: false }) {
+export function sandboxHtml(state, lang, historyOpen = false, predictionOpen, sweep = { field: 'disturbance', ran: false, open: false }, isPinned = () => false, fromFolio = false, preview = false) {
   const c = copy[lang];
   const { differences, status, readings, note, prediction, predictionFeedback } = sandboxFeedback(state, c);
   const open = predictionOpen ?? Boolean(prediction);
   return `<article class="comparison-sandbox">
     <header class="lab-heading">
-      <div class="lab-navigation"><button class="text-button" type="button" data-action="sandbox-back"><span aria-hidden="true">←</span> ${c.back}</button></div>
+      <div class="lab-navigation"><button class="text-button" type="button" data-action="sandbox-back"><span aria-hidden="true">←</span> ${fromFolio ? c.folioBack : c.back}</button></div>
       <h1 tabindex="-1">${c.title}</h1>
       <p class="sandbox-scope">${c.scope}</p>
     </header>
     <div class="sandbox-samples">
-      ${samples.map((id) => sampleHtml(id, state[id], c, differences)).join('')}
+      ${samples.map((id) => sampleHtml(id, state[id], c, differences, preview)).join('')}
     </div>
-    <div class="sandbox-toolbar">
+    ${preview ? '' : `<div class="sandbox-toolbar">
       <p class="sandbox-status" id="sandbox-comparison-status" role="status">${status}</p>
       <details id="sandbox-prediction" class="sandbox-prediction"${state.ran ? ' hidden' : ''}${open ? ' open' : ''}>
         <summary>${c.predictionTitle}</summary>
@@ -227,7 +237,7 @@ export function sandboxHtml(state, lang, historyOpen = false, predictionOpen, sw
         <button class="button ghost" type="button" data-action="sandbox-copy">${c.copy}</button>
         <button class="button primary" type="button" data-action="sandbox-run" aria-controls="sandbox-result">${c.run}</button>
       </div>
-    </div>
+    </div>`}
     <section class="sandbox-result" id="sandbox-result" aria-labelledby="sandbox-result-title"${readings ? '' : ' hidden'}>
       <h2 id="sandbox-result-title" tabindex="-1"${predictionFeedback ? ' aria-describedby="sandbox-prediction-feedback"' : ''}>${c.result}</h2>
       <dl class="sandbox-readings">
@@ -238,9 +248,13 @@ export function sandboxHtml(state, lang, historyOpen = false, predictionOpen, sw
       </dl>
       <p id="sandbox-prediction-feedback" class="sandbox-prediction-feedback"${predictionFeedback ? '' : ' hidden'}>${predictionFeedback}</p>
       <p class="sandbox-result-note">${note}</p>
+      ${preview ? `<div class="sandbox-preview-actions">
+        <p>${c.folioPreview}</p>
+        <button class="button primary" type="button" data-action="folio-use-sandbox">${c.folioUse}</button>
+      </div>` : readings ? folioPinButton(lang, 'sandbox', 'current', isPinned({ kind: 'sandbox', a: state.a, b: state.b })) : ''}
     </section>
-    ${sweepHtml(state, c, sweep)}
-    ${historyHtml(state.history, c, historyOpen)}
+    ${preview ? '' : sweepHtml(state, c, sweep)}
+    ${preview ? '' : historyHtml(state.history, c, lang, historyOpen, isPinned)}
   </article>`;
 }
 

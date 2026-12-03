@@ -8,10 +8,12 @@ import { caseOverviewHtml, caseOverviewResultsHtml } from './case-overview-view.
 import { caseRunHtml } from './case-run-view.js';
 import { cases, decodeCaseRun, judgeCase, runExperiment, standardCaseRecords } from './cases.js';
 import {
-  applySandboxSweepValue, changeSandbox, copySandbox, createSandbox, decodeSandbox, restoreSandboxRun,
+  applySandboxSweepValue, changeSandbox, copySandbox, createSandbox, decodeSandbox, loadSandboxRun, restoreSandboxRun,
   runSandbox, sandboxFields, setSandboxPrediction,
 } from './comparison-sandbox.js';
 import { sandboxEntryHtml, sandboxHtml, syncSandboxFeedback } from './comparison-sandbox-view.js';
+import { addFolioEntry, decodeFolio, folioEntryId, folioStorageKey, removeFolioEntry } from './evidence-folio.js';
+import { folioEntryHtml, folioHtml, folioMarkdown } from './evidence-folio-view.js';
 import { glossaryHtml, glossaryLabel } from './glossary-view.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
 import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
@@ -251,6 +253,7 @@ const settings = {
   writeBitStudy: 'flip-archive-write-bit-v1',
   comparisonSandbox: 'flip-archive-comparison-sandbox-v1',
   reproduction: reproductionStorageKey,
+  folio: folioStorageKey,
   sourceAudit: 'flip-archive-source-audit-v1',
   readingSchedule: 'flip-archive-reading-schedule-v1',
   waveAlignment: 'flip-archive-wave-alignment-v1',
@@ -371,6 +374,11 @@ let reproductionSave = decodeReproduction(stored(settings.reproduction)) ?? crea
 let reproductionOpen = false;
 let reproductionAnswer = '';
 let reproductionError = '';
+let folioSave = decodeFolio(stored(settings.folio)) ?? [];
+let folioOpen = false;
+let folioUndo;
+let sandboxFolioEntry = '';
+let sandboxPreview;
 let scheduleRecord = decodeReadingSchedule(stored(settings.readingSchedule));
 let scheduleAttempt = null;
 let waveFiled = stored(settings.waveAlignment) === '1';
@@ -521,6 +529,7 @@ function validBackupRecord(key, value) {
   if (key === settings.rechecks) return value === '' || value.split(',').every((id) => rechecks.some((file) => file.id === id));
   if (key === settings.comparisonSandbox) return decodeSandbox(value) !== null;
   if (key === settings.reproduction) return decodeReproduction(value) !== null;
+  if (key === settings.folio) return decodeFolio(value) !== null;
   if (backupFinals.has(key)) return value === '1';
   if (backupCaseRuns.has(key)) return Boolean(decodeCaseRun(backupCaseRuns.get(key), value));
   if (backupDrafts.has(key)) {
@@ -690,6 +699,7 @@ function archiveHtml() {
     ...(practiceUnlocked && { writeBitStudy: writeBitProgress }),
     ...(practiceUnlocked && { sandbox: 'ready' }),
     ...(practiceUnlocked && { reproduction: reproductionStatus }),
+    ...(practiceUnlocked && { folio: 'ready' }),
     ...(chipDefenseUnlocked() && { chipDefense: chipDefenseProgress() }),
     ...(practiceUnlocked && { sourceAudit: sourceAuditProgress }),
     ...(scheduleUnlocked() && { schedule: scheduleRecord ? 'complete' : 'ready' }),
@@ -820,6 +830,7 @@ function archiveHtml() {
     ${practiceUnlocked ? writeBitEntryHtml(writeBitProgress, lang, writeBitSave) : ''}
     ${practiceUnlocked ? sandboxEntryHtml(lang) : ''}
     ${practiceUnlocked ? reproductionEntryHtml(reproductionStatus, lang) : ''}
+    ${practiceUnlocked ? folioEntryHtml(folioSave.length, lang) : ''}
     ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang, nextChipDefenseMap()) : ''}
     ${practiceUnlocked ? sourceAuditEntryHtml(sourceAuditProgress, lang) : ''}
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
@@ -1360,15 +1371,20 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (scheduleAttempt) game.innerHTML = readingScheduleHtml(scheduleAttempt, lang);
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (writeBitSession) game.innerHTML = writeBitStudyHtml(writeBitSave, writeBitSession, lang);
-  else if (reproductionOpen) game.innerHTML = reproductionHtml(reproductionSave, lang, reproductionAnswer, reproductionError);
+  else if (folioOpen) game.innerHTML = folioHtml(folioSave, lang, Boolean(folioUndo));
+  else if (reproductionOpen) game.innerHTML = reproductionHtml(
+    reproductionSave, lang, reproductionAnswer, reproductionError, folioHas({ kind: 'reproduction' }),
+    game.querySelector('#reproduction-recap')?.open ?? false,
+  );
   else if (sandboxOpen) {
     const historyOpen = game.querySelector('#sandbox-history')?.open ?? false;
     const predictionOpen = game.querySelector('#sandbox-prediction')?.open;
-    game.innerHTML = sandboxHtml(sandboxSave, lang, historyOpen, predictionOpen, {
+    const displayedSandbox = sandboxPreview ? loadSandboxRun(sandboxSave, sandboxPreview) : sandboxSave;
+    game.innerHTML = sandboxHtml(displayedSandbox, lang, historyOpen, predictionOpen, {
       field: sandboxSweepField,
       ran: sandboxSweepRan,
       open: game.querySelector('#sandbox-sweep')?.open ?? false,
-    });
+    }, folioHas, Boolean(sandboxFolioEntry), Boolean(sandboxPreview));
   }
   else if (weeklyAttempt) game.innerHTML = weeklyHtml(weeklyAttempt, lang);
   else if (testPlan) game.innerHTML = testPlanHtml(testPlan, lang);
@@ -2834,7 +2850,8 @@ function filePreservation() {
 
 function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
-  const archiveEntry = reproductionOpen ? '#reproduction-entry' : sandboxOpen ? '#sandbox-entry' : writeBitSession ? '#write-bit-entry'
+  const archiveEntry = folioOpen ? '#folio-entry' : reproductionOpen ? '#reproduction-entry'
+    : sandboxOpen ? '#sandbox-entry' : writeBitSession ? '#write-bit-entry'
     : caseOverviewBit !== null ? '#case-overview-entry' : attempt?.archiveReview ? `[data-case-review="${attempt.index}"]` : null;
   caseOverviewBit = null;
   attempt = null;
@@ -2846,7 +2863,10 @@ function showArchive(reviews = false) {
   practiceAttempt = null;
   writeBitSession = null;
   sandboxOpen = false;
+  sandboxFolioEntry = '';
+  sandboxPreview = undefined;
   reproductionOpen = false;
+  folioOpen = false;
   scheduleAttempt = null;
   waveAttempt = null;
   repeatTrialsAttempt = null;
@@ -2896,6 +2916,61 @@ function saveReproduction(next) {
   reproductionSave = next;
   save(settings.reproduction, JSON.stringify(next));
   rememberArchiveDraft('reproduction', reproductionProgress() === 'draft');
+}
+
+function folioHas(entry) {
+  const id = folioEntryId(entry);
+  return folioSave.some((record) => folioEntryId(record) === id);
+}
+
+function saveFolio(next) {
+  if (!save(settings.folio, JSON.stringify(next))) return false;
+  folioSave = next;
+  return true;
+}
+
+function folioFeedback(key, target = game.querySelector('#folio-feedback')) {
+  if (!target) return;
+  const messages = lang === 'zh'
+    ? { full: '证据夹已满。移除一条记录后可以继续保存。', storage: '浏览器未能保存这项改动。', removed: '已移除记录。可撤销。', restored: '已恢复记录。' }
+    : { full: 'The folio is full. Remove a record to save another.', storage: 'The browser could not save this change.', removed: 'Record removed. You can undo it.', restored: 'Record restored.' };
+  target.textContent = messages[key];
+}
+
+function pinFolio(entry, button) {
+  if (folioHas(entry)) return;
+  const next = addFolioEntry(folioSave, entry);
+  const feedback = button.closest('.folio-pin-group')?.querySelector('.folio-pin-feedback');
+  if (next === folioSave || !saveFolio(next)) {
+    folioFeedback(next === folioSave ? 'full' : 'storage', feedback);
+    return;
+  }
+  if (folioUndo && folioEntryId(folioUndo.entry) === folioEntryId(entry)) folioUndo = undefined;
+  const selector = `[data-action="${button.dataset.action}"][data-value="${button.dataset.value}"]`;
+  render({ focus: selector });
+}
+
+function openSandboxFromFolio(record, id) {
+  sandboxFolioEntry = id;
+  sandboxPreview = record;
+  folioOpen = false;
+  sandboxOpen = true;
+  sandboxSweepField = 'disturbance';
+  sandboxSweepRan = false;
+  render({ focus: '#sandbox-result-title', scrollFocusToStart: true });
+}
+
+function returnFromSandbox() {
+  if (!sandboxFolioEntry) {
+    showArchive();
+    return;
+  }
+  const id = sandboxFolioEntry;
+  sandboxFolioEntry = '';
+  sandboxPreview = undefined;
+  sandboxOpen = false;
+  folioOpen = true;
+  render({ focus: `[data-action="folio-reopen"][data-value="${id}"]`, scrollFocusToStart: true });
 }
 
 function openWeekly(week) {
@@ -3050,6 +3125,15 @@ saveBackupDialog.addEventListener('change', async ({ target }) => {
   }
 });
 
+function downloadGameFile(file, filename) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function downloadSaveRecords(records, previous = false) {
   const raw = encodeSaveBackup(records);
   const file = new Blob([raw], { type: 'application/json' });
@@ -3057,12 +3141,7 @@ function downloadSaveRecords(records, previous = false) {
     showSaveBackupStatus('size');
     return;
   }
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `flip-archive-${previous ? 'previous-' : ''}${new Date().toISOString().slice(0, 10)}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadGameFile(file, `flip-archive-${previous ? 'previous-' : ''}${new Date().toISOString().slice(0, 10)}.json`);
 }
 
 function applySavePreview() {
@@ -3423,7 +3502,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || caseOverviewBit !== null || weeklyAttempt || testPlan || practiceAttempt || writeBitSession || sandboxOpen || reproductionOpen || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
+  if (returning && unmodified && (attempt || caseOverviewBit !== null || weeklyAttempt || testPlan || practiceAttempt || writeBitSession || sandboxOpen || reproductionOpen || folioOpen || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -3769,13 +3848,14 @@ document.addEventListener('click', (event) => {
       break;
     case 'sandbox-open':
       if (completed <= readComparisonIndex) break;
+      folioOpen = false;
       sandboxOpen = true;
       sandboxSweepField = 'disturbance';
       sandboxSweepRan = false;
       render({ focus: 'h1', top: true });
       break;
     case 'sandbox-back':
-      showArchive();
+      returnFromSandbox();
       break;
     case 'sandbox-copy':
       if (!sandboxOpen) break;
@@ -3801,6 +3881,66 @@ document.addEventListener('click', (event) => {
       if (!sandboxOpen) break;
       saveSandbox(restoreSandboxRun(sandboxSave, Number(value)));
       render({ focus: '#sandbox-result-title', scrollFocusToStart: true });
+      break;
+    case 'folio-open':
+      if (completed <= readComparisonIndex) break;
+      folioOpen = true;
+      render({ focus: '.evidence-folio h1', top: true });
+      break;
+    case 'folio-back':
+      if (folioOpen) showArchive();
+      break;
+    case 'folio-save-sandbox': {
+      if (!sandboxOpen) break;
+      const reading = value === 'current' ? (sandboxSave.ran ? sandboxSave : null) : sandboxSave.history[Number(value)];
+      if (reading) pinFolio({ kind: 'sandbox', a: reading.a, b: reading.b }, button);
+      break;
+    }
+    case 'folio-save-reproduction':
+      if (reproductionOpen && reproductionProgress() === 'complete') pinFolio({ kind: 'reproduction' }, button);
+      break;
+    case 'folio-reopen': {
+      if (!folioOpen) break;
+      const record = folioSave.find((entry) => folioEntryId(entry) === value);
+      if (record?.kind === 'sandbox') openSandboxFromFolio(record, value);
+      break;
+    }
+    case 'folio-use-sandbox':
+      if (!sandboxOpen || !sandboxPreview) break;
+      saveSandbox(loadSandboxRun(sandboxSave, sandboxPreview));
+      sandboxPreview = undefined;
+      render({ focus: '[data-sandbox-sample="a"][data-sandbox-field="written"]', scrollFocusToStart: true });
+      break;
+    case 'folio-remove': {
+      if (!folioOpen) break;
+      const index = folioSave.findIndex((entry) => folioEntryId(entry) === value);
+      if (index < 0) break;
+      const entry = folioSave[index];
+      if (!saveFolio(removeFolioEntry(folioSave, value))) {
+        folioFeedback('storage');
+        break;
+      }
+      folioUndo = { entry, index };
+      render({ focus: '[data-action="folio-undo"]', scrollFocusToStart: true });
+      folioFeedback('removed');
+      break;
+    }
+    case 'folio-undo': {
+      if (!folioOpen || !folioUndo) break;
+      const { entry, index } = folioUndo;
+      const next = addFolioEntry(folioSave, entry, index);
+      if (next === folioSave || !saveFolio(next)) {
+        folioFeedback(next === folioSave ? 'full' : 'storage');
+        break;
+      }
+      folioUndo = undefined;
+      render({ focus: `#${CSS.escape(`folio-record-title-${folioEntryId(entry)}`)}`, scrollFocusToStart: true });
+      folioFeedback('restored');
+      break;
+    }
+    case 'folio-download':
+      if (!folioOpen || !folioSave.length) break;
+      downloadGameFile(new Blob([folioMarkdown(folioSave, lang)], { type: 'text/markdown;charset=utf-8' }), 'flip-archive-evidence.md');
       break;
     case 'reproduction-open':
       if (completed <= readComparisonIndex) break;
