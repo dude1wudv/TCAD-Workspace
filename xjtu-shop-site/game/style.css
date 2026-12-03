@@ -312,9 +312,10 @@ a.archive-stage:hover { background: var(--surface); }
   overflow-wrap: anywhere;
 }
 .archive :is(.read-practice-entry, .write-bit-entry, .sandbox-entry, .chip-defense-entry, .source-audit-entry, .schedule-entry, .wave-alignment-entry, .repeat-trials-entry, .read-contrast-entry, .archive-hearing-entry, .model-shift-entry, .holdout-entry, .alert-review-entry, .charge-window-entry, .spot-review-entry, .paired-probe-entry, .order-trial-entry, .probe-calibration-entry) { border-inline-end: 0; }
+.archive .reproduction-entry { inline-size: 100%; min-block-size: 56px; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
 .archive .read-practice-entry + .write-bit-entry,
 .archive .write-bit-entry + .sandbox-entry,
-.archive .sandbox-entry + :is(.chip-defense-entry, .source-audit-entry),
+.archive :is(.sandbox-entry, .reproduction-entry) + :is(.chip-defense-entry, .source-audit-entry),
 .archive .chip-defense-entry + .source-audit-entry,
 .archive .source-audit-entry + .schedule-entry,
 .archive .schedule-entry + .wave-alignment-entry,
@@ -814,6 +815,44 @@ a.archive-stage:hover { background: var(--surface); }
 
 @media (max-width: 360px) {
   .comparison-sandbox:lang(en) .lab-heading h1 { font-size: 1.75rem; }
+}
+
+.reproduction-lab { max-inline-size: 46rem; margin-inline: auto; }
+.reproduction-progress { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.reproduction-reference { inline-size: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.reproduction-reference caption, .reproduction-lab h2 { font: 650 1.35rem/1.25 var(--serif); }
+.reproduction-reference caption { margin-block-end: 8px; text-align: start; }
+.reproduction-reference :is(th, td) { padding: 8px 4px; border-block-end: 1px solid var(--line); text-align: start; overflow-wrap: anywhere; }
+.reproduction-reference :is(th, td):first-child { padding-inline-start: 0; }
+.reproduction-reference :is(th, td):last-child { padding-inline-end: 0; }
+.reproduction-reference td strong, .reproduction-trials [id^="reproduction-result-"] strong { color: var(--accent); font-family: var(--mono); }
+.reproduction-trials, .reproduction-choice, .reproduction-outcome { margin-block-start: 24px; }
+.reproduction-trials ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.reproduction-trials li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding-block: 8px; border-block-end: 1px solid var(--line); }
+.reproduction-trials li > strong { font-size: .92rem; }
+.reproduction-trials [id^="reproduction-result-"], #reproduction-error { scroll-margin-block-start: 16px; }
+.reproduction-choice { min-inline-size: 0; padding: 0; border: 0; }
+.reproduction-choice legend { margin-block-end: 8px; font: 650 1.35rem/1.25 var(--serif); }
+.reproduction-choice label { display: flex; align-items: center; gap: 8px; min-block-size: 44px; padding-block: 8px; border-block-end: 1px solid var(--line); cursor: pointer; }
+.reproduction-choice input { flex: none; margin: 0; accent-color: var(--accent); }
+.reproduction-choice label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.reproduction-choice .decision { margin-block: 12px 0; }
+.reproduction-choice button, .reproduction-outcome button { margin-block-start: 12px; }
+.reproduction-outcome { padding-block-start: 12px; border-block-start: 1px solid var(--line); }
+.reproduction-outcome p { margin-block-start: 8px; line-height: 1.55; }
+.reproduction-recap { margin-block-start: 12px; border-block: 1px solid var(--line); }
+.reproduction-recap > summary { min-block-size: 44px; padding-block: 12px; color: var(--accent); font-weight: 650; cursor: pointer; }
+.reproduction-recap > summary:focus-visible { outline-offset: -3px; }
+.reproduction-recap th:first-child { white-space: nowrap; }
+
+@media (max-width: 420px) {
+  .reproduction-lab .lab-heading { padding-block-end: 12px; }
+  .reproduction-reference :is(th, td) { padding-block: 4px; }
+  .reproduction-trials { margin-block-start: 16px; }
+}
+
+@media (max-width: 360px) {
+  .reproduction-lab:lang(en) .lab-heading h1 { font-size: 1.75rem; }
 }
 
 .test-plan-field .lab-select:enabled { border-color: var(--muted); }

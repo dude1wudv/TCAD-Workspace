@@ -70,6 +70,11 @@ import { saveBackupDialogHtml, saveBackupLabel, saveBackupPreviewHtml, saveBacku
 import { candidatesFor, createFinalTest, evaluateFinalTest, evaluateTestPlan, finalTestBaselines, judgeRecheck, rechecks, restoreFinalTest } from './recheck.js';
 import { checkRepeatTrials, createRepeatTrials, repeatTrialConditions, repeatTrialRows } from './repeat-trials.js';
 import { repeatTrialsEntryHtml, repeatTrialsHtml, syncRepeatTrialRecords } from './repeat-trials-view.js';
+import {
+  createReproduction, decodeReproduction, fileReproduction, nextReproduction, reproductionAxes,
+  reproductionRounds, reproductionStorageKey, runReproductionTest,
+} from './reproduction.js';
+import { reproductionEntryHtml, reproductionHtml } from './reproduction-view.js';
 import { checkReviewCitations, reviewCitationEntryHtml, reviewCitationHtml } from './review-citation-view.js';
 import { reviewNotebookHtml, syncReviewNotebook } from './review-notebook.js';
 import { reviewPredictionFeedbackHtml, reviewPredictionHtml, syncReviewPrediction } from './review-prediction.js';
@@ -245,6 +250,7 @@ const settings = {
   readTimePractice: 'flip-archive-read-time-practice-v1',
   writeBitStudy: 'flip-archive-write-bit-v1',
   comparisonSandbox: 'flip-archive-comparison-sandbox-v1',
+  reproduction: reproductionStorageKey,
   sourceAudit: 'flip-archive-source-audit-v1',
   readingSchedule: 'flip-archive-reading-schedule-v1',
   waveAlignment: 'flip-archive-wave-alignment-v1',
@@ -361,6 +367,10 @@ let sandboxSave = decodeSandbox(stored(settings.comparisonSandbox)) ?? createSan
 let sandboxOpen = false;
 let sandboxSweepField = 'disturbance';
 let sandboxSweepRan = false;
+let reproductionSave = decodeReproduction(stored(settings.reproduction)) ?? createReproduction();
+let reproductionOpen = false;
+let reproductionAnswer = '';
+let reproductionError = '';
 let scheduleRecord = decodeReadingSchedule(stored(settings.readingSchedule));
 let scheduleAttempt = null;
 let waveFiled = stored(settings.waveAlignment) === '1';
@@ -510,6 +520,7 @@ function validBackupRecord(key, value) {
   }
   if (key === settings.rechecks) return value === '' || value.split(',').every((id) => rechecks.some((file) => file.id === id));
   if (key === settings.comparisonSandbox) return decodeSandbox(value) !== null;
+  if (key === settings.reproduction) return decodeReproduction(value) !== null;
   if (backupFinals.has(key)) return value === '1';
   if (backupCaseRuns.has(key)) return Boolean(decodeCaseRun(backupCaseRuns.get(key), value));
   if (backupDrafts.has(key)) {
@@ -666,6 +677,7 @@ function archiveHtml() {
   const allDone = completed === cases.length;
   const practiceUnlocked = completed > readComparisonIndex;
   const writeBitProgress = writeBitSave.lastDraft ? 'draft' : writeBitSave.a.filed ? 'complete' : 'ready';
+  const reproductionStatus = reproductionProgress();
   const sourceAuditProgress = sourceAuditSave.draft ? 'draft' : sourceAuditSave.filed ? 'complete' : 'ready';
   const finalDraft = allDone ? readFinalDraft() : null;
   const recordedFinals = allDone ? finalTestBaselines.filter(({ id }) => hasFinalRecord(id)) : [];
@@ -677,6 +689,7 @@ function archiveHtml() {
     ...(practiceUnlocked && { practice: practiceCompleted === readTimeRounds.length ? 'complete' : 'ready' }),
     ...(practiceUnlocked && { writeBitStudy: writeBitProgress }),
     ...(practiceUnlocked && { sandbox: 'ready' }),
+    ...(practiceUnlocked && { reproduction: reproductionStatus }),
     ...(chipDefenseUnlocked() && { chipDefense: chipDefenseProgress() }),
     ...(practiceUnlocked && { sourceAudit: sourceAuditProgress }),
     ...(scheduleUnlocked() && { schedule: scheduleRecord ? 'complete' : 'ready' }),
@@ -806,6 +819,7 @@ function archiveHtml() {
     ${practiceUnlocked ? readTimePracticeEntryHtml(practiceCompleted, lang) : ''}
     ${practiceUnlocked ? writeBitEntryHtml(writeBitProgress, lang, writeBitSave) : ''}
     ${practiceUnlocked ? sandboxEntryHtml(lang) : ''}
+    ${practiceUnlocked ? reproductionEntryHtml(reproductionStatus, lang) : ''}
     ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang, nextChipDefenseMap()) : ''}
     ${practiceUnlocked ? sourceAuditEntryHtml(sourceAuditProgress, lang) : ''}
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
@@ -1346,6 +1360,7 @@ function render({ focus, top = false, animate = false, scrollFocusToStart = fals
   else if (scheduleAttempt) game.innerHTML = readingScheduleHtml(scheduleAttempt, lang);
   else if (practiceAttempt) game.innerHTML = readTimePracticeHtml(practiceAttempt, lang);
   else if (writeBitSession) game.innerHTML = writeBitStudyHtml(writeBitSave, writeBitSession, lang);
+  else if (reproductionOpen) game.innerHTML = reproductionHtml(reproductionSave, lang, reproductionAnswer, reproductionError);
   else if (sandboxOpen) {
     const historyOpen = game.querySelector('#sandbox-history')?.open ?? false;
     const predictionOpen = game.querySelector('#sandbox-prediction')?.open;
@@ -2819,7 +2834,7 @@ function filePreservation() {
 
 function showArchive(reviews = false) {
   const returningToHistory = reviews && weeklyAttempt?.historical;
-  const archiveEntry = sandboxOpen ? '#sandbox-entry' : writeBitSession ? '#write-bit-entry'
+  const archiveEntry = reproductionOpen ? '#reproduction-entry' : sandboxOpen ? '#sandbox-entry' : writeBitSession ? '#write-bit-entry'
     : caseOverviewBit !== null ? '#case-overview-entry' : attempt?.archiveReview ? `[data-case-review="${attempt.index}"]` : null;
   caseOverviewBit = null;
   attempt = null;
@@ -2831,6 +2846,7 @@ function showArchive(reviews = false) {
   practiceAttempt = null;
   writeBitSession = null;
   sandboxOpen = false;
+  reproductionOpen = false;
   scheduleAttempt = null;
   waveAttempt = null;
   repeatTrialsAttempt = null;
@@ -2869,6 +2885,17 @@ function saveSandbox(next) {
   }
   sandboxSave = next;
   save(settings.comparisonSandbox, JSON.stringify(next));
+}
+
+function reproductionProgress() {
+  if (reproductionSave.filed && reproductionSave.round === reproductionRounds.length - 1) return 'complete';
+  return reproductionSave.round || reproductionSave.tests.length ? 'draft' : 'ready';
+}
+
+function saveReproduction(next) {
+  reproductionSave = next;
+  save(settings.reproduction, JSON.stringify(next));
+  rememberArchiveDraft('reproduction', reproductionProgress() === 'draft');
 }
 
 function openWeekly(week) {
@@ -3207,6 +3234,11 @@ game.addEventListener('change', (event) => {
     if (!Object.hasOwn(sandboxFields, value) || value === sandboxSweepField) return;
     sandboxSweepField = value;
     clearSandboxSweep();
+  } else if (reproductionOpen && name === 'reproduction-answer') {
+    reproductionAnswer = value;
+    reproductionError = '';
+    game.querySelector('#reproduction-error')?.remove();
+    event.target.closest('fieldset').removeAttribute('aria-describedby');
   } else if (name === 'experiment') {
     selectExperiment(value);
   } else if (dataset.prediction !== undefined) {
@@ -3391,7 +3423,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   const returning = event.target.closest('[data-return]');
-  if (returning && unmodified && (attempt || caseOverviewBit !== null || weeklyAttempt || testPlan || practiceAttempt || writeBitSession || sandboxOpen || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
+  if (returning && unmodified && (attempt || caseOverviewBit !== null || weeklyAttempt || testPlan || practiceAttempt || writeBitSession || sandboxOpen || reproductionOpen || sourceAuditSession || conflictAttempt || preservationMode || matrixAttempt || hitMixSession || pairedReviewAttempt || scheduleAttempt || waveAttempt || repeatTrialsAttempt || readContrastAttempt || archiveHearingAttempt || modelShiftAttempt || holdoutAttempt || alertReviewAttempt || chargeWindowAttempt || spotReviewAttempt || pairedProbeSession || orderTrialSession || probeCalibrationMode || chipDefenseSession || missingPageSession || columnTitleSession || columnCatalogOpen)) {
     event.preventDefault();
     showArchive();
     return;
@@ -3770,6 +3802,47 @@ document.addEventListener('click', (event) => {
       saveSandbox(restoreSandboxRun(sandboxSave, Number(value)));
       render({ focus: '#sandbox-result-title', scrollFocusToStart: true });
       break;
+    case 'reproduction-open':
+      if (completed <= readComparisonIndex) break;
+      reproductionOpen = true;
+      reproductionAnswer = '';
+      reproductionError = '';
+      render({ focus: 'h1', top: true });
+      break;
+    case 'reproduction-back':
+      if (reproductionOpen) showArchive();
+      break;
+    case 'reproduction-test': {
+      if (!reproductionOpen) break;
+      const next = runReproductionTest(reproductionSave, value);
+      if (next === reproductionSave) break;
+      saveReproduction(next);
+      render({ focus: `#reproduction-result-${value}`, scrollFocusToStart: true });
+      break;
+    }
+    case 'reproduction-file': {
+      if (!reproductionOpen || reproductionSave.filed || reproductionSave.tests.length !== reproductionAxes.length) break;
+      const next = fileReproduction(reproductionSave, reproductionAnswer);
+      if (next === reproductionSave) {
+        reproductionError = reproductionAnswer ? 'mismatch' : 'missing';
+        render({ focus: '#reproduction-error', scrollFocusToStart: true });
+        break;
+      }
+      reproductionError = '';
+      saveReproduction(next);
+      render({ focus: '#reproduction-outcome', scrollFocusToStart: true });
+      break;
+    }
+    case 'reproduction-next': {
+      if (!reproductionOpen) break;
+      const next = nextReproduction(reproductionSave);
+      if (next === reproductionSave) break;
+      reproductionAnswer = '';
+      reproductionError = '';
+      saveReproduction(next);
+      render({ focus: 'h1', top: true });
+      break;
+    }
     case 'write-bit-open':
       openWriteBitStudy();
       break;
