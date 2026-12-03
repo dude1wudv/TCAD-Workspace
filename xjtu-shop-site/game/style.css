@@ -379,6 +379,17 @@ a.archive-stage:hover { background: var(--surface); }
   text-underline-offset: .2em;
 }
 .write-bit-study { max-inline-size: 66rem; margin-inline: auto; }
+.write-bit-study .write-bit-samples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-inline-size: 30rem;
+  margin-block: 0 12px;
+}
+.write-bit-samples .read-marker { flex-wrap: wrap; min-inline-size: 0; }
+.write-bit-samples .read-marker small { color: var(--muted); font-size: .76rem; }
+.write-bit-samples .read-marker:disabled { color: var(--muted); background: var(--quiet); outline: 0; }
+.write-bit-filed-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .write-bit-layout { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: 16px; align-items: start; }
 .write-bit-records:only-child { grid-column: 1 / -1; max-inline-size: 48rem; }
 .write-bit-conditions { margin-block-start: 4px; font-size: .88rem; }
@@ -392,6 +403,7 @@ a.archive-stage:hover { background: var(--surface); }
 .write-bit-values > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .write-bit-marks { max-inline-size: 19rem; }
 .write-bit-mark { color: var(--evidence); font-size: .84rem; font-weight: 650; }
+.write-bit-sample-summary { margin-block-end: 12px; color: var(--muted); font-size: .87rem; }
 .write-bit-record :is(.write-bit-written, .write-bit-reading) {
   color: var(--accent);
   font: 650 1.08rem var(--mono);

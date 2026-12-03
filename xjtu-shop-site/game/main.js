@@ -54,7 +54,7 @@ import { canFileReadContrast, canRunReadContrast, decodeReadContrast, evaluateRe
 import { readContrastEntryHtml, readContrastHtml } from './read-contrast-view.js';
 import { evaluateReadTime, readTimeChoices, readTimeRounds } from './read-time-practice.js';
 import { readTimePracticeEntryHtml, readTimePracticeHtml } from './read-time-practice-view.js';
-import { decodeWriteBitStudy, emptyWriteBitDraft, nearWriteBitIds, writeBitTrials, writeBitVerdict } from './write-bit-study.js';
+import { decodeWriteBitStudy, emptyWriteBitDraft, writeBitSamples, writeBitTargetIds, writeBitVerdict } from './write-bit-study.js';
 import { writeBitEntryHtml, writeBitStudyHtml } from './write-bit-study-view.js';
 import { canRunReadingSchedule, decodeReadingSchedule, encodeReadingSchedule, evaluateReadingSchedule, scheduleChoices, scheduleTimes } from './reading-schedule.js';
 import { readingScheduleEntryHtml, readingScheduleHtml, scheduleCountText } from './reading-schedule-view.js';
@@ -579,7 +579,7 @@ function mastheadHtml() {
 function archiveHtml() {
   const allDone = completed === cases.length;
   const practiceUnlocked = completed > readComparisonIndex;
-  const writeBitProgress = writeBitSave.draft ? 'draft' : writeBitSave.filed ? 'complete' : 'ready';
+  const writeBitProgress = writeBitSave.lastDraft ? 'draft' : writeBitSave.a.filed ? 'complete' : 'ready';
   const sourceAuditProgress = sourceAuditSave.draft ? 'draft' : sourceAuditSave.filed ? 'complete' : 'ready';
   const finalDraft = allDone ? readFinalDraft() : null;
   const recordedFinals = allDone ? finalTestBaselines.filter(({ id }) => hasFinalRecord(id)) : [];
@@ -715,7 +715,7 @@ function archiveHtml() {
       ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded, archiveSearch, routeDrafts)}
     </div>
     ${practiceUnlocked ? readTimePracticeEntryHtml(practiceCompleted, lang) : ''}
-    ${practiceUnlocked ? writeBitEntryHtml(writeBitProgress, lang) : ''}
+    ${practiceUnlocked ? writeBitEntryHtml(writeBitProgress, lang, writeBitSave) : ''}
     ${chipDefenseUnlocked() ? chipDefenseEntryHtml(chipDefenseProgress(), lang, nextChipDefenseMap()) : ''}
     ${practiceUnlocked ? sourceAuditEntryHtml(sourceAuditProgress, lang) : ''}
     ${scheduleUnlocked() ? readingScheduleEntryHtml(Boolean(scheduleRecord), lang) : ''}
@@ -1416,64 +1416,78 @@ function returnFromPractice() {
   render({ focus: '[data-action="practice-open"]' });
 }
 
-function openWriteBitStudy(replay = false) {
-  if (completed <= readComparisonIndex) return;
-  writeBitSession = { selected: null, result: null, filed: !replay && writeBitSave.filed && !writeBitSave.draft };
-  render({ focus: 'h1', top: true });
+function openWriteBitStudy(sampleId = writeBitSave.lastDraft ?? 'a', { mode, focus = 'h1' } = {}) {
+  if (completed <= readComparisonIndex || !Object.hasOwn(writeBitSamples, sampleId)
+    || (sampleId === 'b' && !writeBitSave.a.filed)) return;
+  const { filed, draft } = writeBitSave[sampleId];
+  writeBitSession = { sampleId, selected: null, result: null, filed: filed && (mode === 'review' || (mode !== 'replay' && !draft)) };
+  render({ focus, top: focus === 'h1' });
 }
 
-function saveWriteBitStudy(draft, filed = writeBitSave.filed) {
-  writeBitSave = { draft, filed };
+function saveWriteBitStudy(sampleId, draft, filed = writeBitSave[sampleId].filed) {
+  const otherId = sampleId === 'a' ? 'b' : 'a';
+  const next = { ...writeBitSave, [sampleId]: { draft, filed } };
+  const otherDraft = next[otherId].draft && (otherId === 'a' || next.a.filed);
+  next.lastDraft = draft ? sampleId : otherDraft ? otherId : null;
+  writeBitSave = next;
   save(settings.writeBitStudy, JSON.stringify(writeBitSave));
-  rememberArchiveDraft('writeBitStudy', Boolean(draft));
+  rememberArchiveDraft('writeBitStudy', Boolean(next.lastDraft));
 }
 
 function canRunWriteBit(id) {
-  const { trials } = writeBitSave.draft ?? emptyWriteBitDraft;
-  return writeBitSession && !writeBitSession.filed && trials.length < 2
-    && !trials.includes(id) && writeBitTrials.some((trial) => trial.id === id);
+  if (!writeBitSession || writeBitSession.filed) return false;
+  const { sampleId } = writeBitSession;
+  const { trials } = writeBitSave[sampleId].draft ?? emptyWriteBitDraft;
+  return trials.length < 2 && !trials.includes(id) && writeBitSamples[sampleId].trials.some((trial) => trial.id === id);
 }
 
 function runWriteBitStudy() {
   const id = writeBitSession?.selected;
   if (!canRunWriteBit(id)) return;
-  const { trials, marks } = writeBitSave.draft ?? emptyWriteBitDraft;
+  const { sampleId } = writeBitSession;
+  const { trials, marks } = writeBitSave[sampleId].draft ?? emptyWriteBitDraft;
   const draft = { trials: [...trials, id], marks };
-  saveWriteBitStudy(draft);
+  saveWriteBitStudy(sampleId, draft);
   writeBitSession.selected = null;
   play(testAudio);
-  const focus = writeBitVerdict(draft) === 'unmatched' ? '#write-bit-feedback' : `#write-bit-record-${id}`;
+  const focus = writeBitVerdict(writeBitSamples[sampleId], draft) === 'unmatched' ? '#write-bit-feedback' : `#write-bit-record-${id}`;
   render({ focus, scrollFocusToStart: true });
 }
 
 function markWriteBit(id, mark) {
-  const draft = writeBitSave.draft;
-  if (!writeBitSession || writeBitSession.filed || !draft?.trials.includes(id)
-    || (mark !== 'held' && mark !== 'flipped')) return;
-  saveWriteBitStudy({ ...draft, marks: { ...draft.marks, [id]: mark } });
+  if (!writeBitSession || writeBitSession.filed || (mark !== 'held' && mark !== 'flipped')) return;
+  const { sampleId } = writeBitSession;
+  const { draft } = writeBitSave[sampleId];
+  if (!draft?.trials.includes(id)) return;
+  saveWriteBitStudy(sampleId, { ...draft, marks: { ...draft.marks, [id]: mark } });
   writeBitSession.result = null;
   render({ focus: `[data-action="write-bit-mark"][data-trial="${id}"][data-value="${mark}"]` });
 }
 
 function retryWriteBitStudy() {
-  const draft = writeBitSave.draft;
-  if (!writeBitSession || writeBitSession.filed || !draft || writeBitVerdict(draft) !== 'unmatched') return;
-  const retained = draft.trials.find((id) => nearWriteBitIds.includes(id));
+  if (!writeBitSession || writeBitSession.filed) return;
+  const { sampleId } = writeBitSession;
+  const { draft } = writeBitSave[sampleId];
+  const sample = writeBitSamples[sampleId];
+  if (writeBitVerdict(sample, draft) !== 'unmatched') return;
+  const targetIds = writeBitTargetIds(sample);
+  const retained = draft.trials.find((id) => targetIds.includes(id));
   const marks = retained && draft.marks[retained] ? { [retained]: draft.marks[retained] } : {};
-  saveWriteBitStudy(retained ? { trials: [retained], marks } : null);
-  writeBitSession.selected = retained ? nearWriteBitIds.find((id) => id !== retained) : null;
+  saveWriteBitStudy(sampleId, retained ? { trials: [retained], marks } : null);
+  writeBitSession.selected = retained ? targetIds.find((id) => id !== retained) : null;
   render({ focus: '#write-bit-controls-title', scrollFocusToStart: true });
 }
 
 function fileWriteBitStudy() {
-  const draft = writeBitSave.draft;
-  if (!writeBitSession || writeBitSession.filed || !draft) return;
-  const verdict = writeBitVerdict(draft);
+  if (!writeBitSession || writeBitSession.filed) return;
+  const { sampleId } = writeBitSession;
+  const { draft } = writeBitSave[sampleId];
+  const verdict = writeBitVerdict(writeBitSamples[sampleId], draft);
   if (verdict === 'incorrect') {
     writeBitSession.result = verdict;
     render({ focus: '#write-bit-feedback', scrollFocusToStart: true });
   } else if (verdict === 'correct') {
-    saveWriteBitStudy(null, true);
+    saveWriteBitStudy(sampleId, null, true);
     writeBitSession.filed = true;
     play(closeAudio);
     render({ focus: '#write-bit-outcome', scrollFocusToStart: true });
@@ -3416,6 +3430,12 @@ document.addEventListener('click', (event) => {
     case 'write-bit-open':
       openWriteBitStudy();
       break;
+    case 'write-bit-sample':
+      if (writeBitSession && value !== writeBitSession.sampleId) openWriteBitStudy(value, { focus: `#write-bit-sample-${value}` });
+      break;
+    case 'write-bit-next':
+      openWriteBitStudy('b');
+      break;
     case 'write-bit-back':
       showArchive();
       break;
@@ -3440,7 +3460,10 @@ document.addEventListener('click', (event) => {
       fileWriteBitStudy();
       break;
     case 'write-bit-replay':
-      openWriteBitStudy(true);
+      if (writeBitSession) openWriteBitStudy(writeBitSession.sampleId, { mode: 'replay' });
+      break;
+    case 'write-bit-review':
+      if (writeBitSession) openWriteBitStudy(writeBitSession.sampleId, { mode: 'review' });
       break;
     case 'practice-read':
       runReadTimePractice();
