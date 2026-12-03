@@ -354,6 +354,14 @@ a.archive-stage:hover { background: var(--surface); }
 .case-review .verdict > p { margin-block-end: 12px; }
 .case-review .read-comparison { margin-block-start: 12px; }
 .case-review .evidence-summary { margin-block-end: 0; padding-block-end: 0; border-block-end: 0; }
+.case-run-receipt { margin-block-end: 24px; padding-block: 16px; border-block: 1px solid var(--line); }
+.case-run-receipt h2 { font: 650 1.32rem/1.2 var(--serif); }
+.case-run-tests { margin-block: 8px 12px; padding-inline-start: 24px; list-style: decimal; font-variant-numeric: tabular-nums; }
+.case-run-tests li { padding-block: 8px; border-block-end: 1px solid var(--line); }
+.case-run-tests li::marker, .case-run-reading { color: var(--muted); }
+.case-run-test { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+.case-run-reading strong { color: var(--accent); }
+.case-run-conclusion { line-height: 1.5; }
 .case-overview-entry { margin-block-start: 8px; scroll-margin-block-start: 16px; text-decoration: underline; text-underline-offset: .2em; }
 .case-overview { max-inline-size: 64rem; margin-inline: auto; }
 .case-overview-bits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-inline-size: 17rem; }

@@ -5,7 +5,8 @@ import { archiveHearingEntryHtml, archiveHearingHtml, syncHearingPreview } from 
 import { archiveIndexHtml, archiveRouteContent, decodeArchiveDraftOrder, nextArchiveStage, secondaryArchiveDrafts, updateArchiveDraftOrder } from './archive-index.js';
 import { caseComparisonHtml, syncCaseComparison } from './case-comparison-view.js';
 import { caseOverviewHtml, caseOverviewResultsHtml } from './case-overview-view.js';
-import { cases, judgeCase, runExperiment, standardCaseRecords } from './cases.js';
+import { caseRunHtml } from './case-run-view.js';
+import { cases, decodeCaseRun, judgeCase, runExperiment, standardCaseRecords } from './cases.js';
 import { canFileSourceAudit, createSourceAuditDraft, decodeSourceAudit, sourceAuditAnswers, sourceAuditControls, sourceAuditRecords } from './source-audit.js';
 import { sourceAuditEntryHtml, sourceAuditHtml } from './source-audit-view.js';
 import { chargeChoices, decodeChargeWindow, evaluateChargeWindow } from './charge-window.js';
@@ -98,7 +99,7 @@ const copy = {
     learn: '认识存储格', archive: '案件档案', closedCount: '已结案', closed: '已结案',
     reviewCase: '复看', reviewCaseLabel: (name) => `复看案件：${name}`, replayCase: '重玩', resumeCase: '续玩',
     compareCases: '三案对照',
-    archivedEvidence: '结案依据', standardComparison: '读数来自本案预设的标准教学对照。',
+    archivedEvidence: '结案依据', standardComparisonTitle: '标准教学对照', standardComparison: '读数来自本案预设的标准教学对照。',
     locked: '待解锁', ready: '可调查', case: '案件',
     specimen: '芯片观测台', boardAlt: '微缩芯片放在铜夹固定的陶瓷底座上',
     sectionAlt: '芯片微缩模型的剖面，展示层叠的互连与存储结构',
@@ -170,7 +171,7 @@ const copy = {
     learn: 'Meet the memory cell', archive: 'Case files', closedCount: 'closed', closed: 'Closed',
     reviewCase: 'Revisit', reviewCaseLabel: (name) => `Revisit case: ${name}`, replayCase: 'Replay', resumeCase: 'Resume',
     compareCases: 'Compare the cases',
-    archivedEvidence: 'Case evidence', standardComparison: 'Readings come from the standard teaching comparison for this case.',
+    archivedEvidence: 'Case evidence', standardComparisonTitle: 'Standard teaching comparison', standardComparison: 'Readings come from the standard teaching comparison for this case.',
     locked: 'Locked', ready: 'Ready', case: 'Case',
     specimen: 'Chip workbench', boardAlt: 'Miniature silicon chip held in a ceramic cradle by copper clamps',
     sectionAlt: 'Cross-section of the miniature chip, showing stacked interconnects and storage structures',
@@ -234,6 +235,7 @@ const copy = {
 const settings = {
   theme: 'xjtu-theme',
   progress: 'flip-archive-progress-v1',
+  caseRun: 'flip-archive-case-run-v1',
   readTimePractice: 'flip-archive-read-time-practice-v1',
   writeBitStudy: 'flip-archive-write-bit-v1',
   sourceAudit: 'flip-archive-source-audit-v1',
@@ -329,6 +331,7 @@ let conflictFiled = stored(settings.conflictFiled) === '1';
 const reviewed = new Set((stored(settings.rechecks) || '').split(',').filter((id) => rechecks.some((sample) => sample.id === id)));
 const finalRecords = new Set();
 const unsavedDrafts = new Map();
+const unsavedCaseRuns = new Map();
 const unsavedWeekly = new Map();
 let unsavedFinalDraft;
 let unsavedWeeklyDraft;
@@ -451,20 +454,23 @@ const latestHit = () => attempt.finalTest && attempt.records.length === 1 ? null
 const finalRecordKey = (id) => `${settings.finalRecord}-${id}`;
 const hasFinalRecord = (id) => finalRecords.has(id) || stored(finalRecordKey(id)) === '1';
 const draftKey = (caseFile) => `${settings.draft}-${caseFile.id}`;
+const caseRunKey = (caseFile) => `${settings.caseRun}-${caseFile.id}`;
 const weeklyKey = ({ week }) => `${settings.weekly}:${week}`;
 const weeklyUnlocked = () => completed === cases.length && reviewed.size === rechecks.length;
 
-const excludedBackupSettings = new Set(['theme', 'sound', 'draft', 'finalRecord', 'weekly']);
+const excludedBackupSettings = new Set(['theme', 'sound', 'draft', 'caseRun', 'finalRecord', 'weekly']);
 const backupDrafts = new Map([
   ...cases.map((file) => [draftKey(file), { file, review: false }]),
   ...rechecks.map((file) => [draftKey(file), { file, review: true }]),
 ]);
 const backupFinals = new Set(finalTestBaselines.map(({ id }) => finalRecordKey(id)));
+const backupCaseRuns = new Map(cases.map((file) => [caseRunKey(file), file]));
 const backupKeys = new Set([
   ...Object.entries(settings).filter(([key]) => !excludedBackupSettings.has(key))
     .flatMap(([, value]) => typeof value === 'string' ? [value] : Object.values(value)),
   ...backupDrafts.keys(),
   ...backupFinals,
+  ...backupCaseRuns.keys(),
 ]);
 const saveUndoKey = 'flip-archive-save-undo-v1';
 let savePreview;
@@ -491,6 +497,7 @@ function validBackupRecord(key, value) {
   }
   if (key === settings.rechecks) return value === '' || value.split(',').every((id) => rechecks.some((file) => file.id === id));
   if (backupFinals.has(key)) return value === '1';
+  if (backupCaseRuns.has(key)) return Boolean(decodeCaseRun(backupCaseRuns.get(key), value));
   if (backupDrafts.has(key)) {
     const { file, review } = backupDrafts.get(key);
     return value === '' || Boolean(decodeDraft(value, file, review));
@@ -608,6 +615,13 @@ function updateDraft() {
   if (attempt.finalTest || !attempt.records.length) return;
   const finished = attempt.result === 'pass' || (attempt.result === 'insufficient' && !canRun());
   writeDraft(currentCase(), finished ? '' : encodeDraft(attempt, Date.now()));
+}
+
+function fileCaseRun(caseFile, { records, answer }) {
+  const key = caseRunKey(caseFile);
+  const raw = JSON.stringify({ ids: records.map(({ id }) => id), answer });
+  if (save(key, raw)) unsavedCaseRuns.delete(key);
+  else unsavedCaseRuns.set(key, raw);
 }
 
 function play(audio) {
@@ -1149,18 +1163,19 @@ function caseHtml(caseFile) {
 }
 
 function archivedCaseHtml(caseFile) {
-  const { index, records } = attempt;
+  const { index, records, filedRun } = attempt;
   const baseline = caseFile === handoffCase ? handoffBaseline : null;
   const fromOverview = caseOverviewBit !== null;
   return `<article class="case-review">
     <header class="lab-heading">
       <button type="button" class="text-button" data-action="${fromOverview ? 'case-overview-back' : 'archive'}">← ${t(fromOverview ? 'compareCases' : 'archive')}</button>
       <h1 tabindex="-1">${text(caseFile.title)}</h1>
-      <p>${t('standardComparison')}</p>
+      ${filedRun ? '' : `<p>${t('standardComparison')}</p>`}
     </header>
+    ${caseRunHtml(filedRun, lang)}
     <div class="lab-procedure">
       <section class="panel verdict" aria-labelledby="archived-evidence-title">
-        <div class="panel-heading"><h2 id="archived-evidence-title">${t('archivedEvidence')}</h2></div>
+        <div class="panel-heading"><h2 id="archived-evidence-title">${t(filedRun ? 'standardComparisonTitle' : 'archivedEvidence')}</h2></div>
         <p>${text(caseFile.takeaway)}</p>
         ${index === readComparisonIndex ? readComparisonHtml(records) : ''}
         ${evidenceSummaryHtml(records, baseline)}
@@ -1394,7 +1409,9 @@ function revisitCase(index) {
   const caseFile = cases[index];
   if (!caseFile || index >= completed) return;
   const records = standardCaseRecords(caseFile);
-  attempt = { index, records, archiveReview: true };
+  const key = caseRunKey(caseFile);
+  const filedRun = decodeCaseRun(caseFile, unsavedCaseRuns.get(key) ?? stored(key));
+  attempt = { index, records, archiveReview: true, filedRun };
   render({ focus: index === readComparisonIndex ? '#read-comparison-title' : 'h1', top: true });
 }
 
@@ -4192,6 +4209,7 @@ document.addEventListener('click', (event) => {
         } else {
           completed = Math.max(completed, attempt.index + 1);
           save(settings.progress, completed);
+          fileCaseRun(caseFile, attempt);
         }
         play(closeAudio);
       }

@@ -223,3 +223,19 @@ export function judgeCase(caseFile, records, answerId) {
 
   return answerId === caseFile.correct ? 'pass' : 'wrong'
 }
+
+export function decodeCaseRun(caseFile, raw) {
+  if (!raw) return null
+  let saved
+  try {
+    saved = JSON.parse(raw)
+  } catch {
+    return null
+  }
+
+  if (!Array.isArray(saved?.ids) || saved.ids.length !== 2) return null
+  const records = saved.ids.reduce((run, id) => runExperiment(caseFile, run, id), [])
+  if (judgeCase(caseFile, records, saved.answer) !== 'pass') return null
+  const answer = caseFile.answers.find(({ id }) => id === saved.answer)
+  return { records, answer }
+}
