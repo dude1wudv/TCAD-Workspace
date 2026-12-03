@@ -994,6 +994,7 @@ function verdictHtml(caseFile) {
         <ul>${caseFile.answers.filter(({ id }) => candidates.includes(id)).map(({ label }) => `<li>${text(label)}</li>`).join('')}</ul>`
         : `<p>${text(explanation[result])}</p>`}
     </div>` : ''}
+    ${solved && caseFile === cases[readComparisonIndex] ? readComparisonHtml(records) : ''}
     ${!review && records.length === 2 ? evidenceSummaryHtml(records, caseFile === handoffCase ? handoffBaseline : null) : ''}
     ${canAnswer && review && records.length === 1 ? `<p class="verdict-note">${t('decideReview')}</p>` : ''}
     ${canAnswer ? `<fieldset class="options answer-options" aria-label="${t('verdict')}">
@@ -1004,7 +1005,6 @@ function verdictHtml(caseFile) {
     </fieldset>
     <button type="button" class="button primary run-button" data-action="submit" ${answer ? '' : 'disabled'}>${t('submit')}</button>` : ''}
     ${!result && !canAnswer ? `<p class="empty-records">${t(review ? 'chooseTest' : 'choose')}</p>` : ''}
-    ${solved && caseFile === cases[readComparisonIndex] ? readComparisonHtml(records) : ''}
     ${solved && !review && index + 1 < cases.length ? `<button type="button" class="button primary" data-action="open" data-value="${index + 1}">${t('next')} <span aria-hidden="true">↗</span></button>` : ''}
     ${solved && !review && index === cases.length - 1 ? `<div class="handoff-actions">
       <button type="button" class="button primary" data-action="handoff">${t('openHandoff')} <span aria-hidden="true">↗</span></button>
