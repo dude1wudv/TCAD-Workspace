@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#faf9f5" />
+    <meta
+      name="description"
+      content="DRAM 单粒子效应模型预测研究台，提供 r0.6 R 开发候选模型、WHR-01 归档波形与科学边界说明。"
+    />
+    <link rel="canonical" href="https://tcad.xjtu.shop/desk/" />
+    <title>模型预测研究台 · DRAM SEE · tcad.xjtu.shop</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('xjtu-theme') || localStorage.getItem('xjtu-status-theme');
+          var dark =
+            saved === 'dark' ||
+            (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var theme = dark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#141413' : '#faf9f5');
+          var m = document.cookie.match(/(?:^|; )xjtu-lang=(en|zh)(?:;|$)/);
+          var lang = m ? m[1] : localStorage.getItem('xjtu-lang');
+          if (lang === 'en') document.documentElement.lang = 'en';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/desk.js"></script>
+  </body>
+</html>

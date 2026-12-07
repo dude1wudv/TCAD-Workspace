@@ -1,0 +1,260 @@
+/* =====================================================================
+   www.xjtu.shop Portal — Warm Editorial Lab Gateway
+   ===================================================================== */
+
+.portal-main {
+  padding-top: 64px;
+}
+
+.portal-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 48px;
+  align-items: end;
+  padding-bottom: 48px;
+  border-bottom: 1px solid var(--outline);
+}
+
+.portal-hero-left {
+  display: grid;
+  gap: 14px;
+}
+
+.portal-hero-title {
+  font-family: var(--display-font);
+  font-size: clamp(2.5rem, 4.4vw, 3.95rem);
+  font-weight: 420;
+  line-height: 1.06;
+  color: var(--ink-strong);
+}
+html[lang="zh-CN"] .portal-hero-title {
+  font-size: clamp(2.25rem, 3.7vw, 3.25rem);
+  font-weight: 520;
+  line-height: 1.16;
+}
+
+.portal-formal-title {
+  font-size: 15px;
+  color: var(--muted);
+  max-width: 52ch;
+}
+
+.portal-hero-lead {
+  font-size: 15.5px;
+  color: var(--ink);
+  line-height: 1.76;
+  max-width: 48ch;
+}
+
+/* 2-Column Frameless Gallery Portals */
+.portal-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px;
+  padding: 52px 0 72px;
+}
+
+.portal-card {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.portal-art {
+  width: 100%;
+  aspect-ratio: 16 / 9.2;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface-container);
+  margin-bottom: 6px;
+}
+.portal-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 520ms var(--ease-editorial);
+}
+.portal-art-link:hover .portal-art img { transform: scale(1.025); }
+:root[data-theme="dark"] .portal-art { border: 1px solid rgba(245, 243, 238, 0.10); }
+:root[data-theme="dark"] .portal-art img { filter: brightness(0.76) contrast(1.06) saturate(0.92); }
+
+.portal-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.portal-domain { font-size: 12px; color: var(--primary); font-weight: 600; }
+.portal-tag { font-size: 11px; color: var(--subtle); text-transform: uppercase; letter-spacing: 0.05em; }
+
+.portal-card h2 {
+  font-size: clamp(1.55rem, 2.3vw, 2rem);
+  line-height: 1.2;
+}
+.portal-card h2 a:hover { color: var(--primary); }
+
+.portal-desc {
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.72;
+}
+
+/* Live Status Inline Readout */
+.live-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--outline);
+  border-bottom: 1px solid var(--outline);
+  font-size: 13px;
+}
+.live-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono-font);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+.live-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--subtle);
+}
+.live-status-pill.is-ok .live-status-dot { background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); }
+.live-status-pill.is-warn .live-status-dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-bg); }
+.live-status-pill.is-down .live-status-dot { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-bg); }
+.live-status-detail { color: var(--muted); font-size: 13px; }
+
+.portal-card-actions {
+  margin-top: 4px;
+}
+
+.portal-quick-links {
+  margin-top: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--outline);
+  display: grid;
+  gap: 8px;
+}
+.quick-links-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--subtle);
+}
+.quick-links-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 20px;
+}
+.quick-link-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--outline);
+  font-size: 13.5px;
+  color: var(--ink);
+  transition: color 140ms ease;
+}
+.quick-link-item svg.ui-icon { width: 13px; height: 13px; color: var(--subtle); transition: transform 150ms ease, color 150ms ease; }
+.quick-link-item:hover { color: var(--primary); }
+.quick-link-item:hover svg.ui-icon { color: var(--primary); transform: translateX(3px); }
+
+/* Research Highlights Hairline Ledger (Zero Boxed Cards) */
+.portal-highlights {
+  padding: 16px 0 72px;
+}
+.highlights-head {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 24px;
+}
+.highlights-kicker {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--subtle);
+}
+.highlights-head h2 { font-size: clamp(1.65rem, 2.5vw, 2.2rem); }
+
+.highlights-ledger {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--outline-strong);
+  border-bottom: 1px solid var(--outline);
+  padding: 26px 0;
+}
+.highlight-cell {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 0 24px;
+  border-right: 1px solid var(--outline);
+}
+.highlight-cell:first-child { padding-left: 0; }
+.highlight-cell:last-child { border-right: 0; padding-right: 0; }
+.highlight-num {
+  font-family: var(--display-font);
+  font-size: clamp(2rem, 3vw, 2.75rem);
+  font-weight: 440;
+  color: var(--ink-strong);
+  line-height: 1.05;
+}
+html[lang="zh-CN"] .highlight-num { font-weight: 540; }
+.highlight-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-strong);
+  margin-top: 2px;
+}
+.highlight-note {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* Scope Warm Stone Band */
+.portal-scope-band {
+  background: var(--surface-container);
+  border-top: 1px solid var(--outline);
+  border-bottom: 1px solid var(--outline);
+  padding: 44px 0;
+}
+.portal-scope-inner { display: grid; gap: 20px; }
+.scope-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--outline);
+}
+.scope-cell { display: grid; gap: 6px; }
+.scope-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--subtle);
+}
+.scope-cell strong { font-size: 15px; font-weight: 550; color: var(--ink-strong); line-height: 1.5; }
+.scope-boundary { font-size: 13.5px; color: var(--muted); line-height: 1.7; max-width: 82ch; }
+
+@media (max-width: 980px) {
+  .portal-hero, .portal-cards-grid, .scope-row { grid-template-columns: 1fr; gap: 32px; }
+  .highlights-ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 0; }
+  .highlight-cell:nth-child(2n) { border-right: 0; padding-right: 0; }
+  .highlight-cell:nth-child(2n + 1) { padding-left: 0; }
+}
+@media (max-width: 640px) {
+  .portal-main { padding-top: 36px; }
+  .quick-links-list, .highlights-ledger { grid-template-columns: 1fr; }
+  .highlight-cell { border-right: 0; padding: 0 0 18px; border-bottom: 1px solid var(--outline); }
+  .highlight-cell:last-child { border-bottom: 0; padding-bottom: 0; }
+}

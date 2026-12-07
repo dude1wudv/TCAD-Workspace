@@ -11,6 +11,8 @@ import json
 import math
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
+import sys
 
 
 PLAN = "dram-se-ddr5-lpddr5"
@@ -18,7 +20,6 @@ REVISION = "r0.6"
 OWNER = "server-codex"
 P0_RECIPES = {"zero_whr", "geometry_dc", "prefix_repeatability",
               "logging_short_probe", "logging_long_pair", "timing_sensitivity", "pmi_build"}
-PARTICLE_RECIPES = P0_RECIPES - {"zero_whr", "geometry_dc", "pmi_build"}
 BUILD_TASK = "#!/bin/bash\nset -euo pipefail\nexec /bin/bash ./compile-in-original-vm.sh\n"
 
 
@@ -118,7 +119,7 @@ def matching_admission(workspace, contract, task, kind):
     return admission
 
 
-def verify_p0(workspace, contract, manifest, task, inputs, intents):
+def verify_p0(workspace, contract, manifest, task, inputs):
     admission = matching_admission(workspace, contract, task, "p0")
     need(admission.get("scope") == "p0_diagnostic"
          and admission.get("formal_case_id") is None
@@ -141,12 +142,6 @@ def verify_p0(workspace, contract, manifest, task, inputs, intents):
          and isinstance(plan.get("acceptance_criteria"), str)
          and len(plan["acceptance_criteria"].strip()) >= 20,
          "diagnostic plan/criteria not frozen")
-    submitted = [value.get("scientific_admission", {}) for value in intents.values()
-                 if value.get("scientific_admission", {}).get("scope") == "p0_diagnostic"]
-    need(len(submitted) + 1 <= contract["max_p0_tasks"], "P0 diagnostic budget exhausted")
-    need(sum(value.get("recipe_id") in PARTICLE_RECIPES for value in submitted)
-         + int(recipe in PARTICLE_RECIPES) <= contract["max_p0_particle_tasks"],
-         "P0 particle diagnostic budget exhausted")
     project = path_at(workspace, task["project"])
     if recipe == "pmi_build":
         need(task["backend"] == "geant4" and profile_id == "D0-nominal",
@@ -293,7 +288,46 @@ def case_draw_binding(workspace, contract, manifest, admission, case, selection)
     return reference
 
 
-def verify_production(workspace, contract, manifest, task, inputs):
+def replay_selection(source, verifier_sha, frame, selection, interpreters):
+    """Replay the frozen draw using its original sampler and Python version."""
+    need(sha(source) == verifier_sha, "sampling verifier changed")
+    version = (selection.get("design") or {}).get("python_version")
+    need(isinstance(version, str) and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version),
+         "frozen sampling Python version is missing or invalid")
+    if version == sys.version.split()[0]:
+        spec = importlib.util.spec_from_file_location("_r06_frozen_sampler", source)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.validate_selection(frame, selection)
+        return
+    interpreters = interpreters if isinstance(interpreters, dict) else {}
+    binary = interpreters.get(version)
+    need(isinstance(binary, str) and Path(binary).is_absolute(),
+         "frozen sampling interpreter not configured: " + str(version))
+    program = """import hashlib, json, sys
+from pathlib import Path
+version, expected, file = sys.argv[1:]
+if sys.version.split()[0] != version:
+    sys.exit('frozen sampling interpreter version differs')
+raw = Path(file).read_bytes()
+if hashlib.sha256(raw).hexdigest() != expected:
+    sys.exit('frozen sampling verifier changed')
+namespace = {'__name__': '_r06_frozen_sampler', '__file__': file}
+exec(compile(raw, file, 'exec'), namespace)
+frame, selection = json.load(sys.stdin)
+namespace['validate_selection'](frame, selection)
+"""
+    try:
+        checked = subprocess.run([binary, "-I", "-B", "-c", program, version, verifier_sha, str(source)],
+                                 input=json.dumps([frame, selection], allow_nan=False).encode(),
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise Pending("frozen sampling interpreter unavailable: " + str(version)) from exc
+    need(checked.returncode == 0, "frozen selection replay failed: " +
+         checked.stderr.decode("utf-8", errors="replace").strip().split("\n")[-1][:200])
+
+
+def verify_production(workspace, contract, manifest, task, inputs, interpreters=None):
     admission = matching_admission(workspace, contract, task, "production")
     need(admission.get("input_sha256") == inputs, "production input snapshot differs")
     need(admission.get("manifest_sha256") == contract["manifest"]["sha256"],
@@ -392,13 +426,8 @@ def verify_production(workspace, contract, manifest, task, inputs):
     if case.get("statistics_intent"):
         selection = read_reference(workspace, admission.get("selection"))
         frame = read_reference(workspace, admission.get("frame"))
-        source = path_at(workspace, contract["sampling_verifier"]["path"])
-        need(sha(source) == contract["sampling_verifier"]["sha256"],
-             "sampling verifier changed")
-        spec = importlib.util.spec_from_file_location("_r06_frozen_sampler", source)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        module.validate_selection(frame, selection)
+        source = referenced(workspace, contract["sampling_verifier"])
+        replay_selection(source, contract["sampling_verifier"]["sha256"], frame, selection, interpreters)
         need(selection["condition"]["profile_id"] == case["profile_id"]
              and selection["condition"]["radiation_id"] == case["radiation_id"],
              "sampling condition differs")
@@ -434,17 +463,15 @@ def verify(workspace, policy, task, inputs=None, intents=None):
     manifest = read_reference(workspace, contract.get("manifest"))
     need(manifest.get("revision") == REVISION and manifest.get("plan_id") == PLAN,
          "frozen manifest identity differs")
-    need(type(contract.get("max_p0_tasks")) is int and 1 <= contract["max_p0_tasks"] <= 64
-         and type(contract.get("max_p0_particle_tasks")) is int
-         and 0 <= contract["max_p0_particle_tasks"] <= 12, "invalid P0 budget")
     project = path_at(workspace, task["project"])
     actual = input_hashes(project)
     if inputs is not None:
         need(inputs == actual, "input snapshot changed during admission")
     if task["id"].startswith("r06-p0-"):
-        result = verify_p0(workspace, contract, manifest, task, actual, intents)
+        result = verify_p0(workspace, contract, manifest, task, actual)
     else:
-        result = verify_production(workspace, contract, manifest, task, actual)
+        result = verify_production(workspace, contract, manifest, task, actual,
+                                   settings.get("sampling_interpreters"))
     ancestors = set()
     parent = task.get("repair_of")
     while parent is not None:

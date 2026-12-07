@@ -351,6 +351,8 @@ R 文献/资料
 
 本日期块覆盖本轮问答后的本地设计决定，旧 r0.5 段落和清单保持历史不变。采用方案 B：10 个开发 profile（D0–D3 锚点 + 6 个 seed=`20261117` 的锚点感知 maximin LHS 点）和 3 个 profile 留出（H0 长沟道外推 + H1/H2 逐轴范围内稀疏组合留出）；清单总量 396 条，全部 `S/R/HR/HP` 条目显式绑定 `radiation_id`，`T` 块采用自适应二分试探并修正 `b0` 倍率，`AL` 82 条在 P2 后动态选取。H1/H2 不声明联合凸包内插值。详见 [DESIGN-REVIEW-20261117.md](DESIGN-REVIEW-20261117.md)、[BUDGET-REVISION-r06-20261117.md](BUDGET-REVISION-r06-20261117.md)、[R06-HANDOFF-AND-PREDICTOR-CONTRACT.md](R06-HANDOFF-AND-PREDICTOR-CONTRACT.md) 与 [month-one-cases-r06.json](month-one-cases-r06.json)。
 
+代表工况、首个条件截面与后续读出验证见 [r0.6 代表工况方案](R06-ANCHOR-VALIDATION.md)。开发三折基线和导师任务取证见 [r0.6 开发复核](../../reports/r06-development-review.md)。
+
 事件源从旧r04约15 ns写入期转向SN1写释放后的18.2–30 ns保持窗。2026-11-17用户逐项确认：O2限制重复日志，保留关键诊断信息，以事先冻结的数值标准及实际文件大小/耗时验收，不设百行或固定提速指标；O3先在D0验证22 ns及附近时刻，核对无粒子稳定性、同源脉冲与细步长平移、到31.9 ns读出的时延及误差，再冻结正式时序。`22 ns/r06-hold-window-v1`目前只作候选，现planned清单不表示已通过验证；若最终时序变更须先更新版本及来源。b1优先、b0约四分之一匹配等其余设计仍按对应条目继续核对；阈值缩放和主动学习样本不进截面统计。P0结果仍须经用户审阅后放行P1；时序诊断单独记成本，不计正式清单完成量。验收详见DESIGN-REVIEW与交接契约中的更新条目。
 
 本地决定保留虚拟机 28 GiB（不执行 O1），批准 O2 和 O3；Geant4 采用现有 6 个开发池加 C0/C1，C2/C3 封存，并按几何分波次运行与即时压缩回收防爆盘。r0.6 只在本地落地，未同步服务器、未修改活动任务、未提交新求解。

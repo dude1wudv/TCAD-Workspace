@@ -1,0 +1,20 @@
+[Unit]
+Description=Public DRAM SEE predictor service
+
+[Service]
+Type=simple
+User=tcad
+ExecStart=/usr/bin/python3.12 /srv/dram-see-desk/service/predict_service.py \
+    --host 127.0.0.1 \
+    --port 8765 \
+    --r-model /srv/dram-see-desk/models/R/portable_r.json
+Restart=on-failure
+RestartSec=5s
+MemoryMax=512M
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadOnlyPaths=/srv/dram-see-desk
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

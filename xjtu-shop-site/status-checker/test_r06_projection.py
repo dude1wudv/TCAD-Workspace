@@ -176,6 +176,19 @@ class R06ProjectionTests(unittest.TestCase):
         self.assertEqual(result["counts"]["Z"]["solved"], 1)
         self.assertEqual(result["counts"]["Z"]["accepted"], 0)
 
+        record["status"] = "awaiting_validation"
+        reuse_path.write_text(json.dumps(record), encoding="utf-8")
+        result = self.project(manifests, runtime=runtime)
+        projected = next(item for item in result["cases"] if item["case_id"] == row["case_id"])
+        self.assertEqual(result["counts"]["Z"]["solved"], 0)
+        self.assertEqual(result["counts"]["Z"]["accepted"], 0)
+        self.assertEqual(result["counts"]["Z"]["archived"], 0)
+        self.assertEqual(projected["state"], "pending")
+        self.assertEqual(projected["attempts"], 0)
+        self.assertFalse(projected["statistics_eligible"])
+
+        record["status"] = "validated"
+        reuse_path.write_text(json.dumps(record), encoding="utf-8")
         record["run_kind"] = "short_prefix"
         reuse_path.write_text(json.dumps(record), encoding="utf-8")
         result = self.project(manifests, runtime=runtime)
