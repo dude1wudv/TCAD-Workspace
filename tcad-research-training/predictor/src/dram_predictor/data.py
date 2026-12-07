@@ -377,6 +377,9 @@ class Snapshot:
                     raise DataError(f"Condition lacks {key}")
                 if transport_only and (not isinstance(condition[key], str) or not condition[key].strip()):
                     raise DataError(f"Condition requires a nonempty string {key}")
+            group = condition.get("crn_group_id")
+            if group is not None and (not isinstance(group, str) or not group.strip()):
+                raise DataError("Condition crn_group_id must be a nonempty string")
             cohort = condition["cohort"]
             if cohort not in (R06_COHORTS if r06 else COHORTS):
                 raise DataError(f"Unknown cohort: {cohort}")
@@ -664,6 +667,10 @@ class View:
     def assert_disjoint(self, other: "View"):
         if self.profiles & other.profiles or self.source_ids & other.source_ids:
             raise LeakageError("Profile/primary provenance crosses fit and validation scopes")
+        mine = {c["crn_group_id"] for c in self.conditions if c.get("crn_group_id") is not None}
+        theirs = {c["crn_group_id"] for c in other.conditions if c.get("crn_group_id") is not None}
+        if mine & theirs:
+            raise LeakageError("A common random numbers group crosses fit and validation scopes")
         mine = {c.get("source_control_id", c["control_id"]) for c in self.controls}
         theirs = {c.get("source_control_id", c["control_id"]) for c in other.controls}
         if mine & theirs:

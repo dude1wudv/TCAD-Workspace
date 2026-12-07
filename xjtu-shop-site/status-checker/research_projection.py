@@ -120,13 +120,15 @@ R06_HISTORICAL_EVIDENCE_CASES = frozenset({
     "r06-t-d0-nominal-shape-a-x30-b1",
     "r06-t-d0-nominal-shape-b-x10-b1",
     "r06-t-d0-nominal-shape-b-x30-b1",
+    "r06-t-d1-short-channel-shape-a-x30-b1",
     "r06-t-d1-short-channel-shape-b-x10-b1",
+    "r06-t-d2-narrow-fin-shape-a-x10-b0",
     "r06-t-d2-narrow-fin-shape-a-x30-b1",
     "r06-t-d2-narrow-fin-shape-b-x10-b1",
     "r06-t-d3-low-acceptor-shape-b-x30-b1",
     "r06-z-d2-narrow-fin-b0",
     "r06-z-d2-narrow-fin-b1",
-})
+} | {f"r06-z-lhs{profile:02d}-development-b{bit}" for profile in range(1, 7) for bit in (0, 1)})
 R06_HISTORICAL_EVIDENCE_PREFIXES = (
     "local_runtime/cloud-benchmark/centos79-guest-20261116/runs/",
     "local_runtime/server-codex/",
@@ -358,7 +360,7 @@ def parse_finite_float(value):
     return number if math.isfinite(number) else reject_json_constant(value)
 
 
-def read_bounded_json(path, limit):
+def read_bounded_json(path, limit, *, sha256=None):
     try:
         with path.open("rb") as handle:
             data = handle.read(limit + 1)
@@ -368,6 +370,8 @@ def read_bounded_json(path, limit):
         raise ValueError("Private acceptance record cannot be read") from None
     if len(data) > limit:
         raise ValueError("Private acceptance record exceeds size limit")
+    if sha256 is not None and hashlib.sha256(data).hexdigest() != sha256.lower():
+        return None
     try:
         return json.loads(
             data.decode("utf-8-sig"),
@@ -420,23 +424,12 @@ def gate_acceptance_verified(case, linked, manifests, plan_path, gate_dir):
         or not isinstance(run_id, str) or run_id not in linked
     ):
         return False
-    manifest = manifests.get(run_id, {})
-    if manifest.get("run_id") != run_id or execution(manifest, {}, False) != "solved":
-        return False
-    inputs = record.get("input_sha256")
-    digest = record.get("results_sha256")
-    if (
-        not isinstance(inputs, dict) or not inputs
-        or any(not isinstance(name, str) or not name or not valid_sha256(value) for name, value in inputs.items())
-        or inputs != manifest.get("input_sha256")
-        or not valid_sha256(digest) or digest != manifest.get("results_sha256")
-    ):
+    if not collected_manifest_matches(manifests.get(run_id, {}), run_id, record):
         return False
     return private_evidence_verified(record.get("evidence"), plan_path, "Private acceptance", identity)
 
 
-def zero_source_reuse_acceptance_verified(case, plan_path, plan_sha256, gate_dir):
-    """Verify a signed zero-deposition reuse without claiming an event run."""
+def zero_source_gate_reference(case, plan_path, plan_sha256, gate_dir):
     identity = case["case_id"]
     record_path = private_evidence_path(
         "{}/case-acceptance/{}.json".format(gate_dir, identity), plan_path,
@@ -444,7 +437,7 @@ def zero_source_reuse_acceptance_verified(case, plan_path, plan_sha256, gate_dir
     try:
         record = read_bounded_json(record_path, ACCEPTANCE_RECORD_MAX_BYTES)
     except FileNotFoundError:
-        return False
+        return None
     except ValueError:
         raise ValueError("Invalid private acceptance record") from None
     if (
@@ -456,39 +449,118 @@ def zero_source_reuse_acceptance_verified(case, plan_path, plan_sha256, gate_dir
         or record.get("formal_statistics_eligible") is not False
         or record.get("training_eligible") is not False
     ):
-        return False
+        return None
     evidence = record.get("evidence")
-    if not private_evidence_verified(evidence, plan_path, "Private acceptance", identity):
-        return False
-    receipt_reference = next((item for item in evidence if item.get("kind") == "zero_source_reuse"), None)
-    if receipt_reference is None:
-        return False
-    receipt_path = private_evidence_path(receipt_reference["path"], plan_path, workspace_relative=True)
-    receipt = read_bounded_json(receipt_path, ACCEPTANCE_RECORD_MAX_BYTES)
-    rows = receipt.get("cases") if isinstance(receipt, dict) else None
-    if not isinstance(rows, list) or len(rows) != 1:
+    if (isinstance(evidence, list) and len(evidence) == 1 and isinstance(evidence[0], dict)
+            and evidence[0].get("kind") == "zero_source_reuse"):
+        return evidence[0]
+    return None
+
+
+def month_one_reuses(snapshot, plan_sha256, public_cases):
+    """Locate verified month-one receipts through the private case reconciliation."""
+    rows = snapshot.get("cases")
+    if (snapshot.get("schema") != "tcad-r06-case-waits-v1"
+            or snapshot.get("manifest_sha256") != plan_sha256 or not isinstance(rows, list)):
+        return {}
+    references, seen = {}, set()
+    for row in rows:
+        identity = row.get("case_id") if isinstance(row, dict) else None
+        if not isinstance(identity, str) or identity not in public_cases:
+            continue
+        if identity in seen:
+            return {}
+        seen.add(identity)
+        reuse = row.get("zero_reuse")
+        if (row.get("status") == "zero_source_reused" and isinstance(reuse, dict)
+                and reuse.get("source") == "month_one" and isinstance(reuse.get("run_id"), str)):
+            references[identity] = reuse
+    return references
+
+
+def read_pinned_evidence(reference, plan_path):
+    if not isinstance(reference, dict) or not valid_sha256(reference.get("sha256")):
+        return {}
+    raw_path = reference.get("path")
+    if not isinstance(raw_path, str) or not raw_path:
+        return {}
+    path = private_evidence_path(raw_path, plan_path, workspace_relative=True)
+    limit = (
+        R06_HISTORICAL_EVIDENCE_MAX_BYTES
+        if raw_path.startswith(R06_HISTORICAL_EVIDENCE_PREFIXES)
+        else ACCEPTANCE_EVIDENCE_MAX_BYTES
+    )
+    try:
+        value = read_bounded_json(path, limit, sha256=reference["sha256"])
+    except FileNotFoundError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def zero_source_reuse_acceptance_verified(case, reference, plan_path, plan_sha256, manifests,
+                                         public_p0_runs, *, month_one_run=None):
+    """Verify the receipt and its original collected zero and transport evidence."""
+    receipt = read_pinned_evidence(reference, plan_path)
+    rows = receipt.get("cases")
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
         return False
     row = rows[0]
-    label = row.get("label", {})
-    return (
-        receipt.get("schema") == "tcad-r06-deferred-zero-reuse-v1"
-        and receipt.get("manifest_sha256") == plan_sha256
-        and receipt.get("block") == case.get("block") == "S"
-        and receipt.get("condition", {}).get("profile_id") == case.get("profile_id") == "LHS02-development"
-        and receipt.get("condition", {}).get("radiation_id") == case.get("radiation_id")
-        and label.get("case_id") == identity and label.get("accepted") is True
+    label = row.get("label")
+    run_id = receipt.get("zero_run_id")
+    schema = receipt.get("schema")
+    if not (
+        (schema == "tcad-r06-deferred-zero-reuse-v1" or month_one_run is not None
+         and schema == "tcad-r06-d2-zero-source-equivalent-labels-v1")
+        and receipt.get("manifest_sha256") == plan_sha256 and receipt.get("block") == case.get("block")
+        and receipt.get("condition") == {key: case.get(key) for key in ("profile_id", "radiation_id")}
+        and isinstance(label, dict) and label.get("case_id") == case["case_id"] and label.get("accepted") is True
         and type(label.get("y")) is int and label["y"] == 0
-        and label.get("stored_bit") == case.get("stored_bit")
+        and type(label.get("stored_bit")) is int and label["stored_bit"] == case.get("stored_bit")
         and row.get("event_run_id") is None and row.get("training_eligible") is False
         and receipt.get("formal_statistics_eligible") is False
         and receipt.get("training_eligible") is False
         and valid_sha256(receipt.get("zero_result_sha256"))
         and valid_sha256(receipt.get("transport_archive_sha256"))
+        and isinstance(run_id, str) and run_id in public_p0_runs
+        and (month_one_run is None or run_id == month_one_run)
+    ):
+        return False
+    native_reference = receipt.get("native_zero")
+    native = read_pinned_evidence(native_reference, plan_path)
+    if not (
+        native.get("schema") == "tcad-r06-hold22-zero-observation-v1"
+        and native.get("run_id") == run_id
+        and native.get("profile_id") == case.get("profile_id") and native.get("stored_bit") == case.get("stored_bit")
+        and native.get("results_sha256") == receipt["zero_result_sha256"]
+        and label.get("acceptance_evidence_sha256") == native_reference["sha256"]
+        and collected_manifest_matches(manifests.get(run_id, {}), run_id, native)
+        and collected_manifest_matches(read_pinned_evidence(native.get("native_manifest"), plan_path), run_id, native)
+    ):
+        return False
+    transport = read_pinned_evidence(receipt.get("transport_operation"), plan_path)
+    return (
+        transport.get("schema") == "dram-see-v4-transport-operation-v2"
+        and transport.get("archive_sha256") == receipt["transport_archive_sha256"]
+        and transport.get("origin") == "native_pipeline" and transport.get("synthetic") is False
+        and transport.get("collection_verified") is True
+        and all(type(transport.get(key)) is int and transport[key] == 0
+                for key in ("remote_exit_code", "operation_task_exit_code"))
     )
 
 
 def valid_sha256(value):
     return isinstance(value, str) and re.fullmatch(r"[0-9a-fA-F]{64}", value) is not None
+
+
+def collected_manifest_matches(manifest, run_id, record):
+    inputs, digest = record.get("input_sha256"), record.get("results_sha256")
+    return (
+        manifest.get("run_id") == run_id and execution(manifest, {}, False) == "solved"
+        and isinstance(inputs, dict) and bool(inputs)
+        and all(isinstance(name, str) and name and valid_sha256(value) for name, value in inputs.items())
+        and inputs == manifest.get("input_sha256")
+        and valid_sha256(digest) and digest == manifest.get("results_sha256")
+    )
 
 
 def private_evidence_verified(evidence, plan_path, label, case_id):
@@ -557,10 +629,6 @@ def z_baseline_reuse_verified(case, manifests, p0_admissions, plan_path, plan_sh
     ):
         return None
 
-    manifest = manifests.get(run_id, {})
-    if manifest.get("run_id") != run_id or execution(manifest, {}, False) != "solved":
-        return None
-
     timing = record.get("timing_contract")
     if not isinstance(timing, dict):
         return None
@@ -580,16 +648,7 @@ def z_baseline_reuse_verified(case, manifests, p0_admissions, plan_path, plan_sh
     ):
         return None
 
-    inputs = record.get("input_sha256")
-    digest = record.get("results_sha256")
-    if (
-        not isinstance(inputs, dict) or not inputs
-        or any(not isinstance(name, str) or not name or not valid_sha256(value)
-               for name, value in inputs.items())
-        or inputs != manifest.get("input_sha256")
-        or not valid_sha256(digest)
-        or digest != manifest.get("results_sha256")
-    ):
+    if not collected_manifest_matches(manifests.get(run_id, {}), run_id, record):
         return None
     if not private_evidence_verified(record.get("evidence"), plan_path, "Private Z reuse", identity):
         return None
@@ -603,6 +662,7 @@ SEALED_BLOCKS = {"HR", "HP"}
 CASE_WAIT_FRESH_SECONDS = 180
 # Fixed public copy from case_waits.py, excluding the sealed holdout messages.
 PUBLIC_CASE_WAITS = {
+    "等待核验基线复用证据。",
     "等待 P1 证据审阅和 P2 放行。",
     "等待该结构两种存储状态的数值资格验收。",
     "等待对应存储状态的匹配零源验收记录。",
@@ -740,6 +800,8 @@ def public_case_wait(row, case):
         return None
     if text in PUBLIC_CASE_WAITS:
         return text
+    if text.startswith("awaiting verified baseline reuse"):
+        return "等待核验基线复用证据。"
 
     wait = row.get("wait")
     code = wait.get("code") if isinstance(wait, dict) else None
@@ -881,17 +943,14 @@ def build_research(plan_path: Path, manifests: dict, observation: dict, progress
     timing_contract = plan.get("timing_contract")
     stats_snapshot = stats_snapshot if isinstance(stats_snapshot, dict) else None
     plan_sha256 = None
-    has_lhs02_responses = any(
-        case.get("block") == "S" and case.get("profile_id") == "LHS02-development"
-        for case in cases
-    )
-    if case_waits or stats_snapshot or has_lhs02_responses or (p0_admissions and isinstance(timing_contract, dict)):
+    if case_waits or stats_snapshot or (p0_admissions and (revision == "r0.6" or isinstance(timing_contract, dict))):
         plan_sha256 = hashlib.sha256(plan_path.read_bytes()).hexdigest()
     if stats_snapshot and str(stats_snapshot.get("plan_sha256")).lower() != plan_sha256:
         stats_snapshot = None
     budget, statistics_snapshot_status = plan_budget(plan, blocks, cases, profiles, radiations, stats_snapshot)
     public_plan_cases = {identity: case for identity, (_, case) in seen.items() if identity not in sealed_ids}
     waits, waits_observed_at = project_case_waits(case_waits or {}, plan_sha256, public_plan_cases, now)
+    month_one = month_one_reuses(case_waits or {}, plan_sha256, public_plan_cases) if revision == "r0.6" else {}
     if p0_admissions and isinstance(timing_contract, dict):
         for identity, (_, case) in seen.items():
             if not is_zero(case):
@@ -992,6 +1051,7 @@ def build_research(plan_path: Path, manifests: dict, observation: dict, progress
                       and type(row.get("slot")) is int and row.get("idle_reason", row.get("reason")) == "slot_probe_isolated"}
     solved_cases = set()
     public_cases = []
+    public_p0_runs = p0_admissions.keys() - private_runs
     for identity, (block, case) in seen.items():
         linked = (set(case_run_ids(case)) | bindings.get(identity, set())) - excluded_runs
         linked = {key for key in linked if (
@@ -1015,13 +1075,25 @@ def build_research(plan_path: Path, manifests: dict, observation: dict, progress
             states.append(attempt_state)
         state = next((value for value in ("solved", "running", "solver_finished", "under_review", "missing_data", "failed") if value in states
                       or value == "running" and identity in running), "pending")
-        reused = (block == "S" and case.get("profile_id") == "LHS02-development"
-                  and plan_sha256 is not None
-                  and zero_source_reuse_acceptance_verified(case, plan_path, plan_sha256, gate_dir))
-        accepted = reused or state == "solved" and (
+        accepted = state == "solved" and (
             gate_acceptance_verified(case, linked, manifests, plan_path, gate_dir)
             or legacy and acceptance_verified(case, linked, manifests, plan_path)
         )
+        reused = False
+        if (not accepted and revision == "r0.6" and block in {"S", "R"}
+                and identity in public_plan_cases and public_p0_runs):
+            reference = zero_source_gate_reference(case, plan_path, plan_sha256, gate_dir)
+            if reference is not None:
+                reused = zero_source_reuse_acceptance_verified(
+                    case, reference, plan_path, plan_sha256, manifests, public_p0_runs,
+                )
+            elif identity in month_one:
+                reuse = month_one[identity]
+                reused = zero_source_reuse_acceptance_verified(
+                    case, reuse.get("evidence"), plan_path, plan_sha256, manifests, public_p0_runs,
+                    month_one_run=reuse["run_id"],
+                )
+        accepted = accepted or reused
         archived = any(is_archived(manifests.get(key, {})) for key in linked)
         if state == "solved":
             solved_cases.add(identity)
@@ -1095,7 +1167,7 @@ def build_research(plan_path: Path, manifests: dict, observation: dict, progress
             "id": identity, "profile_id": profile, "radiation_id": radiation,
             "cohort": cohort if cohort in counts else None,
             "parameters": parameters({**item, **(nested if isinstance(nested, dict) else {})}, plan=True),
-            "planned": len(selected), "solved": sum(case["state"] in {"solved", "accepted"} for case in selected),
+            "planned": len(selected), "solved": sum(case["case_id"] in solved_cases for case in selected),
             "solver_finished": sum(case["state"] == "solver_finished" for case in selected),
             "archived": sum(case["archive_verified"] for case in selected),
             "accepted": sum(case["state"] == "accepted" for case in selected),

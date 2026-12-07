@@ -1,5 +1,5 @@
 """Synthetic r0.6 intake and preparation checks."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from io import StringIO
 from pathlib import Path
@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import Mock
 
 from dram_predictor.cli import main
+from dram_predictor.config import Config
 from dram_predictor.data import DataError, LeakageError, Snapshot, file_hash, read_json, write_json
 from dram_predictor.ingest import build_snapshot
 from dram_predictor.pipeline import aggregate_view, prepare, readiness
@@ -51,6 +52,54 @@ class R06SnapshotTests(unittest.TestCase):
         for name, rows in (("conditions.jsonl", self.conditions), ("primaries.jsonl", self.primaries),
                            ("responses.jsonl", self.responses), ("controls.jsonl", self.controls)):
             rewrite_table(self.manifest_path, name, rows)
+
+    def test_continuous_audit_preserves_paired_masks_and_frozen_source_groups(self):
+        conditions = {row["condition_id"]: row for row in self.conditions}
+        primaries = {row["primary_id"]: row for row in self.primaries}
+        for row in self.responses:
+            primary = primaries[row["primary_id"]]
+            condition = conditions[primary["condition_id"]]
+            features = condition["features"]
+            generated = primary["source_features"]["generated_charge_fC"]
+            row.update(matched_control_id=f"{condition['profile_id']}:control:1", baseline_margin_V=.03)
+            row["labels"]["margin_V"] = .03 - .02 * generated / features["capacitance_fF"]
+        self.responses[0]["masks"]["margin_V"] = False
+        self.responses[1].pop("matched_control_id")
+        self.save()
+        frozen, output, config_path = self.root / "prepared", self.root / "audit.json", self.root / "config.json"
+        write_json(config_path, Config(mode="plain", r_hidden=(4,), max_epochs=1, patience=1).to_dict())
+        command = ["evaluate-responses", str(self.manifest_path), "--prepared", str(frozen),
+                   "--config", str(config_path), "--out", str(output)]
+        with redirect_stdout(StringIO()):
+            self.assertEqual(main(["prepare", str(self.manifest_path), "--out", str(frozen)]), 0)
+            self.assertEqual(main(command), 0)
+        report = read_json(output)
+        self.assertFalse(report["sealed_labels_read"])
+        self.assertEqual(report["split_hash"], read_json(frozen / "splits.json")["split_hash"])
+        self.assertEqual(len(report["source_groups"]), 3)
+        self.assertEqual(report["response_rows"], 9)
+        self.assertEqual(report["matched_zero_control_count"], 3)
+        direct, paired = report["targets"][-2:]
+        self.assertEqual(direct["n"], 8)
+        self.assertEqual(paired["n"], 7)
+        self.assertEqual(set(paired["by_state"]), {"1"})
+        self.assertAlmostEqual(paired["scores"]["charge_over_capacitance"]["mae_mV"], 0.)
+        original_hash = file_hash(output)
+        with redirect_stderr(StringIO()):
+            self.assertEqual(main(command), 2)
+        self.assertEqual(file_hash(output), original_hash)
+
+        row = self.responses[-1]
+        row["matched_control_id"] = row["matched_control_id"].removesuffix("1") + "0"
+        self.save()
+        second_split = self.root / "prepared-wrong-control"
+        with redirect_stdout(StringIO()):
+            self.assertEqual(main(["prepare", str(self.manifest_path), "--out", str(second_split)]), 0)
+        message = StringIO()
+        with redirect_stderr(message):
+            self.assertEqual(main([*command[:2], "--prepared", str(second_split),
+                                   "--config", str(config_path), "--out", str(self.root / "wrong.json")]), 2)
+        self.assertIn("Invalid matched control", message.getvalue())
 
     def test_cli_ingest_prepare_retains_b1_only_and_closes_holdout_labels(self):
         for profile, radiation, cohort, length, energy in [

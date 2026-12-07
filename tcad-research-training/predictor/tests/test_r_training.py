@@ -84,6 +84,30 @@ class ResponseTrainingTests(unittest.TestCase):
         self.assert_same_model(reference, actual)
         self.assertEqual(reference.metadata, actual.metadata)
 
+    def test_standardized_plain_outputs_use_fit_labels_and_reload_in_native_units(self):
+        config = replace(self.config, mode="plain", standardize_plain_r=True)
+        artifact = fit_r(self.outer.train, config, record_history=True)
+        validation = response_samples(self.outer.validation)
+        poisoned = self.poison_scope(self.snapshot, self.outer.validation)
+        repeated = fit_r(poisoned.view(self.outer.train.condition_ids), config, record_history=True)
+        self.assertEqual(artifact.metadata["output_transform"], repeated.metadata["output_transform"])
+        self.assertEqual(artifact.predict_samples(validation), repeated.predict_samples(validation))
+        self.assertEqual(len(artifact.metadata["history"]), artifact.metadata["selected_epochs"])
+        self.assertIn("stop_mae", artifact.metadata["epoch_selection_history"][0])
+        with torch.no_grad():
+            inputs = artifact._inputs(validation)
+            raw = artifact.model(**{key: value for key, value in inputs.items() if key != "states"},
+                                 time_ns=torch.tensor(self.snapshot.times))
+            transform = artifact.metadata["output_transform"]["delta_voltage_V"]
+            centers = torch.tensor(transform["center_by_state"])[inputs["states"], None]
+            physical = centers + transform["scale"] * raw["delta_voltage_V"]
+            torch.testing.assert_close(torch.tensor([row["delta_voltage_V"] for row in
+                                                    artifact.predict_samples(validation)]), physical)
+        artifact_path = self.root / "standardized-plain"
+        artifact.save(artifact_path)
+        self.assertEqual(RArtifact.load(artifact_path).predict_samples(validation),
+                         artifact.predict_samples(validation))
+
     def test_full_fit_refits_only_scope_and_external_poison_cannot_change_weights(self):
         reference = fit_r(self.outer.train, self.config)
         poisoned = self.poison_scope(self.snapshot, self.outer.validation)

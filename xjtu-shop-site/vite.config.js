@@ -9,7 +9,8 @@ export default defineConfig({
         workflow: resolve(__dirname, 'workflow/index.html'),
         docs: resolve(__dirname, 'docs/index.html'),
         status: resolve(__dirname, 'status.html'),
-        portal: resolve(__dirname, 'portal.html')
+        portal: resolve(__dirname, 'portal.html'),
+        desk: resolve(__dirname, 'desk/index.html')
       }
     }
   }

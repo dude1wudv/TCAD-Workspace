@@ -1,38 +1,44 @@
 redir /desk /desk/ 308
+
 route /desk/* {
-    header Cache-Control "private, no-store"
-    header X-Robots-Tag "noindex, nofollow"
-    basic_auth {
-        import /etc/caddy/dram-desk/users
-    }
     uri strip_prefix /desk
-    @catalog {
-        method GET HEAD
-        path /api/v1/catalog
-    }
-    handle @catalog {
+
+    @codex_disabled path /api/v1/codex /api/v1/codex/* /api/v1/chat /api/v1/chat/*
+    handle @codex_disabled {
         header Content-Type application/json
-        respond `{"version":1,"mode":"archive_preview","archive_ids":["WHR-01"],"datasets":[],"models":[],"prediction_enabled":false}` 200
+        respond `{"version":1,"status":"codex_disabled","message":"Codex natural language endpoint is not publicly enabled."}` 403
     }
-    @prediction {
-        method POST
-        path /api/v1/predict-r /api/v1/predict-f
+
+    @archive_api path_regexp desk_archive ^/api/v1/(archives/WHR-01(/(protocol|waveform))?)$
+    handle @archive_api {
+        route {
+            @archive_read method GET HEAD
+            handle @archive_read {
+                rewrite * /{re.desk_archive.1}.json
+                root * /srv/dram-see-desk/api-v1
+                header Content-Type application/json
+                file_server
+            }
+            header Allow "GET, HEAD"
+            header Content-Type application/json
+            respond `{"version":1,"status":"method_not_allowed"}` 405
+        }
     }
-    handle @prediction {
-        header Content-Type application/json
-        respond `{"version":1,"status":"model_pending","placeholder":true,"prediction":null,"unit":null}` 503
+
+    @predictor_api path /api/v1/catalog /api/v1/predict-r /api/v1/predict-f
+    handle @predictor_api {
+        reverse_proxy 127.0.0.1:8765 {
+            header_up X-Desk-Client-IP {remote_host}
+        }
     }
-    @prediction_method path /api/v1/predict-r /api/v1/predict-f
-    handle @prediction_method {
-        header Allow POST
-        respond 405
-    }
+
     @unknown_api path /api /api/*
     handle @unknown_api {
         respond 404
     }
+
     handle {
-        root * /srv/dram-see-desk/current
+        root * /srv/xjtu-shop-site/dist/desk
         file_server
     }
 }

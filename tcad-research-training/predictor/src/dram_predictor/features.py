@@ -117,7 +117,7 @@ class Encoder:
         self.low, self.high = np.nanmin(a, axis=0), np.nanmax(a, axis=0)
         return self
 
-    def transform(self, rows):
+    def transform(self, rows, *, allow_unseen_categories=False):
         if self.mean is None:
             raise DataError("Encoder is not fitted")
         a = self._matrix(rows)
@@ -130,6 +130,8 @@ class Encoder:
             for i, row in enumerate(rows):
                 value = str(row[key])
                 if value not in values:
+                    if allow_unseen_categories:
+                        continue
                     raise DataError(f"Unsupported categorical value: {key}={value}")
                 encoded[i, values.index(value)] = 1.
             parts.append(encoded)

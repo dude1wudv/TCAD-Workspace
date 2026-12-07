@@ -149,7 +149,7 @@ class RArtifact:
         # Plain ablation ignores these two API placeholders; they are not fitted physics.
         physics = (self.mechanism.predict(self.device_encoder.transform(device_rows))
                    if self.mechanism else {"tau_ns": np.ones(len(rows)), "gain": np.zeros(len(rows))})
-        return {
+        inputs = {
             "x": torch.from_numpy(self.encoder.transform(rows)),
             "x_off": torch.from_numpy(self.encoder.transform([source_off_record(r) for r in rows])),
             "capacitance_fF": torch.tensor([s["condition"]["features"]["capacitance_fF"] for s in samples]),
@@ -159,6 +159,22 @@ class RArtifact:
             "source_duration_ns": torch.tensor(
                 [s["primary"]["source_features"]["source_duration_ns"] for s in samples]),
         }
+        if self.metadata.get("output_transform"):
+            inputs["states"] = torch.tensor([s["state"] for s in samples], dtype=torch.long)
+        return inputs
+
+    def _forward(self, inputs):
+        values = dict(inputs)
+        states = values.pop("states", None)
+        out = self.model(**values, time_ns=torch.tensor(self.metadata["sample_times_ns"]))
+        for head, transform in self.metadata.get("output_transform", {}).items():
+            center = out[head].new_tensor(transform["center_by_state"])[states]
+            if out[head].ndim == 2:
+                center = center[:, None]
+            out[head] = center + transform["scale"] * out[head]
+        if "delta_voltage_V" in self.metadata.get("output_transform", {}):
+            out["capacitor_charge_fC"] = out["delta_voltage_V"] * values["capacitance_fF"][:, None]
+        return out
 
     def predict_samples(self, samples, batch_size=1024):
         """Metadata-only inference. Unsupervised auxiliary heads are returned as null."""
@@ -170,7 +186,7 @@ class RArtifact:
             rows = self._records(part)
             inputs = self._inputs(part, rows=rows)
             with torch.no_grad():
-                out = self.model(**inputs, time_ns=torch.tensor(self.metadata["sample_times_ns"]))
+                out = self._forward(inputs)
             support = self.encoder.outside_support(rows)
             trained = self.metadata["trained_heads"]
             for i, sample in enumerate(part):
@@ -262,24 +278,30 @@ class RArtifact:
                    cfg, value["metadata"])
 
 
-def _loss(model, inputs, labels, masks, indices, artifact):
+def _loss(inputs, labels, masks, indices, artifact):
     cfg, meta = artifact.config, artifact.metadata
-    prediction = model(**{k: v[indices] for k, v in inputs.items()},
-                       time_ns=torch.tensor(meta["sample_times_ns"]))
+    prediction = artifact._forward({k: v[indices] for k, v in inputs.items()})
     loss = prediction["delta_voltage_V"].sum() * 0.
     for head in meta["trained_heads"]:
         if head == "upset":
             loss = loss + masked_bce(prediction["upset_logit"], labels[head][indices], masks[head][indices])
         else:
+            scale = meta.get("output_transform", {}).get(head, {}).get("scale", meta["scales"][head])
             loss = loss + masked_huber(prediction[head], labels[head][indices],
-                                      masks[head][indices], scale=meta["scales"][head])
+                                      masks[head][indices], scale=scale)
     if cfg.mode == "hybrid" and cfg.residual_penalty:
         coef = prediction["residual_coefficients"] / meta["charge_regularizer_scale_fC"]
         loss = loss + cfg.residual_penalty * (coef.square().mean() + coef.diff(dim=1).square().mean())
     return loss
 
 
-def fit_r_core(view: View, config: Config, *, stop_view=None, epochs=None) -> RArtifact:
+def _continuous_mae(artifact, inputs, labels, masks):
+    prediction = artifact._forward(inputs)
+    return {head: float((prediction[head][masks[head]] - labels[head][masks[head]]).abs().mean())
+            for head in artifact.metadata["scales"] if masks[head].any()}
+
+
+def fit_r_core(view: View, config: Config, *, stop_view=None, epochs=None, record_history=False) -> RArtifact:
     if epochs is not None and (isinstance(epochs, bool) or not isinstance(epochs, int) or epochs < 1):
         raise DataError("Explicit R epochs must be a positive integer")
     if stop_view is not None:
@@ -331,6 +353,21 @@ def fit_r_core(view: View, config: Config, *, stop_view=None, epochs=None) -> RA
         metadata.update(simulation_revision=view.snapshot.simulation_revision, upset_states=upset_states,
                         batch_unit="global source_primary_id with all observed responses",
                         **{field: view.snapshot.manifest[field] for field in SOURCE_TIMING_FIELDS})
+    if config.mode == "plain" and config.standardize_plain_r:
+        states = torch.tensor([sample["state"] for sample in samples])
+        metadata["output_transform"] = {}
+        for head in scales:
+            state_index = states[:, None].expand_as(labels[head]) if labels[head].ndim == 2 else states
+            valid = masks[head]
+            pool_center = torch.quantile(labels[head][valid], .5)
+            state_labels = [labels[head][valid & (state_index == state)] for state in (0, 1)]
+            centers = torch.stack([torch.quantile(values, .5) if len(values) else pool_center
+                                   for values in state_labels])
+            residual = labels[head][valid] - centers[state_index[valid]]
+            scale = float(torch.sqrt(residual.square().mean()))
+            metadata["output_transform"][head] = {
+                "center_by_state": centers.tolist(), "scale": max(scale, 1e-8),
+            }
     model = ResponseNet(encoder.width, config.r_hidden, config.residual_bins,
                         config.mode, window_ns=max(view.snapshot.times))
     artifact = RArtifact(model, encoder, device_encoder, mechanism, config, metadata)
@@ -349,22 +386,30 @@ def fit_r_core(view: View, config: Config, *, stop_view=None, epochs=None) -> RA
     rng = np.random.default_rng(config.seed)
     max_epochs = epochs if epochs is not None else config.max_epochs
     best, best_epoch, stale, best_weights = float("inf"), max_epochs, 0, None
+    history = []
     for epoch in range(1, max_epochs + 1):
         model.train()
         for indices in primary_batches(samples, config.r_batch_groups, rng):
             if not any(masks[h][indices].any() for h in trained):
                 continue
             optimizer.zero_grad(set_to_none=True)
-            loss = _loss(model, inputs, labels, masks, indices, artifact)
+            loss = _loss(inputs, labels, masks, indices, artifact)
             if not torch.isfinite(loss):
                 raise DataError("Nonfinite R objective; no checkpoint published")
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 10.)
             optimizer.step()
+        if record_history:
+            model.eval()
+            with torch.no_grad():
+                entry = {"epoch": epoch, "fit_mae": _continuous_mae(artifact, inputs, labels, masks)}
+                if stop is not None:
+                    entry["stop_mae"] = _continuous_mae(artifact, *stop[:3])
+                history.append(entry)
         if stop is not None and epochs is None:
             model.eval()
             with torch.no_grad():
-                score = float(_loss(model, *stop, artifact))
+                score = float(_loss(*stop, artifact))
             if np.isfinite(score) and score < best - 1e-8:
                 best, best_epoch, stale = score, epoch, 0
                 best_weights = copy.deepcopy(model.state_dict())
@@ -380,6 +425,8 @@ def fit_r_core(view: View, config: Config, *, stop_view=None, epochs=None) -> RA
         "fit": view.footprint(), "stop": stop_view.footprint() if stop_view else None,
         "best_objective": best if np.isfinite(best) else None,
     }
+    if record_history:
+        metadata["history"] = history
     return artifact
 
 
@@ -406,12 +453,13 @@ def _temperature_from_stop(model, view):
             "limitation": "development calibration; small counts do not establish population accuracy"}
 
 
-def fit_r(view: View, config: Config, *, cache_dir=None) -> RArtifact:
+def fit_r(view: View, config: Config, *, cache_dir=None, record_history=False) -> RArtifact:
     """Select epochs inside this scope, then refit all of this scope."""
     implementation = {p.name: file_hash(p) for p in Path(__file__).parent.glob("*.py")}
     r_config = {k: v for k, v in config.to_dict().items() if not k.startswith("f_")}
     key = digest({"format": 1, "implementation": implementation,
-                  "scope": view.fingerprint(), "R_config": r_config})
+                  "scope": view.fingerprint(), "R_config": r_config,
+                  **({"record_history": True} if record_history else {})})
     cache = Path(cache_dir) / ("R_" + key) if cache_dir else None
     if cache and (cache / "artifact.json").exists():
         artifact = RArtifact.load(cache)
@@ -419,13 +467,14 @@ def fit_r(view: View, config: Config, *, cache_dir=None) -> RArtifact:
             raise DataError("R cache key mismatch")
         return artifact
     split = stopping_split(view, config.split_seed, config.stopping_fraction)
-    selection, calibration, epochs = None, None, config.max_epochs
+    selection, selection_history, calibration, epochs = None, None, None, config.max_epochs
     if split and config.mode != "mechanism_only":
         core, stop = split
         try:
-            selected = fit_r_core(core, config, stop_view=stop)
+            selected = fit_r_core(core, config, stop_view=stop, record_history=record_history)
             epochs = selected.metadata["selected_epochs"]
             selection = selected.metadata["stopping"]
+            selection_history = selected.metadata.get("history")
             if "upset" in selected.metadata["trained_heads"]:
                 calibration = _temperature_from_stop(selected, stop)
         except DataError as exc:
@@ -433,8 +482,10 @@ def fit_r(view: View, config: Config, *, cache_dir=None) -> RArtifact:
                          "stop_not_used_for_fit": stop.footprint()}
     else:
         selection = {"status": "fixed_epochs_fallback", "reason": "too few independent groups or analytic mode"}
-    artifact = fit_r_core(view, config, epochs=epochs)
+    artifact = fit_r_core(view, config, epochs=epochs, record_history=record_history)
     artifact.metadata.update(cache_key=key, epoch_selection=selection)
+    if selection_history is not None:
+        artifact.metadata["epoch_selection_history"] = selection_history
     if calibration and "upset" in artifact.metadata["trained_heads"]:
         # The stopping model has changed during all-scope refitting. Its fitted
         # temperature is useful audit evidence, NOT calibration of this artifact.

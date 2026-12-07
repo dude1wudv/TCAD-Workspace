@@ -1,6 +1,4 @@
 import { escapeHtml } from '../shared/site-shell.js';
-import { bindSlidingPill } from '../shared/sliding-pill.js';
-import { icon } from '../shared/icons.js';
 
 const MODE_META = {
   normal: {
@@ -24,10 +22,10 @@ function toneStroke(tone) {
   return (
     {
       primary: 'var(--primary)',
-      teal: 'var(--teal)',
+      teal: 'var(--secondary)',
       good: 'var(--good)',
       warn: 'var(--warn)',
-      violet: 'var(--violet)'
+      violet: 'var(--primary)'
     }[tone] || 'var(--primary)'
   );
 }
@@ -36,10 +34,10 @@ function toneFill(tone) {
   return (
     {
       primary: 'var(--primary-container)',
-      teal: 'var(--teal-bg)',
+      teal: 'var(--secondary-container)',
       good: 'var(--good-bg)',
       warn: 'var(--warn-bg)',
-      violet: 'var(--violet-bg)'
+      violet: 'var(--primary-container)'
     }[tone] || 'var(--primary-container)'
   );
 }
@@ -52,12 +50,12 @@ function renderNodeRect({ id, x, y, w, h, node, active, highlighted, extraSvg = 
     .join(' ');
   return `
     <g class="${classes}" data-flow-node="${id}" tabindex="0" role="button" aria-pressed="${String(active)}" aria-label="${escapeHtml(node.label)}">
-      <rect class="wf-node-card" x="${x}" y="${y}" width="${w}" height="${h}" rx="16" stroke="${stroke}" />
-      <rect x="${x + 12}" y="${y + 12}" width="34" height="20" rx="10" fill="${badgeBg}" />
-      <text class="wf-node-step" x="${x + 29}" y="${y + 26}" text-anchor="middle" fill="${stroke}">${escapeHtml(node.step)}</text>
-      <text class="wf-node-kicker" x="${x + 54}" y="${y + 25}" fill="${stroke}">${escapeHtml(node.kicker)}</text>
-      <text class="wf-node-title" x="${x + 14}" y="${y + 58}">${escapeHtml(node.label)}</text>
-      <text class="wf-node-sub" x="${x + 14}" y="${y + 80}">${escapeHtml(node.sub)}</text>
+      <rect class="wf-node-card" x="${x}" y="${y}" width="${w}" height="${h}" rx="10" stroke="${active ? stroke : 'var(--outline-strong)'}" />
+      <rect x="${x + 12}" y="${y + 12}" width="32" height="19" rx="5" fill="${badgeBg}" />
+      <text class="wf-node-step" x="${x + 28}" y="${y + 25}" text-anchor="middle" fill="${stroke}">${escapeHtml(node.step)}</text>
+      <text class="wf-node-kicker" x="${x + 52}" y="${y + 25}" fill="${stroke}">${escapeHtml(node.kicker)}</text>
+      <text class="wf-node-title" x="${x + 14}" y="${y + 56}">${escapeHtml(node.label)}</text>
+      <text class="wf-node-sub" x="${x + 14}" y="${y + 78}">${escapeHtml(node.sub)}</text>
       ${extraSvg}
     </g>
   `;
@@ -84,56 +82,53 @@ export function mountAutomationFlow(root, section, state, onChange) {
   };
 
   const vmExtra = `
-    <rect x="788" y="150" width="66" height="22" rx="11" fill="var(--surface-container)" stroke="var(--outline)" />
-    <text class="wf-mini-chip" x="821" y="165" text-anchor="middle">RESERVED</text>
-    <text class="wf-mini-arrow" x="862" y="165" text-anchor="middle">→</text>
-    <rect x="870" y="150" width="58" height="22" rx="11" fill="var(--teal-bg)" stroke="var(--teal)" />
-    <text class="wf-mini-chip is-teal" x="899" y="165" text-anchor="middle">ACTIVE</text>
-    <text class="wf-mini-arrow" x="936" y="165" text-anchor="middle">→</text>
-    <rect x="944" y="150" width="70" height="22" rx="11" fill="var(--good-bg)" stroke="var(--good)" />
-    <text class="wf-mini-chip is-good" x="979" y="165" text-anchor="middle">COLLECTED</text>
+    <rect x="788" y="150" width="66" height="21" rx="5" fill="var(--surface-container)" stroke="var(--outline)" />
+    <text class="wf-mini-chip" x="821" y="164" text-anchor="middle">RESERVED</text>
+    <text class="wf-mini-arrow" x="862" y="164" text-anchor="middle">→</text>
+    <rect x="870" y="150" width="58" height="21" rx="5" fill="var(--secondary-container)" stroke="var(--secondary)" />
+    <text class="wf-mini-chip is-teal" x="899" y="164" text-anchor="middle">ACTIVE</text>
+    <text class="wf-mini-arrow" x="936" y="164" text-anchor="middle">→</text>
+    <rect x="944" y="150" width="70" height="21" rx="5" fill="var(--good-bg)" stroke="var(--good)" />
+    <text class="wf-mini-chip is-good" x="979" y="164" text-anchor="middle">COLLECTED</text>
     <g transform="translate(788, 186)">
       ${Array.from({ length: 16 }, (_, i) => {
         const col = i % 16;
-        const fill = i < 12 ? 'var(--teal)' : i < 14 ? 'var(--primary)' : 'var(--outline-strong)';
-        return `<rect x="${col * 14}" y="0" width="10" height="10" rx="3" fill="${fill}" opacity="${i < 14 ? '0.88' : '0.45'}" />`;
+        const fill = i < 12 ? 'var(--secondary)' : i < 14 ? 'var(--primary)' : 'var(--outline-strong)';
+        return `<rect x="${col * 14}" y="0" width="10" height="9" rx="2" fill="${fill}" opacity="${i < 14 ? '0.88' : '0.45'}" />`;
       }).join('')}
-      <text class="wf-node-sub" x="0" y="26">TCAD / Geant4 · CPU Affinity</text>
+      <text class="wf-node-sub" x="0" y="25">TCAD / Geant4 · CPU Affinity</text>
     </g>
   `;
 
   const statusExtra = `
-    <rect x="786" y="406" width="128" height="24" rx="12" fill="var(--violet-bg)" stroke="var(--violet)" />
-    <text class="wf-mini-chip is-violet" x="850" y="421.5" text-anchor="middle">PUBLIC_REDACTION</text>
-    <rect x="920" y="406" width="96" height="24" rx="12" fill="var(--surface-container)" stroke="var(--outline)" />
-    <text class="wf-mini-chip" x="968" y="421.5" text-anchor="middle">RUN-id · ANON</text>
+    <rect x="786" y="406" width="128" height="23" rx="5" fill="var(--primary-container)" stroke="var(--primary)" />
+    <text class="wf-mini-chip is-primary" x="850" y="421" text-anchor="middle">PUBLIC_REDACTION</text>
+    <rect x="920" y="406" width="96" height="23" rx="5" fill="var(--surface-container)" stroke="var(--outline)" />
+    <text class="wf-mini-chip" x="968" y="421" text-anchor="middle">RUN-id · ANON</text>
   `;
 
   const recoveryBadgeActive = mode === 'recovery';
 
   root.innerHTML = `
-    <md-outlined-card class="wf-diagram-card">
+    <div class="wf-diagram-sheet">
       <div class="wf-diagram-head">
-        <div class="wf-diagram-title-block">
-          <div class="pill-track wf-mode-track" id="wfFlowModeTrack" role="tablist" aria-label="${escapeHtml(section.title)}">
-            <span class="pill-thumb" aria-hidden="true"></span>
-            ${section.modes
-              .map(
-                m => `
-              <button
-                type="button"
-                role="tab"
-                class="pill-tab ${m.id === mode ? 'is-active' : ''}"
-                aria-selected="${String(m.id === mode)}"
-                data-pill-value="${m.id}">
-                ${escapeHtml(m.label)}
-              </button>
-            `
-              )
-              .join('')}
-          </div>
-          <p class="wf-diagram-hint">${escapeHtml(section.diagramHint)}</p>
+        <div class="ed-tabs wf-mode-tabs" id="wfFlowModeTrack" role="tablist" aria-label="${escapeHtml(section.title)}">
+          ${section.modes
+            .map(
+              m => `
+            <button
+              type="button"
+              role="tab"
+              class="ed-tab ${m.id === mode ? 'is-active' : ''}"
+              aria-selected="${String(m.id === mode)}"
+              data-pill-value="${m.id}">
+              ${escapeHtml(m.label)}
+            </button>
+          `
+            )
+            .join('')}
         </div>
+        <p class="wf-diagram-hint">${escapeHtml(section.diagramHint)}</p>
       </div>
 
       <div class="wf-svg-wrap" role="region" aria-label="${escapeHtml(section.title)}">
@@ -146,7 +141,7 @@ export function mountAutomationFlow(root, section, state, onChange) {
               <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--warn)" />
             </marker>
             <marker id="wfArrowViolet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--violet)" />
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--primary)" />
             </marker>
             <marker id="wfArrowMuted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--outline-strong)" />
@@ -154,16 +149,16 @@ export function mountAutomationFlow(root, section, state, onChange) {
           </defs>
 
           <!-- Swimlanes -->
-          <rect class="wf-lane" x="14" y="16" width="212" height="468" rx="18" />
+          <rect class="wf-lane" x="14" y="16" width="212" height="468" rx="12" />
           <text class="wf-lane-label" x="28" y="38">${escapeHtml(section.swimlanes.local)}</text>
 
-          <rect class="wf-lane" x="242" y="16" width="498" height="468" rx="18" />
+          <rect class="wf-lane" x="242" y="16" width="498" height="468" rx="12" />
           <text class="wf-lane-label" x="256" y="38">${escapeHtml(section.swimlanes.server)}</text>
 
-          <rect class="wf-lane wf-lane-vm" x="756" y="16" width="290" height="238" rx="18" />
+          <rect class="wf-lane wf-lane-vm" x="756" y="16" width="290" height="238" rx="12" />
           <text class="wf-lane-label" x="770" y="38">${escapeHtml(section.swimlanes.vm)}</text>
 
-          <rect class="wf-lane wf-lane-pub" x="756" y="272" width="290" height="212" rx="18" />
+          <rect class="wf-lane wf-lane-pub" x="756" y="272" width="290" height="212" rx="12" />
           <text class="wf-lane-label" x="770" y="294">${escapeHtml(section.swimlanes.pub)}</text>
 
           <!-- Normal handoff edges -->
@@ -184,9 +179,9 @@ export function mountAutomationFlow(root, section, state, onChange) {
           <path class="${edgeClass('e-san-accept', 'sanitize')}" d="M 372 424 L 372 448 L 768 448" marker-end="${markerFor('e-san-accept', 'sanitize')}" />
           <path class="${edgeClass('e-san-local', 'sanitize')}" d="M 120 246 L 120 468 L 768 468" marker-end="${markerFor('e-san-local', 'sanitize')}" />
 
-          <!-- Inline corridor annotation pill -->
+          <!-- Inline corridor annotation -->
           <g class="wf-corridor-pill ${recoveryBadgeActive ? 'is-emphasis' : ''}">
-            <rect x="378" y="206" width="350" height="28" rx="14" />
+            <rect x="378" y="206" width="350" height="28" rx="6" />
             <text x="553" y="224" text-anchor="middle">${escapeHtml(section.edgeLabels.recover)}</text>
           </g>
 
@@ -203,30 +198,32 @@ export function mountAutomationFlow(root, section, state, onChange) {
 
       <div class="wf-inspector">
         <div class="wf-inspector-head">
-          <span class="pill ${selectedNode.tone}">${escapeHtml(selectedNode.step)} · ${escapeHtml(selectedNode.kicker)}</span>
+          <span class="mono wf-tone-${selectedNode.tone}">${escapeHtml(selectedNode.step)} · ${escapeHtml(selectedNode.kicker)}</span>
           <h3>${escapeHtml(selectedNode.label)}</h3>
           <code class="wf-code-pill">${escapeHtml(selectedNode.code)}</code>
         </div>
         <div class="wf-inspector-grid">
           <div class="wf-inspector-col">
-            <span class="wf-inspector-label">${icon('workflow')} ${escapeHtml(state.lang === 'zh' ? '交接职责与运行流程' : 'Handoff & Execution')}</span>
+            <span class="wf-inspector-label mono">${escapeHtml(state.lang === 'zh' ? '交接职责与运行流程' : 'Handoff & Execution')}</span>
             <p>${escapeHtml(selectedNode.handoff)}</p>
           </div>
           <div class="wf-inspector-col">
-            <span class="wf-inspector-label">${icon('shield')} ${escapeHtml(state.lang === 'zh' ? '安全防线与约束' : 'Guardrails & Bounds')}</span>
+            <span class="wf-inspector-label mono">${escapeHtml(state.lang === 'zh' ? '安全防线与约束' : 'Guardrails & Bounds')}</span>
             <p>${escapeHtml(selectedNode.guardrail)}</p>
           </div>
         </div>
       </div>
-    </md-outlined-card>
+    </div>
   `;
 
-  const modeTrack = root.querySelector('#wfFlowModeTrack');
-  bindSlidingPill(modeTrack, nextMode => {
-    if (!MODE_META[nextMode] || nextMode === state.flowMode) return;
-    state.flowMode = nextMode;
-    state.flowNode = MODE_META[nextMode].defaultNode;
-    onChange();
+  root.querySelectorAll('#wfFlowModeTrack [data-pill-value]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextMode = btn.dataset.pillValue;
+      if (!MODE_META[nextMode] || nextMode === state.flowMode) return;
+      state.flowMode = nextMode;
+      state.flowNode = MODE_META[nextMode].defaultNode;
+      onChange();
+    });
   });
 
   root.querySelectorAll('[data-flow-node]').forEach(el => {

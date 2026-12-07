@@ -1,12 +1,3 @@
-import '@material/web/button/filled-button.js';
-import '@material/web/button/filled-tonal-button.js';
-import '@material/web/button/outlined-button.js';
-import '@material/web/button/text-button.js';
-import '@material/web/labs/card/elevated-card.js';
-import '@material/web/labs/card/outlined-card.js';
-import '@material/web/chips/assist-chip.js';
-import '@material/web/ripple/ripple.js';
-
 import './shared/tokens.css';
 import './portal.css';
 
@@ -82,39 +73,43 @@ function applyLiveStatus() {
 
 function renderPortalCard(card, variant, statusSlotMarkup = '') {
   const isResearch = variant === 'research';
+  const artSrc = isResearch ? '/art/hero-monograph.jpg' : '/art/card-autonomy.jpg';
   return `
-    <md-elevated-card class="portal-card portal-card--${variant}">
-      <div class="portal-card-inner">
-        <div class="portal-card-head">
-          <span class="portal-domain-tag ${isResearch ? 'is-primary' : 'is-secondary'}">
-            ${icon(card.icon)}
-            <span class="mono">${escapeHtml(card.domain)}</span>
-          </span>
-          <span class="pill ${isResearch ? 'primary' : 'teal'}">${escapeHtml(card.tag)}</span>
+    <article class="portal-card portal-card--${variant}">
+      <a class="portal-art-link" href="${card.ctaHref}">
+        <div class="portal-art">
+          <img src="${artSrc}" alt="${escapeHtml(card.title)}" width="1200" height="720" loading="eager" />
         </div>
+      </a>
 
-        <div class="portal-card-body">
-          <h2>${escapeHtml(card.title)}</h2>
-          <p>${escapeHtml(card.description)}</p>
-          ${statusSlotMarkup}
-        </div>
+      <div class="portal-card-head">
+        <span class="mono portal-domain">${escapeHtml(card.domain)}</span>
+        <span class="mono portal-tag">${escapeHtml(card.tag)}</span>
+      </div>
 
-        <div class="portal-card-actions">
-          ${isResearch
-            ? `<md-filled-button href="${card.ctaHref}">${escapeHtml(card.ctaLabel)}${icon('arrow', 'slot="icon"')}</md-filled-button>`
-            : `<md-filled-tonal-button href="${card.ctaHref}">${escapeHtml(card.ctaLabel)}${icon('arrow', 'slot="icon"')}</md-filled-tonal-button>`}
-        </div>
-        <div class="portal-quick-links">
-          <span class="quick-links-label">${escapeHtml(card.quickLinksTitle)}</span>
-          <div class="quick-chips-row">
-            ${card.quickLinks.map(link => `
-              <md-assist-chip href="${link.href}" label="${escapeHtml(link.label)}">
-                ${icon(link.icon, 'slot="icon"')}
-              </md-assist-chip>`).join('')}
-          </div>
+      <h2><a href="${card.ctaHref}">${escapeHtml(card.title)}</a></h2>
+      <p class="portal-desc">${escapeHtml(card.description)}</p>
+      ${statusSlotMarkup}
+
+      <div class="portal-card-actions">
+        <a class="btn ${isResearch ? 'btn-primary' : 'btn-secondary'}" href="${card.ctaHref}">
+          <span>${escapeHtml(card.ctaLabel)}</span>
+          ${icon('arrow')}
+        </a>
+      </div>
+
+      <div class="portal-quick-links">
+        <span class="quick-links-label mono">${escapeHtml(card.quickLinksTitle)}</span>
+        <div class="quick-links-list">
+          ${card.quickLinks.map(link => `
+            <a class="quick-link-item" href="${link.href}">
+              <span>${escapeHtml(link.label)}</span>
+              ${icon('arrow')}
+            </a>
+          `).join('')}
         </div>
       </div>
-    </md-elevated-card>
+    </article>
   `;
 }
 
@@ -142,48 +137,52 @@ function render() {
   document.querySelector('#app').innerHTML = `
     ${renderTopbar({ activePage: 'portal', lang: state.lang, theme: state.theme })}
 
-    <main class="shell portal-main">
-      <section class="portal-hero">
-        <p class="eyebrow">${icon('radiation')} ${escapeHtml(c.hero.eyebrow)}</p>
-        <h1 class="portal-hero-title">${escapeHtml(c.hero.headline)}</h1>
-        <p class="formal-title">${escapeHtml(c.hero.formalTitle)}</p>
-        <p class="portal-hero-lead">${escapeHtml(c.hero.lead)}</p>
+    <main class="portal-main">
+      <section class="portal-hero shell">
+        <div class="portal-hero-left">
+          <h1 class="portal-hero-title">${escapeHtml(c.hero.headline)}</h1>
+          <p class="portal-formal-title">${escapeHtml(c.hero.formalTitle)}</p>
+        </div>
+        <div class="portal-hero-right">
+          <p class="portal-hero-lead">${escapeHtml(c.hero.lead)}</p>
+        </div>
       </section>
 
-      <section class="portal-cards-grid" aria-label="${escapeHtml(c.portalsAriaLabel)}">
+      <section class="portal-cards-grid shell" aria-label="${escapeHtml(c.portalsAriaLabel)}">
         ${renderPortalCard(c.portals.research, 'research')}
         ${renderPortalCard(c.portals.status, 'status', statusBadgeSlot)}
       </section>
 
-      <section class="portal-highlights" aria-label="${escapeHtml(c.highlights.title)}">
+      <section class="portal-highlights shell" aria-label="${escapeHtml(c.highlights.title)}">
         <div class="highlights-head">
-          <p class="eyebrow">${escapeHtml(c.highlights.eyebrow)}</p>
+          <span class="mono highlights-kicker">${escapeHtml(c.highlights.eyebrow)}</span>
           <h2>${escapeHtml(c.highlights.title)}</h2>
         </div>
-        <div class="highlights-grid">
+        <div class="highlights-ledger">
           ${c.highlights.items.map(item => `
-            <md-outlined-card class="highlight-card">
-              <div class="highlight-card-inner">
-                <strong class="highlight-num num" data-count-target="${item.target}" data-count-suffix="${escapeHtml(item.suffix)}">${item.target}${escapeHtml(item.suffix)}</strong>
-                <span class="highlight-label">${escapeHtml(item.label)}</span>
-                <p class="highlight-note">${escapeHtml(item.note)}</p>
-              </div>
-            </md-outlined-card>`).join('')}
+            <div class="highlight-cell">
+              <strong class="highlight-num num" data-count-target="${item.target}" data-count-suffix="${escapeHtml(item.suffix)}">${item.target}${escapeHtml(item.suffix)}</strong>
+              <span class="highlight-label">${escapeHtml(item.label)}</span>
+              <p class="highlight-note">${escapeHtml(item.note)}</p>
+            </div>
+          `).join('')}
         </div>
       </section>
 
-      <section class="portal-scope-strip" aria-label="${escapeHtml(c.scope.eyebrow)}">
-        <div class="scope-row">
-          <div class="scope-cell">
-            <span class="scope-label">${escapeHtml(c.scope.milestoneLabel)}</span>
-            <strong>${escapeHtml(c.scope.milestoneText)}</strong>
+      <section class="portal-scope-band" aria-label="${escapeHtml(c.scope.eyebrow)}">
+        <div class="shell portal-scope-inner">
+          <div class="scope-row">
+            <div class="scope-cell">
+              <span class="scope-label mono">${escapeHtml(c.scope.milestoneLabel)}</span>
+              <strong>${escapeHtml(c.scope.milestoneText)}</strong>
+            </div>
+            <div class="scope-cell">
+              <span class="scope-label mono">${escapeHtml(c.scope.pipelineLabel)}</span>
+              <strong>${escapeHtml(c.scope.pipelineText)}</strong>
+            </div>
           </div>
-          <div class="scope-cell">
-            <span class="scope-label">${escapeHtml(c.scope.pipelineLabel)}</span>
-            <strong>${escapeHtml(c.scope.pipelineText)}</strong>
-          </div>
+          <p class="scope-boundary">${escapeHtml(c.scope.boundaryNote)}</p>
         </div>
-        <p class="scope-boundary">${icon('shield')} <span>${escapeHtml(c.scope.boundaryNote)}</span></p>
       </section>
     </main>
 

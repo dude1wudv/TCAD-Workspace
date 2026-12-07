@@ -1,9 +1,3 @@
-import '@material/web/labs/card/elevated-card.js';
-import '@material/web/chips/filter-chip.js';
-import '@material/web/dialog/dialog.js';
-import '@material/web/button/text-button.js';
-import '@material/web/ripple/ripple.js';
-import '@material/web/focus/md-focus-ring.js';
 import { icon } from '../shared/icons.js';
 import { escapeHtml } from '../shared/site-shell.js';
 
@@ -179,14 +173,16 @@ export function mountEvidence(root, lang) {
   root.innerHTML = `
     <div class="evidence-layout">
       <div class="evidence-left">
-        <div class="section-head" style="margin-bottom:14px;">
+        <div class="section-head" style="margin-bottom:16px;">
           <p class="eyebrow">${icon('ledger')} ${escapeHtml(l.eyebrow)}</p>
           <h2>${escapeHtml(l.title)}</h2>
           <p class="lead">${escapeHtml(l.intro)}</p>
         </div>
         <div class="evidence-chips" role="group" aria-label="${escapeHtml(l.selected)}">
           ${l.modes.map((label, index) => `
-            <md-filter-chip data-evidence-mode="${index}" label="${escapeHtml(label)}" ${index === selectedMode ? 'selected' : ''}></md-filter-chip>
+            <button type="button" class="ed-chip ${index === selectedMode ? 'is-active' : ''}" data-evidence-mode="${index}" aria-pressed="${String(index === selectedMode)}">
+              ${escapeHtml(label)}
+            </button>
           `).join('')}
         </div>
         <aside id="evidence-detail" class="evidence-detail" aria-live="polite"></aside>
@@ -194,7 +190,7 @@ export function mountEvidence(root, lang) {
 
       <div class="evidence-card-grid" role="group" aria-label="${escapeHtml(l.hint)}">
         ${items.map((item, index) => `
-          <md-elevated-card class="evidence-card ${item.id === selectedId ? 'is-selected' : ''}" data-evidence-card="${item.id}">
+          <article class="ed-card evidence-card ${item.id === selectedId ? 'is-selected' : ''}" data-evidence-card="${item.id}">
             <div class="evidence-card-top">
               <span class="evidence-icon" aria-hidden="true">${icon(item.iconName)}</span>
               <span class="evidence-index num" aria-hidden="true">0${index + 1}</span>
@@ -207,20 +203,28 @@ export function mountEvidence(root, lang) {
               <span class="evidence-tag">${escapeHtml(item.tag)}</span>
               <span class="evidence-card-arrow" aria-hidden="true">${icon('arrow')}</span>
             </div>
-            <button class="evidence-select" type="button" data-evidence-id="${item.id}" aria-pressed="${item.id === selectedId}" aria-controls="evidence-detail" aria-label="${escapeHtml(item.title)}">
-              <md-ripple></md-ripple>
-            </button>
-          </md-elevated-card>
+            <button class="evidence-select" type="button" data-evidence-id="${item.id}" aria-pressed="${item.id === selectedId}" aria-controls="evidence-detail" aria-label="${escapeHtml(item.title)}"></button>
+          </article>
         `).join('')}
       </div>
     </div>
 
-    <md-dialog quick class="evidence-dialog" aria-label="${escapeHtml(l.document)}">
-      <div slot="headline" id="evidence-dialog-title"></div>
-      <div slot="content" id="evidence-dialog-content"></div>
-      <div slot="actions"><md-text-button id="evidence-dialog-close">${escapeHtml(l.close)}</md-text-button></div>
-    </md-dialog>
+    <dialog class="ed-dialog evidence-dialog" aria-label="${escapeHtml(l.document)}">
+      <div class="ed-dialog-head">
+        <span class="ed-dialog-title" id="evidence-dialog-title"></span>
+        <button type="button" class="icon-btn" id="evidence-dialog-x" aria-label="${escapeHtml(l.close)}">${icon('close')}</button>
+      </div>
+      <div class="ed-dialog-body" id="evidence-dialog-content"></div>
+      <div class="ed-dialog-foot">
+        <button type="button" class="btn btn-secondary btn-sm" id="evidence-dialog-close">${escapeHtml(l.close)}</button>
+      </div>
+    </dialog>
   `;
+
+  const dialog = root.querySelector('dialog.evidence-dialog');
+  const closeDialog = () => {
+    if (dialog?.open) dialog.close();
+  };
 
   function updateDetail(animate = true) {
     const item = items.find(entry => entry.id === selectedId) || items[0];
@@ -231,7 +235,9 @@ export function mountEvidence(root, lang) {
       card.querySelector('button').setAttribute('aria-pressed', String(match));
     });
     root.querySelectorAll('[data-evidence-mode]').forEach(chip => {
-      chip.selected = Number(chip.dataset.evidenceMode) === selectedMode;
+      const match = Number(chip.dataset.evidenceMode) === selectedMode;
+      chip.classList.toggle('is-active', match);
+      chip.setAttribute('aria-pressed', String(match));
     });
 
     const detail = root.querySelector('#evidence-detail');
@@ -252,14 +258,14 @@ export function mountEvidence(root, lang) {
         </div>
       </div>
       <div class="evidence-detail-body">${body}</div>
-      <md-text-button class="evidence-detail-button">${escapeHtml(l.detail)}<span slot="icon">${icon('arrow')}</span></md-text-button>
+      <button type="button" class="btn btn-ghost btn-sm evidence-detail-button">${escapeHtml(l.detail)} ${icon('arrow')}</button>
     `;
 
     if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      detail.animate([{ opacity: 0.4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 220, easing: 'ease-out' });
+      detail.animate([{ opacity: 0.45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 200, easing: 'ease-out' });
     }
 
-    detail.querySelector('md-text-button').addEventListener('click', () => {
+    detail.querySelector('.evidence-detail-button').addEventListener('click', () => {
       root.querySelector('#evidence-dialog-title').textContent = item.title;
       root.querySelector('#evidence-dialog-content').innerHTML = `
         <p class="dialog-lead">${escapeHtml(item.overview.join(' '))}</p>
@@ -269,7 +275,7 @@ export function mountEvidence(root, lang) {
         <ul class="evidence-detail-list">${item.boundaries.map(b => `<li>${escapeHtml(b)}</li>`).join('')}</ul>
         <p class="dialog-scope">${escapeHtml(l.scope)}</p>
       `;
-      root.querySelector('md-dialog').show();
+      if (typeof dialog?.showModal === 'function') dialog.showModal();
     });
   }
 
@@ -287,6 +293,11 @@ export function mountEvidence(root, lang) {
     });
   });
 
-  root.querySelector('#evidence-dialog-close').addEventListener('click', () => root.querySelector('md-dialog').close());
+  root.querySelector('#evidence-dialog-close')?.addEventListener('click', closeDialog);
+  root.querySelector('#evidence-dialog-x')?.addEventListener('click', closeDialog);
+  dialog?.addEventListener('click', event => {
+    if (event.target === dialog) closeDialog();
+  });
+
   updateDetail(false);
 }

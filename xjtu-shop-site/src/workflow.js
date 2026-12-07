@@ -1,16 +1,3 @@
-import '@material/web/button/filled-button.js';
-import '@material/web/button/filled-tonal-button.js';
-import '@material/web/button/outlined-button.js';
-import '@material/web/button/text-button.js';
-import '@material/web/iconbutton/icon-button.js';
-import '@material/web/labs/card/elevated-card.js';
-import '@material/web/labs/card/outlined-card.js';
-import '@material/web/labs/card/filled-card.js';
-import '@material/web/list/list.js';
-import '@material/web/list/list-item.js';
-import '@material/web/dialog/dialog.js';
-import '@material/web/fab/fab.js';
-
 import './shared/tokens.css';
 import './workflow.css';
 
@@ -27,7 +14,6 @@ import {
 } from './shared/site-shell.js';
 import { icon } from './shared/icons.js';
 import { setLang, applyDocumentLang } from './shared/i18n.js';
-import { bindSlidingPill } from './shared/sliding-pill.js';
 import { workflowContent } from './data/workflow-content.js';
 import { mountAutomationFlow } from './components/automation-flow.js';
 
@@ -48,85 +34,79 @@ function renderHero(c) {
   const { hero } = c;
   const totalSlots = hero.spotlight.segments.reduce((acc, s) => acc + s.count, 0) || 396;
   return `
-    <section class="wf-hero-band">
-      <div class="shell wf-hero">
-        <div class="wf-hero-copy">
-          <p class="eyebrow">${icon('workflow')} ${escapeHtml(hero.eyebrow)}</p>
-          <h1 class="wf-display-title">${escapeHtml(hero.title)}</h1>
-          <p class="formal-title">${escapeHtml(hero.formalTitle)}</p>
-          <p class="wf-hero-lead">${escapeHtml(hero.lead)}</p>
-          <div class="wf-hero-actions">
-            <md-filled-button href="#case-chain">${escapeHtml(hero.ctaSteps)}</md-filled-button>
-            <md-filled-tonal-button href="#automation-flow">${escapeHtml(hero.ctaFlow)}</md-filled-tonal-button>
-            <md-outlined-button href="/docs/">${escapeHtml(hero.ctaDocs)}</md-outlined-button>
-            <md-text-button href="https://status.xjtu.shop" target="_blank" rel="noopener">
-              ${escapeHtml(hero.ctaStatus)}
-            </md-text-button>
-          </div>
-          <nav class="wf-jump-bar" aria-label="${escapeHtml(hero.title)}">
-            ${hero.jumpLinks
-              .map(item => `<a class="wf-jump-pill" href="${item.href}">${escapeHtml(item.label)}</a>`)
-              .join('')}
-          </nav>
+    <section class="wf-hero shell">
+      <div class="wf-hero-copy">
+        <span class="mono wf-kicker">${escapeHtml(hero.eyebrow)}</span>
+        <h1 class="wf-display-title">${escapeHtml(hero.title)}</h1>
+        <p class="wf-formal-title">${escapeHtml(hero.formalTitle)}</p>
+        <p class="wf-hero-lead">${escapeHtml(hero.lead)}</p>
+        <div class="wf-hero-actions">
+          <a class="btn btn-primary" href="#case-chain">${escapeHtml(hero.ctaSteps)}</a>
+          <a class="btn btn-secondary" href="#automation-flow">${escapeHtml(hero.ctaFlow)}</a>
+          <a class="text-link" href="/docs/">${escapeHtml(hero.ctaDocs)} ${icon('arrow')}</a>
+          <a class="text-link" href="https://status.xjtu.shop" target="_blank" rel="noopener">${escapeHtml(hero.ctaStatus)} ${icon('external')}</a>
+        </div>
+        <nav class="wf-jump-bar" aria-label="${escapeHtml(hero.title)}">
+          ${hero.jumpLinks
+            .map(item => `<a class="wf-jump-link" href="${item.href}">${escapeHtml(item.label)}</a>`)
+            .join('')}
+        </nav>
+      </div>
+
+      <aside class="wf-specimen-sheet">
+        <div class="wf-specimen-head">
+          <span class="mono wf-specimen-badge">${escapeHtml(hero.spotlight.badge)}</span>
+          <h2>${escapeHtml(hero.spotlight.title)}</h2>
+          <p class="wf-specimen-meta">${escapeHtml(hero.spotlight.meta)}</p>
         </div>
 
-        <md-elevated-card class="wf-spotlight-card">
-          <div class="wf-spotlight-inner">
-            <div class="wf-spotlight-head">
-              <span class="pill teal">${escapeHtml(hero.spotlight.badge)}</span>
-              <h2>${escapeHtml(hero.spotlight.title)}</h2>
-              <p class="wf-spotlight-meta">${escapeHtml(hero.spotlight.meta)}</p>
+        <div class="wf-specimen-rows">
+          ${hero.spotlight.rows
+            .map(
+              row => `
+            <div class="wf-spot-row">
+              <div class="wf-spot-left">
+                <span class="wf-spot-label">${escapeHtml(row.label)}</span>
+                <span class="wf-spot-note">${escapeHtml(row.note)}</span>
+              </div>
+              <strong class="wf-spot-val wf-tone-${row.tone} mono">${escapeHtml(row.value)}</strong>
             </div>
+          `
+            )
+            .join('')}
+        </div>
 
-            <div class="wf-spotlight-rows">
-              ${hero.spotlight.rows
-                .map(
-                  row => `
-                <div class="wf-spot-row">
-                  <div class="wf-spot-left">
-                    <span class="wf-spot-label">${escapeHtml(row.label)}</span>
-                    <span class="wf-spot-note">${escapeHtml(row.note)}</span>
-                  </div>
-                  <span class="pill ${row.tone} num">${escapeHtml(row.value)}</span>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-
-            <div class="wf-slot-meter">
-              <div class="wf-slot-meter-head">
-                <strong>${escapeHtml(hero.spotlight.barTitle)}</strong>
-                <span class="num">396</span>
-              </div>
-              <div class="wf-stacked-bar" role="img" aria-label="${escapeHtml(hero.spotlight.barSummary)}">
-                ${hero.spotlight.segments
-                  .map(
-                    seg => `
-                  <span
-                    class="wf-bar-seg wf-seg-${seg.tone}"
-                    style="width:${((seg.count / totalSlots) * 100).toFixed(2)}%"
-                    title="${escapeHtml(seg.label)}"></span>
-                `
-                  )
-                  .join('')}
-              </div>
-              <div class="wf-seg-legend">
-                ${hero.spotlight.segments
-                  .map(
-                    seg => `
-                  <span class="wf-seg-item">
-                    <i class="wf-dot wf-seg-${seg.tone}" aria-hidden="true"></i>
-                    ${escapeHtml(seg.label)}
-                  </span>
-                `
-                  )
-                  .join('')}
-              </div>
-            </div>
+        <div class="wf-slot-meter">
+          <div class="wf-slot-meter-head">
+            <span>${escapeHtml(hero.spotlight.barTitle)}</span>
+            <strong class="mono">396</strong>
           </div>
-        </md-elevated-card>
-      </div>
+          <div class="wf-stacked-bar" role="img" aria-label="${escapeHtml(hero.spotlight.barSummary)}">
+            ${hero.spotlight.segments
+              .map(
+                seg => `
+              <span
+                class="wf-bar-seg wf-seg-${seg.tone}"
+                style="width:${((seg.count / totalSlots) * 100).toFixed(2)}%"
+                title="${escapeHtml(seg.label)}"></span>
+            `
+              )
+              .join('')}
+          </div>
+          <div class="wf-seg-legend">
+            ${hero.spotlight.segments
+              .map(
+                seg => `
+              <span class="wf-seg-item">
+                <i class="wf-dot wf-seg-${seg.tone}" aria-hidden="true"></i>
+                ${escapeHtml(seg.label)}
+              </span>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      </aside>
     </section>
   `;
 }
@@ -134,29 +114,25 @@ function renderHero(c) {
 function renderMaturityStrip(c) {
   const m = c.maturityStrip;
   return `
-    <section class="section-block wf-section-tight" aria-labelledby="wf-maturity-heading">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">${icon('ledger')} ${escapeHtml(m.eyebrow)}</p>
-          <h2 id="wf-maturity-heading">${escapeHtml(m.title)}</h2>
-          <p class="lead">${escapeHtml(m.lead)}</p>
-        </div>
-        <div class="wf-maturity-grid">
-          ${m.items
-            .map(
-              item => `
-            <md-outlined-card class="wf-maturity-card wf-accent-${item.tone}">
-              <div class="wf-maturity-inner">
-                <span class="pill ${item.tone}">${escapeHtml(item.tag)}</span>
-                <div class="wf-maturity-val num">${escapeHtml(item.value)}</div>
-                <p class="wf-maturity-sub">${escapeHtml(item.sub)}</p>
-                <p class="wf-maturity-detail">${escapeHtml(item.detail)}</p>
-              </div>
-            </md-outlined-card>
-          `
-            )
-            .join('')}
-        </div>
+    <section class="wf-band shell" aria-labelledby="wf-maturity-heading">
+      <div class="wf-band-head">
+        <span class="mono wf-kicker">${escapeHtml(m.eyebrow)}</span>
+        <h2 id="wf-maturity-heading">${escapeHtml(m.title)}</h2>
+        <p>${escapeHtml(m.lead)}</p>
+      </div>
+      <div class="wf-maturity-ledger">
+        ${m.items
+          .map(
+            item => `
+          <div class="wf-maturity-cell">
+            <span class="wf-maturity-tag wf-tone-${item.tone} mono">${escapeHtml(item.tag)}</span>
+            <strong class="wf-maturity-val num">${escapeHtml(item.value)}</strong>
+            <p class="wf-maturity-sub">${escapeHtml(item.sub)}</p>
+            <p class="wf-maturity-detail">${escapeHtml(item.detail)}</p>
+          </div>
+        `
+          )
+          .join('')}
       </div>
     </section>
   `;
@@ -165,122 +141,115 @@ function renderMaturityStrip(c) {
 function renderCaseChain(c) {
   const cs = c.caseSection;
   return `
-    <section class="section-block" id="case-chain" aria-labelledby="wf-case-heading">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">${icon('radiation')} ${escapeHtml(cs.eyebrow)}</p>
-          <h2 id="wf-case-heading">${escapeHtml(cs.title)}</h2>
-          <p class="lead">${escapeHtml(cs.lead)}</p>
-        </div>
+    <section class="wf-band shell" id="case-chain" aria-labelledby="wf-case-heading">
+      <div class="wf-band-head">
+        <span class="mono wf-kicker">${escapeHtml(cs.eyebrow)}</span>
+        <h2 id="wf-case-heading">${escapeHtml(cs.title)}</h2>
+        <p>${escapeHtml(cs.lead)}</p>
+      </div>
 
-        <md-outlined-card class="wf-table-card">
-          <div class="wf-card-head-bar">
-            <h3>${escapeHtml(cs.tableTitle)}</h3>
-            <span class="pill primary">D0-nominal · G0 (1 MeV)</span>
-          </div>
-          <div class="wf-table-wrap">
-            <table class="wf-table">
-              <thead>
+      <div class="wf-table-block">
+        <div class="wf-table-head-row">
+          <h3>${escapeHtml(cs.tableTitle)}</h3>
+          <span class="mono wf-table-meta">D0-nominal · G0 (1 MeV)</span>
+        </div>
+        <div class="wf-table-wrap">
+          <table class="wf-table">
+            <thead>
+              <tr>
+                ${cs.tableCols.map(col => `<th>${escapeHtml(col)}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${cs.comparisonRows
+                .map(
+                  row => `
                 <tr>
-                  ${cs.tableCols.map(col => `<th>${escapeHtml(col)}</th>`).join('')}
+                  <td><code class="wf-inline-code">${escapeHtml(row.caseId)}</code></td>
+                  <td>${escapeHtml(row.mode)}</td>
+                  <td class="num">${escapeHtml(row.charge)}</td>
+                  <td class="num wf-strong-cell">${escapeHtml(row.margin)}</td>
+                  <td class="num">
+                    <div class="wf-delta-cell">
+                      <span>${escapeHtml(row.deltaM)}</span>
+                      <span class="wf-delta-track" aria-hidden="true">
+                        <span class="wf-delta-fill wf-seg-${row.tone}" style="width:${row.deltaBar}%"></span>
+                      </span>
+                    </div>
+                  </td>
+                  <td class="num">${escapeHtml(row.deltaV)}</td>
+                  <td class="mono wf-tone-${row.tone}">${escapeHtml(row.status)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                ${cs.comparisonRows
-                  .map(
-                    row => `
-                  <tr>
-                    <td><code class="wf-inline-code">${escapeHtml(row.caseId)}</code></td>
-                    <td>${escapeHtml(row.mode)}</td>
-                    <td class="num">${escapeHtml(row.charge)}</td>
-                    <td class="num wf-strong-cell">${escapeHtml(row.margin)}</td>
-                    <td class="num">
-                      <div class="wf-delta-cell">
-                        <span>${escapeHtml(row.deltaM)}</span>
-                        <span class="wf-delta-track" aria-hidden="true">
-                          <span class="wf-delta-fill wf-seg-${row.tone}" style="width:${row.deltaBar}%"></span>
-                        </span>
-                      </div>
-                    </td>
-                    <td class="num">${escapeHtml(row.deltaV)}</td>
-                    <td><span class="pill ${row.tone}">${escapeHtml(row.status)}</span></td>
-                  </tr>
-                `
-                  )
-                  .join('')}
-              </tbody>
-            </table>
-          </div>
-        </md-outlined-card>
-
-        <div class="wf-stepper-shell">
-          <div class="wf-stepper-bar" role="navigation" aria-label="${escapeHtml(cs.title)}">
-            ${cs.steps
-              .map(
-                step => `
-              <button
-                type="button"
-                class="wf-step-pill ${step.num === state.activeStep ? 'is-active' : ''}"
-                data-step-jump="${step.num}"
-                aria-current="${step.num === state.activeStep ? 'step' : 'false'}">
-                <span class="wf-step-num num">${escapeHtml(step.num)}</span>
-                <span class="wf-step-short">${escapeHtml(step.short)}</span>
-              </button>
-            `
-              )
-              .join('')}
-          </div>
-          <p class="wf-stepper-hint">${escapeHtml(cs.labels.focusHint)}</p>
+              `
+                )
+                .join('')}
+            </tbody>
+          </table>
         </div>
+      </div>
 
-        <div class="wf-steps-grid">
+      <div class="wf-stepper-shell">
+        <div class="ed-tabs wf-stepper-tabs" role="navigation" aria-label="${escapeHtml(cs.title)}">
           ${cs.steps
             .map(
               step => `
-            <md-outlined-card
-              class="wf-step-card ${step.num === state.activeStep ? 'is-focused' : ''}"
-              id="wf-step-${step.num}"
-              data-step-card="${step.num}">
-              <div class="wf-step-card-inner">
-                <div class="wf-step-card-head">
-                  <div class="wf-step-id">
-                    <span class="wf-step-circle wf-seg-${step.tone} num">${escapeHtml(step.num)}</span>
-                    <div>
-                      <span class="pill ${step.tone}">${escapeHtml(step.phaseTag)}</span>
-                      <h3>${escapeHtml(step.title)}</h3>
-                    </div>
-                  </div>
-                </div>
-
-                <dl class="wf-step-dl">
-                  <div>
-                    <dt>${icon('simulation')} ${escapeHtml(cs.labels.used)}</dt>
-                    <dd>${escapeHtml(step.used)}</dd>
-                  </div>
-                  <div>
-                    <dt>${icon('check')} ${escapeHtml(cs.labels.got)}</dt>
-                    <dd>${escapeHtml(step.got)}</dd>
-                  </div>
-                  <div>
-                    <dt>${icon('docs')} ${escapeHtml(cs.labels.evidence)}</dt>
-                    <dd class="wf-evidence-list">
-                      ${step.evidence.map(path => `<code class="wf-path-chip">${escapeHtml(path)}</code>`).join('')}
-                      <a class="wf-doc-inline-link" href="${step.docLink.href}">
-                        ${escapeHtml(step.docLink.label)} ${icon('arrow')}
-                      </a>
-                    </dd>
-                  </div>
-                  <div class="wf-step-boundary">
-                    <dt>${icon('boundary')} ${escapeHtml(cs.labels.boundary)}</dt>
-                    <dd>${escapeHtml(step.boundary)}</dd>
-                  </div>
-                </dl>
-              </div>
-            </md-outlined-card>
+            <button
+              type="button"
+              class="ed-tab ${step.num === state.activeStep ? 'is-active' : ''}"
+              data-step-jump="${step.num}"
+              aria-current="${step.num === state.activeStep ? 'step' : 'false'}">
+              <span class="ed-tab-num">${escapeHtml(step.num)}</span>
+              <span>${escapeHtml(step.short)}</span>
+            </button>
           `
             )
             .join('')}
         </div>
+        <p class="wf-stepper-hint">${escapeHtml(cs.labels.focusHint)}</p>
+      </div>
+
+      <div class="wf-steps-list">
+        ${cs.steps
+          .map(
+            step => `
+          <article
+            class="wf-step-entry ${step.num === state.activeStep ? 'is-focused' : ''}"
+            id="wf-step-${step.num}"
+            data-step-card="${step.num}">
+            <div class="wf-step-index">
+              <span class="mono wf-step-num-lg">${escapeHtml(step.num)}</span>
+              <span class="mono wf-step-phase wf-tone-${step.tone}">${escapeHtml(step.phaseTag)}</span>
+            </div>
+            <div class="wf-step-content">
+              <h3>${escapeHtml(step.title)}</h3>
+              <dl class="wf-step-dl">
+                <div>
+                  <dt class="mono">${escapeHtml(cs.labels.used)}</dt>
+                  <dd>${escapeHtml(step.used)}</dd>
+                </div>
+                <div>
+                  <dt class="mono">${escapeHtml(cs.labels.got)}</dt>
+                  <dd>${escapeHtml(step.got)}</dd>
+                </div>
+                <div>
+                  <dt class="mono">${escapeHtml(cs.labels.evidence)}</dt>
+                  <dd class="wf-evidence-list">
+                    ${step.evidence.map(path => `<code class="wf-path-chip">${escapeHtml(path)}</code>`).join('')}
+                    <a class="wf-doc-inline-link" href="${step.docLink.href}">
+                      ${escapeHtml(step.docLink.label)} ${icon('arrow')}
+                    </a>
+                  </dd>
+                </div>
+                <div class="wf-step-boundary">
+                  <dt class="mono">${escapeHtml(cs.labels.boundary)}</dt>
+                  <dd>${escapeHtml(step.boundary)}</dd>
+                </div>
+              </dl>
+            </div>
+          </article>
+        `
+          )
+          .join('')}
       </div>
     </section>
   `;
@@ -292,78 +261,71 @@ function renderSkillsSection(c) {
     state.skillFilter === 'all' ? sk.items : sk.items.filter(item => item.category === state.skillFilter);
 
   return `
-    <section class="section-block wf-section-tinted" id="ai-skills" aria-labelledby="wf-skills-heading">
+    <section class="wf-band wf-band-stone" id="ai-skills" aria-labelledby="wf-skills-heading">
       <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">${icon('agent')} ${escapeHtml(sk.eyebrow)}</p>
+        <div class="wf-band-head">
+          <span class="mono wf-kicker">${escapeHtml(sk.eyebrow)}</span>
           <h2 id="wf-skills-heading">${escapeHtml(sk.title)}</h2>
-          <p class="lead">${escapeHtml(sk.lead)}</p>
+          <p>${escapeHtml(sk.lead)}</p>
         </div>
 
-        <div class="wf-filter-bar">
-          <div class="pill-track wf-skill-track" id="wfSkillFilterTrack" role="tablist" aria-label="${escapeHtml(sk.title)}">
-            <span class="pill-thumb" aria-hidden="true"></span>
-            ${sk.filters
-              .map(
-                f => `
-              <button
-                type="button"
-                role="tab"
-                class="pill-tab ${f.id === state.skillFilter ? 'is-active' : ''}"
-                aria-selected="${String(f.id === state.skillFilter)}"
-                data-pill-value="${f.id}">
-                ${escapeHtml(f.label)}
-              </button>
-            `
-              )
-              .join('')}
-          </div>
+        <div class="ed-tabs wf-skill-tabs" id="wfSkillFilterTrack" role="tablist" aria-label="${escapeHtml(sk.title)}">
+          ${sk.filters
+            .map(
+              f => `
+            <button
+              type="button"
+              role="tab"
+              class="ed-tab ${f.id === state.skillFilter ? 'is-active' : ''}"
+              aria-selected="${String(f.id === state.skillFilter)}"
+              data-pill-value="${f.id}">
+              ${escapeHtml(f.label)}
+            </button>
+          `
+            )
+            .join('')}
         </div>
 
         <div class="wf-skills-grid">
           ${visibleItems
             .map(
               item => `
-            <md-outlined-card class="wf-skill-card">
-              <div class="wf-skill-inner">
-                <div class="wf-skill-head">
-                  <div class="wf-skill-title-row">
-                    <code class="wf-skill-name">${escapeHtml(item.name)}</code>
-                    <span class="wf-skill-lines num">${escapeHtml(item.lines)}</span>
-                  </div>
-                  <span class="pill ${item.tone}">${escapeHtml(item.badge)}</span>
+            <article class="wf-skill-sheet">
+              <div class="wf-skill-head">
+                <div class="wf-skill-title-row">
+                  <code class="wf-skill-name">${escapeHtml(item.name)}</code>
+                  <span class="wf-skill-lines mono">${escapeHtml(item.lines)}</span>
                 </div>
-                <dl class="wf-skill-dl">
-                  <div>
-                    <dt>${escapeHtml(sk.fieldLabels.step)}</dt>
-                    <dd>${escapeHtml(item.step)}</dd>
-                  </div>
-                  <div>
-                    <dt>${escapeHtml(sk.fieldLabels.input)}</dt>
-                    <dd>${escapeHtml(item.input)}</dd>
-                  </div>
-                  <div>
-                    <dt>${escapeHtml(sk.fieldLabels.output)}</dt>
-                    <dd>${escapeHtml(item.output)}</dd>
-                  </div>
-                  <div class="wf-skill-instance">
-                    <dt>${escapeHtml(sk.fieldLabels.instance)}</dt>
-                    <dd>${escapeHtml(item.instance)}</dd>
-                  </div>
-                </dl>
+                <span class="mono wf-skill-badge wf-tone-${item.tone}">${escapeHtml(item.badge)}</span>
               </div>
-            </md-outlined-card>
+              <dl class="wf-skill-dl">
+                <div>
+                  <dt class="mono">${escapeHtml(sk.fieldLabels.step)}</dt>
+                  <dd>${escapeHtml(item.step)}</dd>
+                </div>
+                <div>
+                  <dt class="mono">${escapeHtml(sk.fieldLabels.input)}</dt>
+                  <dd>${escapeHtml(item.input)}</dd>
+                </div>
+                <div>
+                  <dt class="mono">${escapeHtml(sk.fieldLabels.output)}</dt>
+                  <dd>${escapeHtml(item.output)}</dd>
+                </div>
+                <div class="wf-skill-instance">
+                  <dt class="mono">${escapeHtml(sk.fieldLabels.instance)}</dt>
+                  <dd>${escapeHtml(item.instance)}</dd>
+                </div>
+              </dl>
+            </article>
           `
             )
             .join('')}
         </div>
 
-        <md-filled-card class="wf-footnote-card">
-          <div class="wf-footnote-inner">
-            <strong>${icon('shield')} ${escapeHtml(sk.systemFootnoteTitle)}</strong>
-            <p>${escapeHtml(sk.systemFootnote)}</p>
-          </div>
-        </md-filled-card>
+        <div class="wf-footnote-bar">
+          <strong class="mono">${escapeHtml(sk.systemFootnoteTitle)}</strong>
+          <p>${escapeHtml(sk.systemFootnote)}</p>
+        </div>
       </div>
     </section>
   `;
@@ -372,94 +334,90 @@ function renderSkillsSection(c) {
 function renderAutomationSection(c) {
   const au = c.automationSection;
   return `
-    <section class="section-block" id="automation-flow" aria-labelledby="wf-auto-heading">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">${icon('server')} ${escapeHtml(au.eyebrow)}</p>
-          <h2 id="wf-auto-heading">${escapeHtml(au.title)}</h2>
-          <p class="lead">${escapeHtml(au.lead)}</p>
-        </div>
+    <section class="wf-band shell" id="automation-flow" aria-labelledby="wf-auto-heading">
+      <div class="wf-band-head">
+        <span class="mono wf-kicker">${escapeHtml(au.eyebrow)}</span>
+        <h2 id="wf-auto-heading">${escapeHtml(au.title)}</h2>
+        <p>${escapeHtml(au.lead)}</p>
+      </div>
 
-        <div id="wfAutomationDiagramSlot"></div>
+      <div id="wfAutomationDiagramSlot"></div>
 
-        <div class="wf-dual-grid">
-          <md-outlined-card class="wf-explain-card">
-            <div class="wf-explain-inner">
-              <div class="wf-explain-head">
-                <h3>${escapeHtml(au.recoveryCard.title)}</h3>
-                <span class="pill warn">${escapeHtml(au.recoveryCard.badge)}</span>
-              </div>
-              <ol class="wf-recovery-list">
-                ${au.recoveryCard.steps
-                  .map(
-                    s => `
-                  <li>
-                    <span class="wf-rec-num num">${escapeHtml(s.num)}</span>
-                    <div>
-                      <strong>${escapeHtml(s.title)}</strong>
-                      <p>${escapeHtml(s.desc)}</p>
-                    </div>
-                  </li>
-                `
-                  )
-                  .join('')}
-              </ol>
-            </div>
-          </md-outlined-card>
-
-          <md-outlined-card class="wf-explain-card">
-            <div class="wf-explain-inner">
-              <div class="wf-explain-head">
-                <h3>${escapeHtml(au.sanitizeCard.title)}</h3>
-                <span class="pill violet">${escapeHtml(au.sanitizeCard.badge)}</span>
-              </div>
-              <div class="wf-table-wrap">
-                <table class="wf-table wf-compact-table">
-                  <thead>
-                    <tr>
-                      ${au.sanitizeCard.cols.map(col => `<th>${escapeHtml(col)}</th>`).join('')}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${au.sanitizeCard.rows
-                      .map(
-                        r => `
-                      <tr>
-                        <td><strong>${escapeHtml(r.src)}</strong></td>
-                        <td>${escapeHtml(r.strip)}</td>
-                        <td>${escapeHtml(r.keep)}</td>
-                      </tr>
-                    `
-                      )
-                      .join('')}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </md-outlined-card>
-        </div>
-
-        <div class="wf-timeline-block">
-          <div class="wf-subhead">
-            <h3>${icon('clock')} ${escapeHtml(au.timeline.title)}</h3>
-            <p>${escapeHtml(au.timeline.subtitle)}</p>
+      <div class="wf-dual-grid">
+        <div class="wf-explain-panel">
+          <div class="wf-explain-head">
+            <h3>${escapeHtml(au.recoveryCard.title)}</h3>
+            <span class="mono wf-tone-warn">${escapeHtml(au.recoveryCard.badge)}</span>
           </div>
-          <div class="wf-timeline-grid">
-            ${au.timeline.items
+          <ol class="wf-recovery-list">
+            ${au.recoveryCard.steps
               .map(
-                item => `
-              <article class="wf-timeline-item">
-                <div class="wf-tl-meta">
-                  <span class="wf-tl-date num">${escapeHtml(item.date)}</span>
-                  <span class="pill primary">${escapeHtml(item.tag)}</span>
+                s => `
+              <li>
+                <span class="wf-rec-num mono">${escapeHtml(s.num)}</span>
+                <div>
+                  <strong>${escapeHtml(s.title)}</strong>
+                  <p>${escapeHtml(s.desc)}</p>
                 </div>
-                <h4>${escapeHtml(item.title)}</h4>
-                <p>${escapeHtml(item.desc)}</p>
-              </article>
+              </li>
             `
               )
               .join('')}
+          </ol>
+        </div>
+
+        <div class="wf-explain-panel">
+          <div class="wf-explain-head">
+            <h3>${escapeHtml(au.sanitizeCard.title)}</h3>
+            <span class="mono wf-tone-primary">${escapeHtml(au.sanitizeCard.badge)}</span>
           </div>
+          <div class="wf-table-wrap">
+            <table class="wf-table wf-compact-table">
+              <thead>
+                <tr>
+                  ${au.sanitizeCard.cols.map(col => `<th>${escapeHtml(col)}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${au.sanitizeCard.rows
+                  .map(
+                    r => `
+                  <tr>
+                    <td><strong>${escapeHtml(r.src)}</strong></td>
+                    <td>${escapeHtml(r.strip)}</td>
+                    <td>${escapeHtml(r.keep)}</td>
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="wf-timeline-block">
+        <div class="wf-subhead">
+          <h3>${escapeHtml(au.timeline.title)}</h3>
+          <p>${escapeHtml(au.timeline.subtitle)}</p>
+        </div>
+        <div class="wf-timeline-ledger">
+          ${au.timeline.items
+            .map(
+              item => `
+            <article class="wf-timeline-row">
+              <div class="wf-tl-meta">
+                <span class="wf-tl-date mono">${escapeHtml(item.date)}</span>
+                <span class="wf-tl-tag mono">${escapeHtml(item.tag)}</span>
+              </div>
+              <div class="wf-tl-body">
+                <h4>${escapeHtml(item.title)}</h4>
+                <p>${escapeHtml(item.desc)}</p>
+              </div>
+            </article>
+          `
+            )
+            .join('')}
         </div>
       </div>
     </section>
@@ -469,16 +427,16 @@ function renderAutomationSection(c) {
 function renderMatrixAndPending(c) {
   const mx = c.matrixSection;
   return `
-    <section class="section-block wf-section-tinted" id="maturity-status" aria-labelledby="wf-matrix-heading">
+    <section class="wf-band wf-band-stone" id="maturity-status" aria-labelledby="wf-matrix-heading">
       <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">${icon('archive')} ${escapeHtml(mx.eyebrow)}</p>
+        <div class="wf-band-head">
+          <span class="mono wf-kicker">${escapeHtml(mx.eyebrow)}</span>
           <h2 id="wf-matrix-heading">${escapeHtml(mx.title)}</h2>
-          <p class="lead">${escapeHtml(mx.lead)}</p>
+          <p>${escapeHtml(mx.lead)}</p>
         </div>
 
         <div class="wf-matrix-layout">
-          <md-outlined-card class="wf-table-card">
+          <div class="wf-matrix-table-sheet">
             <div class="wf-table-wrap">
               <table class="wf-table">
                 <thead>
@@ -491,7 +449,7 @@ function renderMatrixAndPending(c) {
                     .map(
                       b => `
                     <tr>
-                      <td><span class="pill ${b.tone} num">${escapeHtml(b.block)}</span></td>
+                      <td class="mono wf-tone-${b.tone} wf-strong-cell">${escapeHtml(b.block)}</td>
                       <td>${escapeHtml(b.role)}</td>
                       <td class="num wf-strong-cell">${b.planned}</td>
                       <td>${escapeHtml(b.status)}</td>
@@ -510,16 +468,14 @@ function renderMatrixAndPending(c) {
                 </tfoot>
               </table>
             </div>
-          </md-outlined-card>
+          </div>
 
-          <md-outlined-card class="wf-pending-card">
-            <div class="wf-pending-inner">
-              <h3>${icon('boundary')} ${escapeHtml(mx.pendingTitle)}</h3>
-              <ul class="wf-pending-list">
-                ${mx.pendingItems.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
-              </ul>
-            </div>
-          </md-outlined-card>
+          <aside class="wf-pending-panel">
+            <h3>${escapeHtml(mx.pendingTitle)}</h3>
+            <ul class="wf-pending-list">
+              ${mx.pendingItems.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
+            </ul>
+          </aside>
         </div>
       </div>
     </section>
@@ -529,62 +485,62 @@ function renderMatrixAndPending(c) {
 function renderLinksSection(c) {
   const ls = c.linksSection;
   return `
-    <section class="section-block" id="evidence-map" aria-labelledby="wf-links-heading">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">${icon('docs')} ${escapeHtml(ls.eyebrow)}</p>
-          <h2 id="wf-links-heading">${escapeHtml(ls.title)}</h2>
-          <p class="lead">${escapeHtml(ls.lead)}</p>
-        </div>
+    <section class="wf-band shell" id="evidence-map" aria-labelledby="wf-links-heading">
+      <div class="wf-band-head">
+        <span class="mono wf-kicker">${escapeHtml(ls.eyebrow)}</span>
+        <h2 id="wf-links-heading">${escapeHtml(ls.title)}</h2>
+        <p>${escapeHtml(ls.lead)}</p>
+      </div>
 
-        <div class="wf-portal-grid">
-          ${ls.portalCards
+      <div class="wf-portal-grid">
+        ${ls.portalCards
+          .map(
+            card => `
+          <a class="wf-portal-link" href="${card.href}">
+            <div class="wf-portal-link-top">
+              <span class="mono">${escapeHtml(card.badge)}</span>
+              ${icon('arrow')}
+            </div>
+            <h3>${escapeHtml(card.title)}</h3>
+            <p>${escapeHtml(card.desc)}</p>
+          </a>
+        `
+          )
+          .join('')}
+      </div>
+
+      <div class="wf-index-block">
+        <div class="wf-table-head-row">
+          <h3>${escapeHtml(ls.workspaceIndexTitle)}</h3>
+          <a class="text-link" href="/#evidence">
+            ${escapeHtml(state.lang === 'zh' ? '返回首页证据账本' : 'Back to Home Evidence')} ${icon('arrow')}
+          </a>
+        </div>
+        <div class="wf-index-ledger">
+          ${ls.workspaceIndex
             .map(
-              card => `
-            <a class="wf-portal-card" href="${card.href}">
-              <div class="wf-portal-card-top">
-                <span class="pill teal num">${escapeHtml(card.badge)}</span>
-                ${icon('arrow')}
-              </div>
-              <h3>${escapeHtml(card.title)}</h3>
-              <p>${escapeHtml(card.desc)}</p>
-            </a>
-          `
-            )
-            .join('')}
-        </div>
-
-        <md-outlined-card class="wf-index-card">
-          <div class="wf-card-head-bar">
-            <h3>${escapeHtml(ls.workspaceIndexTitle)}</h3>
-            <a class="wf-doc-inline-link" href="/#evidence">
-              ${escapeHtml(state.lang === 'zh' ? '返回首页证据账本' : 'Back to Home Evidence')} ${icon('arrow')}
-            </a>
-          </div>
-          <div class="wf-index-grid">
-            ${ls.workspaceIndex
-              .map(
-                row => `
-              <div class="wf-index-row">
-                <span class="pill primary">${escapeHtml(row.role)}</span>
+              row => `
+            <div class="wf-index-row">
+              <span class="mono wf-index-role">${escapeHtml(row.role)}</span>
+              <div class="wf-index-path">
                 ${
                   row.href
                     ? `<a class="wf-index-link" href="${row.href}" target="_blank" rel="noopener">${escapeHtml(row.path)} ${icon('external')}</a>`
                     : `<code class="wf-path-chip">${escapeHtml(row.path)}</code>`
                 }
-                <p>${escapeHtml(row.note)}</p>
               </div>
-            `
-              )
-              .join('')}
-          </div>
-        </md-outlined-card>
+              <p>${escapeHtml(row.note)}</p>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
       </div>
     </section>
   `;
 }
 
-function bindInteractions(c) {
+function bindInteractions() {
   bindTopbar({
     onToggleLang() {
       state.lang = setLang(state.lang === 'zh' ? 'en' : 'zh');
@@ -611,8 +567,7 @@ function bindInteractions(c) {
       document.querySelectorAll('[data-step-card]').forEach(card => {
         card.classList.toggle('is-focused', card.dataset.stepCard === num);
       });
-      const target = document.querySelector(`#wf-step-${num}`);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.querySelector(`#wf-step-${num}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   });
 
@@ -631,11 +586,13 @@ function bindInteractions(c) {
     });
   });
 
-  const skillTrack = document.querySelector('#wfSkillFilterTrack');
-  bindSlidingPill(skillTrack, nextFilter => {
-    if (nextFilter === state.skillFilter) return;
-    state.skillFilter = nextFilter;
-    render();
+  document.querySelectorAll('#wfSkillFilterTrack [data-pill-value]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextFilter = btn.dataset.pillValue;
+      if (nextFilter === state.skillFilter) return;
+      state.skillFilter = nextFilter;
+      render();
+    });
   });
 
   const diagramSlot = document.querySelector('#wfAutomationDiagramSlot');
@@ -675,17 +632,17 @@ function render() {
       ${renderLinksSection(c)}
     </main>
     ${renderFooter({ lang: state.lang, activePage: 'workflow' })}
-    <md-fab
+    <button
+      type="button"
       id="wfBackTop"
-      class="wf-back-top"
-      size="small"
-      variant="surface"
-      aria-label="${escapeHtml(state.lang === 'zh' ? '返回顶部' : 'Back to top')}">
-      ${icon('up', 'slot="icon"')}
-    </md-fab>
+      class="ed-fab"
+      aria-label="${escapeHtml(state.lang === 'zh' ? '返回顶部' : 'Back to top')}"
+      title="${escapeHtml(state.lang === 'zh' ? '返回顶部' : 'Back to top')}">
+      ${icon('up')}
+    </button>
   `;
 
-  bindInteractions(c);
+  bindInteractions();
 }
 
 render();

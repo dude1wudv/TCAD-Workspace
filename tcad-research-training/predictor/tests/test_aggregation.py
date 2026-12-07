@@ -228,7 +228,7 @@ class R06DesignEstimationTests(unittest.TestCase):
         cls.sampling = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.sampling)
 
-    def receipt(self, *, block="S", q=2, b0_count=0, one_stratum=False):
+    def receipt(self, *, block="S", q=2, b0_count=0, one_stratum=False, low_size=2):
         frame = {
             "schema": "r06-primary-frame-v1", "frame_id": "test-frame",
             "transport_run_id": "test-transport", "transport_input_sha256": "a" * 64,
@@ -239,7 +239,7 @@ class R06DesignEstimationTests(unittest.TestCase):
         }
         if not one_stratum:
             for event in frame["events"]:
-                event["coarse_stratum"] = "low" if event["deposition_energy_eV"] < 2 else "high"
+                event["coarse_stratum"] = "low" if event["deposition_energy_eV"] < low_size else "high"
         selection = self.sampling.select(
             frame, q, 12, expected_frame_sha256=self.sampling.digest(frame),
             method="simple_random" if block == "R" else "stratified", b0_count=b0_count,
@@ -313,11 +313,41 @@ class R06DesignEstimationTests(unittest.TestCase):
         self.assertEqual(result["selected_draws"][0]["inclusion_probability"], 0.5 / layer["N_h"])
         self.assertIsNone(result["design_variance_cm4_per_observed_bit_squared"])
         self.assertIn("joint inclusion", result["variance_unavailable_reason"])
+        no_error = self.estimate(selection, binding, [dict(labels[0], y=0)], bit=0)
+        # The unsampled stratum contributes all its primaries.
+        self.assertEqual(no_error["sampling_upper_limit"]["upper_cm2_per_observed_bit"], 1.75)
+        unsampled, = [row for row in no_error["sampling_upper_limit"]["strata"]
+                      if not row["selected_primary_count"]]
+        self.assertEqual(unsampled["upper_affected_count"], unsampled["N_h"])
         with self.assertRaisesRegex(ValueError, "missing selected outcomes"):
             self.estimate(selection, binding, [], bit=0)
         labels[0]["statistics_eligible"] = False
         with self.assertRaisesRegex(ValueError, "statistical eligibility"):
             self.estimate(selection, binding, labels, bit=0)
+
+    def test_b0_multistratum_upper_conditions_on_realized_counts_and_missing_labels(self):
+        selection, binding = self.receipt(q=6, b0_count=5, low_size=4)
+        labels = [dict(row, y=0) for row in self.labels(selection, binding, bit=0)]
+        strata = {row["stratum_id"] for row in labels}
+        counts = {h: sum(row["stratum_id"] == h for row in labels) for h in strata}
+        self.assertEqual(sorted(counts.values()), [2, 3])
+
+        result = self.estimate(selection, binding, labels, bit=0, confidence=0.80)
+        # At alpha=0.10 per stratum, the two- and three-draw limits are 2 and 1 errors.
+        limit = result["sampling_upper_limit"]
+        self.assertEqual(limit["method"], "stratum_hypergeometric_bonferroni")
+        self.assertEqual(limit["upper_cm2_per_observed_bit"], 0.75)
+        self.assertEqual(limit["upper_affected_count"], 3)
+        self.assertEqual(sorted(row["upper_affected_count"] for row in limit["strata"]), [1, 2])
+        self.assertEqual(limit["missing_outcomes_treated_as_errors_for_limit_only"], 0)
+
+        missing_index = next(i for i, row in enumerate(labels) if counts[row["stratum_id"]] == 2)
+        pending = self.estimate(selection, binding, labels[:missing_index] + labels[missing_index + 1:],
+                                bit=0, allow_incomplete=True, confidence=0.80)
+        self.assertIsNone(pending["cross_section_cm2_per_observed_bit"])
+        # Counting the missing outcome as an error raises its stratum's limit to 3.
+        self.assertEqual(pending["sampling_upper_limit"]["upper_cm2_per_observed_bit"], 1.0)
+        self.assertEqual(pending["sampling_upper_limit"]["missing_outcomes_treated_as_errors_for_limit_only"], 1)
 
     def test_b0_one_stratum_is_marginally_simple_random(self):
         selection, binding = self.receipt(q=4, b0_count=2, one_stratum=True)
@@ -339,6 +369,30 @@ class R06DesignEstimationTests(unittest.TestCase):
         result = self.estimate(selection, binding, labels)
         self.assertEqual(result["cross_section_cm2_per_observed_bit"], 0)
         self.assertEqual(result["design_variance_cm4_per_observed_bit_squared"], 0)
+        self.assertEqual(result["sampling_upper_limit"]["upper_cm2_per_observed_bit"], 0)
+
+    def test_zero_count_in_a_sample_retains_finite_population_uncertainty(self):
+        for block, expected_limit in (("R", 1.25), ("S", 1.5)):
+            with self.subTest(block=block):
+                selection, binding = self.receipt(block=block)
+                labels = [dict(row, y=0) for row in self.labels(selection, binding)]
+                result = self.estimate(selection, binding, labels)
+                self.assertEqual(result["cross_section_cm2_per_observed_bit"], 0)
+                self.assertEqual(result["sampling_upper_limit"]["confidence"], 0.95)
+                self.assertEqual(result["sampling_upper_limit"]["upper_cm2_per_observed_bit"], expected_limit)
+
+    def test_missing_draw_stays_pending_with_a_conservative_upper_limit(self):
+        selection, binding = self.receipt(block="R")
+        accepted, _ = self.labels(selection, binding)
+        result = self.estimate(selection, binding, [dict(accepted, y=0)], allow_incomplete=True)
+        self.assertFalse(result["statistics_eligible"])
+        self.assertIsNone(result["cross_section_cm2_per_observed_bit"])
+        self.assertEqual(result["accepted_primary_count"], 1)
+        self.assertEqual(result["accepted_upset_count"], 0)
+        self.assertIsNone(result["selected_draws"][1]["y"])
+        self.assertEqual(result["estimate_completion_range_cm2_per_observed_bit"], [0., 1.])
+        self.assertEqual(result["sampling_upper_limit"]["upper_cm2_per_observed_bit"], 1.75)
+        self.assertEqual(result["sampling_upper_limit"]["missing_outcomes_treated_as_errors_for_limit_only"], 1)
 
     def test_requires_verified_area_and_supported_block(self):
         selection, binding = self.receipt()

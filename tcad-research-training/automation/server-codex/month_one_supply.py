@@ -11,6 +11,7 @@ import month_one_draw
 import month_one_response
 import month_one_transport
 import month_one_wave
+import r06_reuse_acceptance
 import scheduler_supply
 
 
@@ -23,6 +24,7 @@ ACCEPTANCE_REASONS = (
     'awaiting P1 evidence', 'awaiting dual-state baseline evidence',
     'awaiting formal development acquisition', 'awaiting model freeze',
     'awaiting verified collection', 'awaiting same-deck collected zero',
+    'awaiting verified baseline reuse:',
     'frozen draw has zero silicon ionization; awaiting verified baseline reuse',
 )
 MATERIAL_REASONS = (
@@ -58,7 +60,7 @@ def publish_approval(policy, gate, batch_ref):
     return destination.name
 
 
-def _approved_entries(policy, gate, work, manifest_sha, known, intents, skipped):
+def _approved_entries(policy, gate, work, manifest_sha, known, intents, skipped, *, reuse_cases=()):
     directory = Path(policy['state_dir']) / INTAKE_DIRECTORY
     entries, blocked = [], {}
     if directory.is_symlink():
@@ -83,6 +85,8 @@ def _approved_entries(policy, gate, work, manifest_sha, known, intents, skipped)
                 task = scheduler_supply.read_proposal(work, gate, entry['proposal'])
                 key = task['id']
                 if key in known or key in intents or key in skipped:
+                    continue
+                if reuse_cases and gate.read_reference(work, entry['admission']).get('case_id') in reuse_cases:
                     continue
                 gate.need(task['backend'] == 'tcad', 'transport pools require the frozen transport recipe')
                 entries.append((key, entry))
@@ -165,6 +169,7 @@ def prepare(policy, gate, limit, skipped, transport_room=2):
     profiles = set(month_one_wave.ANCHORS)
     phase_blocks = {}
     post_p2 = False
+    navigation_ref = None
     release_ref = settings.get('p2_release')
     lhs = settings.get('lhs_evidence')
     if lhs and not release_ref:
@@ -197,13 +202,14 @@ def prepare(policy, gate, limit, skipped, transport_room=2):
         transport = settings['transport']
         qualification_refs = dict(transport['p0_gates'])
         navigation = None
-        navigation_ref = release.get('lhs_native_navigation')
-        if navigation_ref is not None:
+        release_navigation = release.get('lhs_native_navigation')
+        if release_navigation is not None:
             try:
-                report = gate.read_reference(work, navigation_ref)
+                report = gate.read_reference(work, release_navigation)
                 gate.need(report.get('schema') == 'tcad-r06-lhs-native-navigation-v1'
                           and report.get('geant4') == '10.7.3' and report.get('primaries') == 0
                           and isinstance(report.get('pools'), dict), 'invalid native navigation report')
+                navigation_ref = release_navigation
                 navigation = {'report': report['pools'], 'reference': navigation_ref}
             except scheduler_supply.INVALID as error:
                 phase_blocks['LHS-navigation'] = str(error)[:200]
@@ -242,9 +248,14 @@ def prepare(policy, gate, limit, skipped, transport_room=2):
     transport, transport_blocks = month_one_transport.prepare(
         work, gate, contract, manifest, known, intents, settings, float('inf'))
     claimed = month_one_response.claimed_cases(work, gate, contract, known, intents)
+    formal, formal_blocks = r06_reuse_acceptance.review(
+        work, gate, contract, manifest, settings, intents, claimed, navigation_ref,
+        policy['scientific_gate'].get('sampling_interpreters'))
+    reuse_cases = formal.keys() | formal_blocks.keys()
     reused, reuse_blocks = month_one_response.zero_reuse_cases(work, gate, manifest, contract['manifest']['sha256'],
                                                               month_one_draw.reuse_references(work, gate, settings))
     claimed.update(reused)
+    claimed.update(reuse_cases)
     responses, response_blocks = _responses(work, gate, contract, manifest, known, intents, settings, claimed)
     natural, natural_blocks = month_one_draw.recipes(work, gate, contract, manifest, known, intents,
                                                     settings, claimed)
@@ -265,16 +276,16 @@ def prepare(policy, gate, limit, skipped, transport_room=2):
         entries.extend(later)
         phase_blocks.update(later_blocks)
     approved, approval_blocks = _approved_entries(policy, gate, work, contract['manifest']['sha256'],
-                                                    known, intents, skipped)
+                                                    known, intents, skipped, reuse_cases=reuse_cases)
     baselines_enabled = bool(baselines) or bool(approved)
     entries.extend(approved)
     result = month_one_wave.prepare_entries(policy, gate, entries, profiles=publication_profiles,
                                            baselines=baselines_enabled, post_p2=post_p2) if entries else {}
-    if not responses and not response_blocks:
+    if not responses and not response_blocks and not formal:
         response_blocks = {'response': 'No unclaimed frozen response with matching baseline and source evidence'}
     return (result.get('entries', []), publication_profiles,
-            {**baseline_blocks, **transport_blocks, **response_blocks, **reuse_blocks, **phase_blocks, **approval_blocks,
-             **result.get('blocked', {})})
+            {**baseline_blocks, **transport_blocks, **response_blocks, **reuse_blocks, **formal_blocks, **phase_blocks,
+             **approval_blocks, **result.get('blocked', {})})
 
 
 class Replenisher:

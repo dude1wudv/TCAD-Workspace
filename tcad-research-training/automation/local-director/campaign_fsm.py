@@ -104,6 +104,10 @@ def _default_state(now: str | None = None) -> dict[str, Any]:
 
 
 def default_backlog() -> dict[str, Any]:
+    predictor_tests = (
+        "uv run --project tcad-research-training/predictor --frozen --no-sync "
+        "python -m unittest discover -s tcad-research-training/predictor/tests"
+    )
     tasks = [
         {
             "task": "campaign-fsm-supervisor",
@@ -150,7 +154,7 @@ def default_backlog() -> dict[str, Any]:
             "phase": ["P1A_SIM_DEV", "P2A_DEV_TRAIN_AL1"],
             "prerequisites": ["campaign-fsm-supervisor", "local-archive-sync"],
             "allowed_paths": ["tcad-research-training/predictor"],
-            "acceptance_checks": ["python -m unittest discover -s tcad-research-training/predictor/tests -p test_data_splits.py"],
+            "acceptance_checks": [f"{predictor_tests} -p test_data_splits.py"],
         },
         {
             "task": "al-batch-1",
@@ -159,7 +163,7 @@ def default_backlog() -> dict[str, Any]:
             "phase": ["P2A_DEV_TRAIN_AL1"],
             "prerequisites": ["export-r06-dev"],
             "allowed_paths": ["tcad-research-training/predictor"],
-            "acceptance_checks": ["python -m unittest discover -s tcad-research-training/predictor/tests -p test_aggregation.py"],
+            "acceptance_checks": [f"{predictor_tests} -p test_aggregation.py"],
         },
         {
             "task": "tree-baselines",
@@ -168,7 +172,7 @@ def default_backlog() -> dict[str, Any]:
             "phase": ["P1A_SIM_DEV", "P2A_DEV_TRAIN_AL1", "P2C_FINAL_TRAIN_FREEZE"],
             "prerequisites": ["export-r06-dev"],
             "allowed_paths": ["tcad-research-training/predictor"],
-            "acceptance_checks": ["python -m unittest discover -s tcad-research-training/predictor/tests -p test_baselines.py"],
+            "acceptance_checks": [f"{predictor_tests} -p test_baselines.py"],
         },
         {
             "task": "factor-analysis",
@@ -177,7 +181,7 @@ def default_backlog() -> dict[str, Any]:
             "phase": ["P2C_FINAL_TRAIN_FREEZE"],
             "prerequisites": ["export-r06-dev"],
             "allowed_paths": ["tcad-research-training/predictor"],
-            "acceptance_checks": ["python -m unittest discover -s tcad-research-training/predictor/tests -p test_pipeline.py"],
+            "acceptance_checks": [f"{predictor_tests} -p test_pipeline.py"],
         },
         {
             "task": "al-batch-2",
@@ -186,7 +190,7 @@ def default_backlog() -> dict[str, Any]:
             "phase": ["P2B_RETRAIN_AL2"],
             "prerequisites": ["al-batch-1"],
             "allowed_paths": ["tcad-research-training/predictor"],
-            "acceptance_checks": ["python -m unittest discover -s tcad-research-training/predictor/tests -p test_aggregation.py"],
+            "acceptance_checks": [f"{predictor_tests} -p test_aggregation.py"],
         },
         {
             "task": "final-train-freeze",
@@ -195,7 +199,7 @@ def default_backlog() -> dict[str, Any]:
             "phase": ["P2C_FINAL_TRAIN_FREEZE"],
             "prerequisites": ["al-batch-2", "tree-baselines", "factor-analysis"],
             "allowed_paths": ["tcad-research-training/predictor"],
-            "acceptance_checks": ["python -m unittest discover -s tcad-research-training/predictor/tests"],
+            "acceptance_checks": [predictor_tests],
         },
         {
             "task": "holdout-blind-eval",
@@ -204,7 +208,7 @@ def default_backlog() -> dict[str, Any]:
             "phase": ["P2D_HOLDOUT_BLIND_EVAL"],
             "prerequisites": ["final-train-freeze"],
             "allowed_paths": ["tcad-research-training/predictor"],
-            "acceptance_checks": ["python -m unittest discover -s tcad-research-training/predictor/tests -p test_calibration.py"],
+            "acceptance_checks": [f"{predictor_tests} -p test_calibration.py"],
         },
         {
             "task": "desk-readonly-api",

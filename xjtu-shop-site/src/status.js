@@ -1,8 +1,3 @@
-import '@material/web/labs/card/elevated-card.js';
-import '@material/web/labs/card/outlined-card.js';
-import '@material/web/button/filled-tonal-button.js';
-import '@material/web/iconbutton/icon-button.js';
-import '@material/web/ripple/ripple.js';
 import './status-dashboard.css';
 import { escapeHtml as esc, renderWhr, renderSparkline, renderTrends, bindTrendTooltips } from './components/telemetry-charts.js';
 import { renderResearch, bindResearch, parameterMarkup, sealedId, caseWaitsAreFresh, executionResult } from './research-dashboard.js';
@@ -19,7 +14,13 @@ const state = {
   maintenanceFresh: false,
   taskMetrics: new Map(),
 };
-try { if (localStorage.getItem('xjtu-lang') === 'en') state.lang = 'en'; } catch {}
+try {
+  const m = typeof document !== 'undefined' && typeof document.cookie === 'string'
+    ? document.cookie.match(/(?:^|; )xjtu-lang=(en|zh)(?:;|$)/)
+    : null;
+  const savedLang = (m && m[1]) || localStorage.getItem('xjtu-lang');
+  if (savedLang === 'en') state.lang = 'en';
+} catch {}
 
 const labels = {
   running: ['运行中', 'Running'], collecting: ['待收集', 'Collecting'],
@@ -386,7 +387,7 @@ function renderKpis(payload, scheduler, flow, batch, research, services) {
   const planCaption = hasSolverFinished ? b('求解结束待收集 / 归档已核验 / 科学验收 / 计划', 'Awaiting collection / Archive verified / Science accepted / Planned') :
     b('工程完成 / 科学验收 / 计划', 'Engineering / Science / Planned');
   const independentTip = b('各层资源独立采样，余量不可相加', 'Each layer is sampled independently and cannot be summed');
-  return `<md-elevated-card class="m3-card"><article class="panel kpi jobs-kpi">
+  return `<div class="m3-card"><article class="panel kpi jobs-kpi">
     <div class="kpi-head"><h2>${dispatchSlots ? b('仿真任务', 'Simulation jobs') : b('活动求解器', 'Active solvers')}</h2><span class="topology-badge">${esc(topology(scheduler, flow))}</span></div>
     <div class="kpi-lead"><strong>${number(runningGroups)}${dispatchSlots ? `<small> / ${number(dispatchSlots.length)}</small>` : ''}</strong>
       <span>${dispatchSlots ? probePending ? b('已观测运行 / 槽位容量', 'Observed running / slot capacity') :
@@ -399,8 +400,8 @@ function renderKpis(payload, scheduler, flow, batch, research, services) {
       <span>${b('求解进程', 'Solvers')} <b>${number(scheduler.stale ? null : scheduler.active_solvers)}</b></span>
     </div>
     <div class="license-line">${services.filter(licenseService).map((service) => pill(service.state, serviceName(service))).join('')}</div>
-  </article></md-elevated-card>
-  <md-elevated-card class="m3-card"><article class="panel kpi">
+  </article></div>
+  <div class="m3-card"><article class="panel kpi">
     <div class="kpi-head"><h2>${b('仿真吞吐', 'Throughput')}</h2>${research?.revision ? `<span class="kpi-tag">${esc(research.revision)}</span>` : ''}</div>
     <div class="kpi-lead"><strong>${number(batch.collected)}<small> / ${number(batch.total)}</small></strong><span>${b('本批已收集', 'collected')}</span></div>
     ${meter(batch.collected, batch.total, b('本批已收集', 'Batch collected'))}
@@ -409,23 +410,23 @@ function renderKpis(payload, scheduler, flow, batch, research, services) {
       <span class="kpi-sub">${planCaption}</span>
       <span>${b('近 24h 完成', '24h verified')} <b>${number(batch.completed_24h)}</b></span>
     </div>
-  </article></md-elevated-card>
-  <md-elevated-card class="m3-card"><article class="panel kpi">
+  </article></div>
+  <div class="m3-card"><article class="panel kpi">
     <div class="kpi-head"><h2>${b('双层内存', 'Memory')}</h2><span class="kpi-tag" title="${esc(independentTip)}">${b('独立计量', 'Independent')}</span></div>
     <div class="resource-stack">
       ${resourceRow(b('服务器可用内存', 'Server available'), system.memory)}
       ${resourceRow(b('虚拟机可用 / 分配内存', 'VM available / allocated'), vm.memory)}
       <div class="kpi-meta"><span>${b('虚拟机 Swap 已用 / 分配', 'VM swap used / allocated')} <b>${gib(swapUsed)} / ${gib(swap.total_bytes)} GiB</b></span></div>
     </div>
-  </article></md-elevated-card>
-  <md-elevated-card class="m3-card"><article class="panel kpi">
+  </article></div>
+  <div class="m3-card"><article class="panel kpi">
     <div class="kpi-head"><h2>${b('三层存储', 'Storage')}</h2><span class="kpi-tag" title="${esc(independentTip)}">${b('独立计量', 'Independent')}</span></div>
     <div class="resource-stack">
       ${resourceRow(b('服务器剩余空间', 'Server remaining'), root, belowThreshold)}
       ${resourceRow(b('虚拟机磁盘可增长空间', 'VM disk growth'), system.storage?.vm_disk_growth, false, b('服务器上虚拟机磁盘文件可增长空间', 'VM disk file growth space on server'))}
       ${resourceRow(b('虚拟机剩余 / 分配空间', 'VM remaining / allocated'), vm.storage, false, b('虚拟机剩余空间 / 虚拟机分配空间（逻辑容量）', 'VM remaining / allocated logical capacity'))}
     </div>
-  </article></md-elevated-card>`;
+  </article></div>`;
 }
 
 function renderDispatchFlow(flow) {
@@ -518,7 +519,7 @@ function renderCampaign(campaign) {
         privateCampaignTask.test(task) || typeof reason !== 'string' || !Object.hasOwn(campaignReasons, reason)) return [];
     return [`<li><code>${esc(task)}</code> · ${b(...campaignReasons[reason])}</li>`];
   });
-  return `<md-elevated-card class="m3-card"><div class="panel campaign-panel">
+  return `<div class="m3-card"><div class="panel campaign-panel">
     <div class="kpi-head"><h2>${b('科研推进', 'Research campaign')}</h2><span class="kpi-tag">${b(...campaignPhases[phase])}</span></div>
     <div class="budget-chips">
       <span class="budget-chip">${b('Codex 已用 / 上限', 'Codex used / cap')} <strong>${budget}</strong></span>
@@ -534,7 +535,7 @@ function renderCampaign(campaign) {
       <span>${b('云端归档核验', 'Cloud archive verified')} <b>${archive(campaign.archive?.cloud_verified)}</b></span>
     </div>
     ${blocked.length ? `<details class="plan-details" data-key="campaign-blocked"><summary>${b('受阻任务', 'Blocked tasks')} <span>${blocked.length}</span></summary><ul class="campaign-blocked">${blocked.join('')}</ul></details>` : ''}
-  </div></md-elevated-card>`;
+  </div></div>`;
 }
 
 function renderSlots(scheduler) {
@@ -561,7 +562,7 @@ function renderSlots(scheduler) {
     const tag = task ? 'button' : 'div';
     return `<${tag} class="cpu-cell ${tone[health] || 'neutral'}${selected ? ' selected' : ''}${task ? ' interactive' : ''}"
         data-key="cpu-${slot.cpu}" ${task ? `type="button" data-slot-task="${esc(task.id)}" aria-pressed="${selected}"` : ''}>
-      ${task ? '<md-ripple></md-ripple>' : ''}
+      ${task ? '' : ''}
       <span class="cpu-head"><span>CPU ${slot.cpu}</span><i aria-hidden="true"></i></span>
       <strong>${unit(slot.usage, '%', 1)}</strong>
       <span class="cpu-task" title="${esc(name)}">${esc(name)}</span>
@@ -638,7 +639,7 @@ function taskCard(task, scheduler, history) {
   const id = esc(task.id);
   const clearBtn = selected ? `<button type="button" class="clear-selection" data-clear-selection="1" title="${b('取消选中 (Esc)', 'Clear selection (Esc)')}">${b('取消聚焦', 'Unfocus')} ×</button>` : '';
   const title = `<h3 tabindex="-1">${esc(taskName(task))}</h3>`;
-  if (hidden) return `<md-elevated-card class="m3-card task-card-shell${selected ? ' selected' : ''}" data-key="task-${id}" data-task="${id}"><article class="panel task-card anonymous${selected ? ' selected' : ''}"><div class="task-heading"><div>${title}<div class="tag-line">${tags.join('')}</div></div>${clearBtn}</div></article></md-elevated-card>`;
+  if (hidden) return `<div class="m3-card task-card-shell${selected ? ' selected' : ''}" data-key="task-${id}" data-task="${id}"><article class="panel task-card anonymous${selected ? ' selected' : ''}"><div class="task-heading"><div>${title}<div class="tag-line">${tags.join('')}</div></div>${clearBtn}</div></article></div>`;
   const batch = localized(task.batch_label, task.batch_label_en);
   if (batch) tags.unshift(`<span class="badge accent">${esc(batch)}</span>`);
   const progress = task.progress || {};
@@ -667,7 +668,7 @@ function taskCard(task, scheduler, history) {
   const solveTiming = [['assembly_s', b('组装', 'Assembly')], ['solve_s', b('求解', 'Solve')]]
     .filter(([key]) => finite(progress[key]))
     .map(([key, caption]) => `<span class="parameter-pill"><span>${caption}</span><strong>${unit(progress[key], ' s', 3)}</strong></span>`).join('');
-  return `<md-elevated-card class="m3-card task-card-shell${selected ? ' selected' : ''}" data-key="task-${id}" data-task="${id}"><article class="panel task-card${selected ? ' selected' : ''}">
+  return `<div class="m3-card task-card-shell${selected ? ' selected' : ''}" data-key="task-${id}" data-task="${id}"><article class="panel task-card${selected ? ' selected' : ''}">
     <div class="task-heading"><div>${title}<div class="tag-line">${tags.join('')}</div></div>${clearBtn}</div>
     ${reason ? `<p class="task-health-reason">${esc(reason)}</p>` : ''}
     ${taskProgress}
@@ -685,14 +686,14 @@ function taskCard(task, scheduler, history) {
     <details class="task-details" data-key="task-details"><summary>${b('更多参数', 'More parameters')}</summary><div class="parameter-line">${details}${solveTiming}
       ${!details && !solveTiming ? `<span class="muted">${b('暂无其他参数', 'No additional parameters')}</span>` : ''}</div></details>
     ${renderProcesses(task.processes)}
-  </article></md-elevated-card>`;
+  </article></div>`;
 }
 
 function renderServices(services) {
   return services.map((service) => {
     const detail = serviceDetail(service);
-    return `<md-elevated-card class="m3-card" data-key="service-${esc(service.id)}"><article class="panel service"><h3>${esc(serviceName(service))}</h3>${pill(service.state)}
-      ${detail ? `<p>${esc(detail)}</p>` : ''}</article></md-elevated-card>`;
+    return `<div class="m3-card" data-key="service-${esc(service.id)}"><article class="panel service"><h3>${esc(serviceName(service))}</h3>${pill(service.state)}
+      ${detail ? `<p>${esc(detail)}</p>` : ''}</article></div>`;
   }).join('');
 }
 
@@ -734,7 +735,7 @@ function renderRuns(simulation, batch) {
     <span>${totals.map(([key, caption]) => `${caption} <b>${number(batch[key])}</b>`).join(' · ')}</span></div>
     <div class="filters" role="group" aria-label="${b('筛选任务', 'Filter runs')}">
       ${['all', 'running', 'completed', 'failed'].map((key) => `<button type="button" class="filter-chip" data-run-filter="${key}"
-        aria-pressed="${key === state.runFilter}"><md-ripple></md-ripple>${key === 'all' ? b('全部', 'All') : label(key)}</button>`).join('')}
+        aria-pressed="${key === state.runFilter}">${key === 'all' ? b('全部', 'All') : label(key)}</button>`).join('')}
     </div>
     ${rows.length ? `<table class="run-table" aria-label="${b('近期执行流水', 'Recent runs')}"><thead><tr>${headers.map((caption) => `<th scope="col">${caption}</th>`).join('')}</tr></thead>
       <tbody>${cells}</tbody></table>` : `<p class="empty">${b('当前筛选下暂无流水', 'No matching runs')}</p>`}`;
@@ -822,7 +823,7 @@ function renderNavs() {
     const active = state.activeSection === sec.id;
     const text = b(sec.zh, sec.en);
     return `<button type="button" class="nav-pill${active ? ' active' : ''}" data-nav-target="${sec.id}" aria-current="${active ? 'location' : 'false'}">
-      <md-ripple></md-ripple>${compact ? '' : `<span class="nav-num">${sec.num}</span>`}<span>${text}</span>
+      ${compact ? '' : `<span class="nav-num">${sec.num}</span>`}<span>${text}</span>
     </button>`;
   }).join('');
   update('top-nav', navItems(true));
@@ -839,7 +840,7 @@ function renderNavs() {
     <div class="toc-sheet-grid">${navItems(false)}</div>
   </div>` : ''}
   <button type="button" class="toc-fab${state.navDrawerOpen ? ' open' : ''}" data-toc-toggle="1" aria-expanded="${state.navDrawerOpen}" aria-label="${b('章节目录', 'Sections')}">
-    <md-ripple></md-ripple>${state.navDrawerOpen ? closeIcon : menuIcon}<span>${b('目录', 'Menu')}</span>
+    ${state.navDrawerOpen ? closeIcon : menuIcon}<span>${b('目录', 'Menu')}</span>
   </button>`);
 }
 
@@ -849,11 +850,11 @@ function renderControls() {
   const refresh = icon('<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 8a8 8 0 0 1 14-2l1 2M4 16l1 2a8 8 0 0 0 14-2"/>');
   const theme = dark ? icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>')
     : icon('<path d="M20 15a8.5 8.5 0 0 1-11-11A8.5 8.5 0 1 0 20 15Z"/>');
-  const control = (id, title, content, attributes = '') => `<button id="${id}" class="icon-btn" type="button" aria-label="${title}" title="${title}" ${attributes}><md-ripple></md-ripple>${content}</button>`;
+  const control = (id, title, content, attributes = '') => `<button id="${id}" class="icon-btn" type="button" aria-label="${title}" title="${title}" ${attributes}>${content}</button>`;
   update('controls', control('refresh', b('立即刷新', 'Refresh now'), refresh, `aria-busy="${state.refreshing}"`)
     + control('theme', dark ? b('切换浅色', 'Light mode') : b('切换深色', 'Dark mode'), theme)
     + control('language', b('Switch to English', '切换中文'), b('EN', '中'))
-    + `<a class="home-link" href="https://tcad.xjtu.shop/" aria-label="${b('返回研究首页', 'Back to research home')}"><md-ripple></md-ripple>${b('研究首页', 'Home')} <span aria-hidden="true">↗</span></a>`);
+    + `<a class="home-link" href="https://tcad.xjtu.shop/" aria-label="${b('返回研究首页', 'Back to research home')}">${b('研究首页', 'Home')} <span aria-hidden="true">↗</span></a>`);
 }
 
 const sectionDivider = (num, tag) => `<div class="section-divider" aria-hidden="true"><span class="divider-line"></span><span class="divider-badge"><i class="divider-gem"></i>${num} · ${tag}</span><span class="divider-line"></span></div>`;
@@ -908,23 +909,23 @@ function render() {
     localized(payload.health?.simulation?.summary_zh, payload.health?.simulation?.summary_en) ||
     (payload.generated_at ? b('等待调度态势摘要', 'Awaiting a scheduler summary') :
       state.fullFailed ? b('状态数据暂时不可用', 'Status data unavailable') : b('正在读取状态数据…', 'Loading status…'));
-  update('overview', `<md-elevated-card class="m3-card overview-shell"><div class="overview-frame"><div class="overview"><div><h1>${b('仿真状态看板', 'Simulation status')}</h1>
-    <p>${esc(summary)}</p></div>${pill(payload.overall)}</div>${renderHealth(payload, scheduler, batch, research, services)}${renderResponseSupply(simulation.response_supply)}${renderRefillTiming(simulation.refill_timing)}</div></md-elevated-card>`);
+  update('overview', `<div class="m3-card overview-shell"><div class="overview-frame"><div class="overview"><div><h1>${b('仿真状态看板', 'Simulation status')}</h1>
+    <p>${esc(summary)}</p></div>${pill(payload.overall)}</div>${renderHealth(payload, scheduler, batch, research, services)}${renderResponseSupply(simulation.response_supply)}${renderRefillTiming(simulation.refill_timing)}</div></div>`);
   update('kpis', renderKpis(payload, scheduler, flow, batch, research, services));
   update('campaign', renderCampaign(payload.auto_director?.campaign));
   const sample = scheduler.hasObservation ? `${scheduler.stale ? b('观测快照', 'Snapshot') : b('采样', 'Sampled')} · ${date(scheduler.observedAt)}` : '';
   const matrixHint = state.selectedTask ? b('点击空白处或 Esc 取消选中', 'Click outside or press Esc to clear') : sample;
   update('schedule', heading(b('虚拟机调度矩阵', 'VM scheduling matrix'), matrixHint, '01', b('调度矩阵', 'Matrix'))
-    + `<md-elevated-card class="m3-card"><div class="panel matrix">${renderDispatchFlow(flow)}${renderSlots(scheduler)}</div></md-elevated-card>`);
+    + `<div class="m3-card"><div class="panel matrix">${renderDispatchFlow(flow)}${renderSlots(scheduler)}</div></div>`);
   const tasks = scheduler.tasks.filter((task) => ['running', 'collecting', 'uncollected', 'unknown'].includes(task.state));
   const taskTitle = scheduler.stale && scheduler.hasObservation ? b('活动任务 · 快照', 'Active tasks · snapshot') : b('活动任务遥测', 'Active task telemetry');
   update('tasks', heading(taskTitle, '', '02', b('活动任务', 'Tasks')) + `<div class="task-grid">${tasks.map((task) => taskCard(task, scheduler, history)).join('') ||
     `<p class="empty">${scheduler.stale ? b('等待任务观测', 'Awaiting task samples') : b('当前无活动任务', 'No active tasks')}</p>`}</div>`);
   update('trends', `${sectionDivider('03', b('系统趋势', 'Trends'))}<div class="section-heading"><h2>${b('系统趋势', 'System trends')}</h2><div class="filters" role="group" aria-label="${b('采样时段', 'Sample window')}">
-    ${['2h', '24h'].map((window) => `<button type="button" class="filter-chip" data-window="${window}" aria-pressed="${window === state.window}"><md-ripple></md-ripple>${window}</button>`).join('')}
+    ${['2h', '24h'].map((window) => `<button type="button" class="filter-chip" data-window="${window}" aria-pressed="${window === state.window}">${window}</button>`).join('')}
     </div></div><div class="trend-grid">${renderTrends(history, state.window, state.lang)}</div>`);
   update('services', heading(b('服务健康', 'Service health'), '', '04', b('服务健康', 'Services')) + `<div class="service-grid">${renderServices(services)}</div>`);
-  update('runs', heading(b('近期执行流水', 'Recent runs'), '', '05', b('执行流水', 'Runs')) + `<md-elevated-card class="m3-card"><div class="panel runs-panel">${renderMaintenance(payload.maintenance_summary)}${renderRuns(simulation, batch)}</div></md-elevated-card>`);
+  update('runs', heading(b('近期执行流水', 'Recent runs'), '', '05', b('执行流水', 'Runs')) + `<div class="m3-card"><div class="panel runs-panel">${renderMaintenance(payload.maintenance_summary)}${renderRuns(simulation, batch)}</div></div>`);
   updateResearch(payload, scheduler, research);
   update('footer', `<div class="scope"><details class="scope-details"><summary>${b('公开范围与数据口径', 'Public scope & definitions')}</summary>
     <p>${b('公开服务健康、资源摘要和已脱敏的仿真进度。服务器与虚拟机内存及三层存储空间独立采样、余量不相加；工程完成以原任务核验收集为准，科学验收另需逐例证据。',

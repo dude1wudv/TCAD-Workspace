@@ -22,6 +22,12 @@ def connected_groups(view: View) -> list[frozenset[str]]:
             parents[max(a, b)] = min(a, b)
 
     sources = {}
+    for condition in view.conditions:
+        group = condition.get("crn_group_id")
+        if group is not None:
+            profile = condition["profile_id"]
+            prior = sources.setdefault(("crn_group", group), profile)
+            union(profile, prior)
     for p in view.primaries:
         profile = view.snapshot.conditions[p["condition_id"]]["profile_id"]
         prior = sources.setdefault(("primary", p["source_primary_id"]), profile)

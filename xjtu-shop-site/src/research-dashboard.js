@@ -219,7 +219,7 @@ function renderCases(research, lang, cohort, updates, sealed) {
       </div>
       <div class="filters" role="group" aria-label="${label('caseFilter')}">
         ${['all', 'running', 'solver_finished', 'solved', 'accepted', 'failed', 'missing_data', 'missing_zero_control', 'under_review', 'pending', 'issues'].map((key) =>
-          `<button type="button" class="filter-chip" data-key="filter-${key}" data-case-filter="${key}" aria-pressed="${view.filter === key}"><md-ripple></md-ripple>${label(key)}</button>`).join('')}
+          `<button type="button" class="filter-chip" data-key="filter-${key}" data-case-filter="${key}" aria-pressed="${view.filter === key}">${label(key)}</button>`).join('')}
       </div>
     </div>
     <div class="case-grid">${shown.map((item) => {
@@ -233,7 +233,7 @@ function renderCases(research, lang, cohort, updates, sealed) {
         ${wait ? `<p class="case-wait" lang="zh-CN">${esc(wait)}</p>` : ''}
       </article>`;
     }).join('') || `<p class="empty">${label('empty')}</p>`}</div>
-    ${cases.length > shown.length ? `<button type="button" id="moreCases" class="more-cases"><md-ripple></md-ripple>${label('more')} (${Math.min(24, cases.length - shown.length)})</button>` : ''}
+    ${cases.length > shown.length ? `<button type="button" id="moreCases" class="more-cases">${label('more')} (${Math.min(24, cases.length - shown.length)})</button>` : ''}
   </details>`;
 }
 
@@ -244,14 +244,14 @@ function renderPaperProgress(paper, lang) {
   const validDone = Number.isInteger(done) && done >= 0;
   const validTotal = Number.isInteger(total) && total >= 0;
   const build = built === true ? 'paperBuildOk' : built === false ? 'paperBuildFailed' : 'paperBuildUnknown';
-  return `<md-outlined-card class="m3-card" data-key="paper-progress"><div class="card-body">
+  return `<div class="m3-card" data-key="paper-progress"><div class="card-body">
     <div class="batch-bar"><strong>${label('paperProgress')}</strong>
       <span>${label('paperChapters')} <b>${validDone ? done : '—'} / ${validTotal ? total : '—'}</b></span>
       <span>${label('paperBuild')} · <span class="badge ${built === true ? 'good' : built === false ? 'bad' : 'neutral'}">${label(build)}</span></span>
       <span>${label('paperSprint')} · ${esc(date(lang, sprint))}</span>
     </div>
     ${validDone && validTotal && total > 0 && done <= total ? `<progress value="${done}" max="${total}" aria-label="${label('paperChapters')}"></progress>` : ''}
-  </div></md-outlined-card>`;
+  </div></div>`;
 }
 
 export function renderResearch(research, lang, activity) {
@@ -277,7 +277,7 @@ export function renderResearch(research, lang, activity) {
   const count = (obj, key) => esc(obj?.[key] ?? '—');
   const stats = (items, keys, plannedLabel = 'planned') => `<div class="plan-stats">${keys.map((key) =>
     `<div><span>${label(key === 'planned' ? plannedLabel : key)}</span><strong>${count(items, key)}</strong></div>`).join('')}</div>`;
-  const total = blocks.length ? `<button type="button" class="all-blocks" data-key="block-total" data-cohort="total" aria-pressed="${cohort === 'total'}"><md-ripple></md-ripple>${label('total')} · ${count(research.totals, 'planned')}</button>` : '';
+  const total = blocks.length ? `<button type="button" class="all-blocks" data-key="block-total" data-cohort="total" aria-pressed="${cohort === 'total'}">${label('total')} · ${count(research.totals, 'planned')}</button>` : '';
   const matrix = blocks.length ? `<div class="plan-matrix" role="group" aria-label="${label('blocks')}">${blocks.map((block) => {
     const key = block.id;
     const items = blockCounts(block);
@@ -285,7 +285,7 @@ export function renderResearch(research, lang, activity) {
     const max = items?.planned || 1;
     const portion = (value) => Math.max(0, Math.min(1, (value || 0) / max));
     return `<button type="button" data-key="block-${esc(key)}" data-cohort="${esc(key)}" aria-pressed="${cohort === key}" class="plan-block${block.sealed ? ' sealed' : ''}">
-      <md-ripple></md-ripple>
+      
       <span class="plan-block-head"><span>${label(key)}</span>${block.sealed ? `<small>${label('locked')}</small>` : ''}</span>
       <strong>${count(items, archive)}<span> / ${count(items, 'planned')}</span></strong>
       <div class="block-bars">
@@ -312,12 +312,12 @@ export function renderResearch(research, lang, activity) {
     ['radiation_count', 'radiation'], ['statistics_intent_cases', 'statisticsIntent']].filter(([key]) => budget[key] != null);
   const snapshotStatus = { connected: 'statisticsSnapshotConnected', not_connected: 'statisticsSnapshotPending' }[research.statistics_snapshot_status] || 'statisticsSnapshotUnknown';
   const diagnostics = Object.entries(research.diagnostics || {});
-  return `${heading}${paper}${warning}<md-elevated-card class="m3-card research-panel" data-key="research-panel"><div class="card-body">
+  return `${heading}${paper}${warning}<div class="m3-card research-panel" data-key="research-panel"><div class="card-body">
     ${budgetKeys.length ? `<div class="budget-chips">${budgetKeys.map(([key, caption]) => {
       const action = budgetAction(key);
       if (!action) return `<span class="budget-chip">${label(caption)} <strong>${count(budget, key)}</strong></span>`;
       const pressed = action.attr === 'cohort' ? !budgetTab && cohort === action.value : budgetTab === action.value;
-      return `<button type="button" class="budget-chip is-interactive" data-key="budget-${esc(action.value)}" data-${action.attr}="${esc(action.value)}" aria-pressed="${pressed}"><md-ripple></md-ripple>${label(caption)} <strong>${count(budget, key)}</strong></button>`;
+      return `<button type="button" class="budget-chip is-interactive" data-key="budget-${esc(action.value)}" data-${action.attr}="${esc(action.value)}" aria-pressed="${pressed}">${label(caption)} <strong>${count(budget, key)}</strong></button>`;
     }).join('')}</div>` : ''}
     ${renderBudgetDetail(research, lang, budgetTab, publicProfiles, publicRadiations, sealed, snapshotStatus)}
     ${matrix}
@@ -342,14 +342,14 @@ export function renderResearch(research, lang, activity) {
         </div>
       </details>
     </div>
-  </div></md-elevated-card>`;
+  </div></div>`;
 }
 
 function renderBudgetDetail(research, lang, budgetTab, profiles, radiations, sealed, snapshotStatus) {
   if (!budgetTab) return '';
   const label = (key) => esc(text(lang, key));
   const publicCases = (research.cases || []).filter((item) => !item.sealed && !sealedId(item.case_id) && !sealed.has(item.block || item.cohort));
-  const header = (title) => `<div class="budget-detail-head"><strong>${title}</strong><button type="button" class="filter-chip" data-budget-tab="close"><md-ripple></md-ripple>${label('closePanel')}</button></div>`;
+  const header = (title) => `<div class="budget-detail-head"><strong>${title}</strong><button type="button" class="filter-chip" data-budget-tab="close">${label('closePanel')}</button></div>`;
   if (budgetTab === 'profiles' || budgetTab === 'radiations') {
     const isProfile = budgetTab === 'profiles';
     const items = isProfile ? profiles : radiations;

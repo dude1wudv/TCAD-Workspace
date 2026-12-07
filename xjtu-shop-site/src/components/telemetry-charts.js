@@ -160,14 +160,14 @@ export function renderTrends(history, window, lang) {
     const title = metric.title[index];
     const legend = `<div class="trend-legend">${labels.map((label, i) => `<span class="legend-${i}">${label}</span>`).join('')}
       ${metric.warning ? `<span class="legend-warning">${metric.warning} GiB ${lang === 'zh' ? '警戒线' : 'warning'}</span><small>${lang === 'zh' ? '各层余量不可相加' : 'Each layer is measured independently'}</small>` : ''}</div>`;
-    if (!data.length) return `<md-elevated-card class="m3-card trend-card" id="trend-${key}"><div class="card-body"><h3>${title}</h3>${legend}<p class="empty">${lang === 'zh' ? '等待趋势样本' : 'Awaiting samples'}</p></div></md-elevated-card>`;
+    if (!data.length) return `<div class="m3-card trend-card" id="trend-${key}"><div class="card-body"><h3>${title}</h3>${legend}<p class="empty">${lang === 'zh' ? '等待趋势样本' : 'Awaiting samples'}</p></div></div>`;
     const end = data.at(-1)[0];
     const start = end - (recent ? 7200 : 86400);
     const topValue = metric.max || Math.max(metric.warning ? metric.warning + 4 : metric.stepped ? 2 : 4,
       Math.ceil(Math.max(...data.flatMap((row) => row.slice(1))) / (metric.stepped ? 2 : 4)) * (metric.stepped ? 2 : 4));
     const x = (ts) => plot.left + (plot.right - plot.left) * limit((ts - start) / (end - start), 0, 1);
     const y = (value) => plot.bottom - (plot.bottom - plot.top) * value / topValue;
-    return `<md-elevated-card class="m3-card trend-card" id="trend-${key}"><div class="card-body"><div class="trend-head"><h3>${title}</h3>${legend}</div>
+    return `<div class="m3-card trend-card" id="trend-${key}"><div class="card-body"><div class="trend-head"><h3>${title}</h3>${legend}</div>
       <svg class="trend-svg" viewBox="0 0 320 112" tabindex="0" role="group"
         aria-label="${title} · ${window} · ${lang === 'zh' ? '用左右方向键查看采样' : 'Use arrow keys to inspect samples'}"
         data-points="${escapeHtml(JSON.stringify(data))}" data-start="${start}" data-end="${end}" data-metric="${key}">
@@ -175,7 +175,7 @@ export function renderTrends(history, window, lang) {
         ${[start, (start + end) / 2, end].map((ts, i) => `<text x="${x(ts)}" y="106" text-anchor="${['start', 'middle', 'end'][i]}">${escapeHtml(tickTime.format(new Date(ts * 1000)))}</text>`).join('')}
         ${metric.warning ? `<line class="chart-warning" x1="${plot.left}" x2="${plot.right}" y1="${y(metric.warning)}" y2="${y(metric.warning)}"/>` : ''}
         ${labels.map((_, i) => `<path class="series series-${i}" d="${drawSeries(data, i + 1, x, y, metric.stepped, recent ? 120 : 600)}"/>`).join('')}
-      </svg><output class="trend-tooltip" aria-live="polite"></output></div></md-elevated-card>`;
+      </svg><output class="trend-tooltip" aria-live="polite"></output></div></div>`;
   }).join('');
 }
 

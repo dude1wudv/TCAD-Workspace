@@ -29,7 +29,8 @@ export const portalContent = {
         quickLinks: [
           { label: 'Results', href: 'https://tcad.xjtu.shop/#results', icon: 'radiation' },
           { label: 'Agent Architecture', href: 'https://tcad.xjtu.shop/#architecture', icon: 'agent' },
-          { label: 'Tech Docs', href: 'https://tcad.xjtu.shop/docs/', icon: 'docs' }
+          { label: 'Tech Docs', href: 'https://tcad.xjtu.shop/docs/', icon: 'docs' },
+          { label: 'Invited Research Desk', href: 'https://tcad.xjtu.shop/desk/', icon: 'agent' }
         ]
       },
       status: {
@@ -127,7 +128,8 @@ export const portalContent = {
         quickLinks: [
           { label: '仿真成果', href: 'https://tcad.xjtu.shop/#results', icon: 'radiation' },
           { label: 'Agent 架构', href: 'https://tcad.xjtu.shop/#architecture', icon: 'agent' },
-          { label: '技术文档', href: 'https://tcad.xjtu.shop/docs/', icon: 'docs' }
+          { label: '技术文档', href: 'https://tcad.xjtu.shop/docs/', icon: 'docs' },
+          { label: '受邀研究台', href: 'https://tcad.xjtu.shop/desk/', icon: 'agent' }
         ]
       },
       status: {

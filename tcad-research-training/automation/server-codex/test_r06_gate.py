@@ -3,6 +3,7 @@ import copy
 import importlib.util
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -411,6 +412,18 @@ class AdmissionTests(unittest.TestCase):
         admission["case_draw_map"] = self.ref("draw-map.json")
         with self.assertRaises(gate.Pending):
             gate.case_draw_binding(self.root, self.contract, manifest, admission, case, selected)
+
+    def test_frozen_selection_replay_requires_pinned_version_and_verifier_hash(self):
+        source = self.root / "sampler.py"
+        source.write_text("def validate_selection(frame, selection):\n    return selection\n", encoding="utf-8")
+        frame = {}
+        selection = {"design": {"python_version": sys.version.split()[0]}}
+        gate.replay_selection(source, gate.sha(source), frame, selection, {})
+        with self.assertRaises(gate.Pending):
+            gate.replay_selection(source, "0" * 64, frame, selection, {})
+        selection["design"].pop("python_version")
+        with self.assertRaises(gate.Pending):
+            gate.replay_selection(source, gate.sha(source), frame, selection, {})
 
 
 class RuntimeAdmissionTests(unittest.TestCase):

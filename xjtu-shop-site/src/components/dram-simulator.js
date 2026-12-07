@@ -16,7 +16,6 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
   let resizeObserver = null;
   let autoDemoTimer = 0;
 
-  // Live animation state for physics particles & waveforms
   const simState = {
     t: 0,
     progress: 1,
@@ -64,11 +63,11 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
 
     if (activePreset === 'v4') {
       const branches = [
-        { angle: 0.42, len: 0.34, color: '#6ee0b4', width: 2.3, label: 'p / α' },
-        { angle: 1.08, len: 0.28, color: '#ff8f70', width: 2.6, label: 'Si*' },
-        { angle: -0.58, len: 0.25, color: '#7eb7ff', width: 1.9, label: 'Li7' },
-        { angle: 2.35, len: 0.21, color: '#ffc57a', width: 1.8, label: 'n' },
-        { angle: -1.35, len: 0.19, color: '#cfbaff', width: 1.7, label: 'γ' }
+        { angle: 0.42, len: 0.34, color: '#6dc29c', width: 2.2, label: 'p / α' },
+        { angle: 1.08, len: 0.28, color: '#de8268', width: 2.4, label: 'Si*' },
+        { angle: -0.58, len: 0.25, color: '#6fb1ca', width: 1.9, label: 'Li7' },
+        { angle: 2.35, len: 0.21, color: '#e0a965', width: 1.8, label: 'n' },
+        { angle: -1.35, len: 0.19, color: '#b4a3d9', width: 1.7, label: 'γ' }
       ];
       branches.forEach((b, i) => {
         const jitter = (seededRand(baseSeed + i) - 0.5) * 0.26;
@@ -85,7 +84,6 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
           label: b.label
         });
       });
-      // Funnel charges drifting toward Storage Node (~0.36, 0.33)
       for (let i = 0; i < 16; i += 1) {
         const rx = simState.impactX + (seededRand(baseSeed + 20 + i) - 0.5) * 0.14;
         const ry = simState.impactY + (seededRand(baseSeed + 40 + i) - 0.5) * 0.14;
@@ -113,7 +111,6 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
         readout: 'MAE 0.53 / 0.40 mV'
       };
     } else {
-      // D1 differential offset cancellation
       for (let i = 0; i < 12; i += 1) {
         simState.charges.push({
           sx: 0.50,
@@ -176,16 +173,16 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
 
   function drawScene(ctx, w, h) {
     const isDark = document.documentElement.dataset.theme === 'dark';
-    const bgTop = isDark ? '#080e19' : '#0f1829';
-    const bgBot = isDark ? '#0d1626' : '#16233b';
+    const bgTop = isDark ? '#111110' : '#191816';
+    const bgBot = isDark ? '#171614' : '#21201d';
     const grd = ctx.createLinearGradient(0, 0, 0, h);
     grd.addColorStop(0, bgTop);
     grd.addColorStop(1, bgBot);
     ctx.fillStyle = grd;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle scientific grid
-    ctx.strokeStyle = 'rgba(138, 186, 255, 0.065)';
+    // Calibrated warm instrument reticle grid
+    ctx.strokeStyle = 'rgba(245, 243, 238, 0.055)';
     ctx.lineWidth = 1;
     const step = 28;
     for (let x = step; x < w; x += step) {
@@ -201,14 +198,14 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
       ctx.stroke();
     }
 
-    // 1T1C Schematic Cross-Section Layers
+    // 1T1C Schematic Cross-Section Layers (Warm Graphite Substrate)
     const siTop = h * 0.31;
     const subFill = ctx.createLinearGradient(0, siTop, 0, h);
-    subFill.addColorStop(0, 'rgba(34, 58, 96, 0.42)');
-    subFill.addColorStop(1, 'rgba(16, 28, 50, 0.72)');
+    subFill.addColorStop(0, 'rgba(66, 63, 57, 0.34)');
+    subFill.addColorStop(1, 'rgba(32, 31, 28, 0.62)');
     ctx.fillStyle = subFill;
     ctx.fillRect(w * 0.06, siTop, w * 0.88, h * 0.62);
-    ctx.strokeStyle = 'rgba(138, 186, 255, 0.24)';
+    ctx.strokeStyle = 'rgba(245, 243, 238, 0.16)';
     ctx.strokeRect(w * 0.06, siTop, w * 0.88, h * 0.62);
 
     // Deep Trench Storage Node (SN)
@@ -216,10 +213,10 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
     const snY = h * 0.24;
     const snW = w * 0.13;
     const snH = h * 0.36;
-    ctx.fillStyle = 'rgba(0, 145, 234, 0.22)';
+    ctx.fillStyle = 'rgba(111, 177, 202, 0.18)';
     ctx.fillRect(snX, snY, snW, snH);
-    ctx.strokeStyle = 'rgba(126, 183, 255, 0.65)';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(111, 177, 202, 0.72)';
+    ctx.lineWidth = 1.3;
     ctx.strokeRect(snX, snY, snW, snH);
 
     // Wordline Gate (WL)
@@ -227,9 +224,9 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
     const wlY = h * 0.20;
     const wlW = w * 0.11;
     const wlH = h * 0.11;
-    ctx.fillStyle = 'rgba(110, 224, 180, 0.22)';
+    ctx.fillStyle = 'rgba(109, 194, 156, 0.18)';
     ctx.fillRect(wlX, wlY, wlW, wlH);
-    ctx.strokeStyle = 'rgba(110, 224, 180, 0.7)';
+    ctx.strokeStyle = 'rgba(109, 194, 156, 0.72)';
     ctx.strokeRect(wlX, wlY, wlW, wlH);
 
     // Bitline BL & Neutral Reference Cell (D1 highlighted)
@@ -237,25 +234,24 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
     const blY = h * 0.24;
     const blW = w * 0.14;
     const blH = h * 0.12;
-    ctx.fillStyle = activePreset === 'd1' ? 'rgba(207, 186, 255, 0.26)' : 'rgba(255, 197, 122, 0.16)';
+    ctx.fillStyle = activePreset === 'd1' ? 'rgba(180, 163, 217, 0.24)' : 'rgba(224, 169, 101, 0.15)';
     ctx.fillRect(blX, blY, blW, blH);
-    ctx.strokeStyle = activePreset === 'd1' ? 'rgba(207, 186, 255, 0.85)' : 'rgba(255, 197, 122, 0.55)';
+    ctx.strokeStyle = activePreset === 'd1' ? 'rgba(180, 163, 217, 0.82)' : 'rgba(224, 169, 101, 0.58)';
     ctx.strokeRect(blX, blY, blW, blH);
 
-    // Architectural labels
-    ctx.font = '600 10.5px "Cascadia Mono", Consolas, monospace';
-    ctx.fillStyle = 'rgba(216, 230, 255, 0.85)';
+    // Architectural schematic labels
+    ctx.font = '500 10.5px "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace';
+    ctx.fillStyle = 'rgba(232, 229, 222, 0.88)';
     ctx.fillText('SN Capacitor', snX + 4, snY - 6);
-    ctx.fillStyle = 'rgba(110, 224, 180, 0.9)';
+    ctx.fillStyle = 'rgba(109, 194, 156, 0.92)';
     ctx.fillText('WL', wlX + wlW * 0.32, wlY - 6);
-    ctx.fillStyle = activePreset === 'd1' ? 'rgba(207, 186, 255, 0.95)' : 'rgba(255, 197, 122, 0.88)';
+    ctx.fillStyle = activePreset === 'd1' ? 'rgba(180, 163, 217, 0.95)' : 'rgba(224, 169, 101, 0.88)';
     ctx.fillText(activePreset === 'd1' ? 'BL / Neutral Ref' : 'Bitline BL', blX + 4, blY - 6);
-    ctx.fillStyle = 'rgba(158, 176, 200, 0.72)';
+    ctx.fillStyle = 'rgba(184, 178, 168, 0.72)';
     ctx.fillText('Si P-Well Substrate', w * 0.08, h * 0.89);
 
     const prog = Math.min(1, simState.progress);
 
-    // Draw D1 common-mode / differential waves when in d1 mode
     if (activePreset === 'd1') {
       const waveY = h * 0.66;
       ctx.save();
@@ -268,7 +264,7 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
-      ctx.strokeStyle = 'rgba(255, 143, 112, 0.78)';
+      ctx.strokeStyle = 'rgba(222, 130, 104, 0.84)';
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
@@ -281,19 +277,18 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
-      ctx.strokeStyle = '#6ee0b4';
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#6dc29c';
+      ctx.lineWidth = 2.1;
       ctx.stroke();
 
-      ctx.font = '600 10px "Cascadia Mono", Consolas, monospace';
-      ctx.fillStyle = 'rgba(255, 143, 112, 0.9)';
+      ctx.font = '500 10px "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace';
+      ctx.fillStyle = 'rgba(222, 130, 104, 0.92)';
       ctx.fillText('Fixed Ref: +12.5 mV', w * 0.12, waveY - 26);
-      ctx.fillStyle = '#6ee0b4';
+      ctx.fillStyle = '#6dc29c';
       ctx.fillText('Matched Net: -0.26 mV CM · 4.69 mV Signal', w * 0.12, waveY + 34);
       ctx.restore();
     }
 
-    // Draw primary particle track
     if (simState.primaryPath.length >= 2) {
       const p0 = simState.primaryPath[0];
       const pv = simState.primaryPath[1];
@@ -304,10 +299,11 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
       const cy = (p0.y + (pv.y - p0.y) * primarySeg) * h;
 
       ctx.save();
-      ctx.shadowColor = activePreset === 'v3' ? '#6ee0b4' : '#7eb7ff';
-      ctx.shadowBlur = 10;
-      ctx.strokeStyle = activePreset === 'v3' ? '#6ee0b4' : '#7eb7ff';
-      ctx.lineWidth = activePreset === 'v3' ? 2.8 : 2.1;
+      const trackColor = activePreset === 'v3' ? '#6dc29c' : '#6fb1ca';
+      ctx.shadowColor = trackColor;
+      ctx.shadowBlur = 7;
+      ctx.strokeStyle = trackColor;
+      ctx.lineWidth = activePreset === 'v3' ? 2.6 : 2.0;
       ctx.beginPath();
       ctx.moveTo(p0.x * w, p0.y * h);
       ctx.lineTo(cx, cy);
@@ -315,7 +311,7 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
 
       if (p2 && prog > 0.42) {
         const tailSeg = Math.min(1, (prog - 0.42) * 1.9);
-        ctx.globalAlpha = 0.65;
+        ctx.globalAlpha = 0.62;
         ctx.beginPath();
         ctx.moveTo(pv.x * w, pv.y * h);
         ctx.lineTo((pv.x + (p2.x - pv.x) * tailSeg) * w, (pv.y + (p2.y - pv.y) * tailSeg) * h);
@@ -324,18 +320,17 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
       ctx.restore();
     }
 
-    // Nuclear reaction vertex & secondary tracks (v4)
     if (simState.vertex && prog > 0.35) {
       const secProg = Math.min(1, (prog - 0.35) * 1.55);
       const vx = simState.vertex.x * w;
       const vy = simState.vertex.y * h;
 
-      simState.pulseRings.forEach(ring => {
+      simState.pulseRings.forEach(() => {
         const radius = 6 + secProg * 36;
         ctx.beginPath();
         ctx.arc(vx, vy, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(138, 186, 255, ${(1 - secProg * 0.72).toFixed(2)})`;
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = `rgba(111, 177, 202, ${(1 - secProg * 0.72).toFixed(2)})`;
+        ctx.lineWidth = 1.3;
         ctx.stroke();
       });
 
@@ -348,28 +343,26 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
         ctx.strokeStyle = s.color;
         ctx.lineWidth = s.width;
         ctx.shadowColor = s.color;
-        ctx.shadowBlur = 8;
+        ctx.shadowBlur = 6;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.lineTo(ex, ey);
         ctx.stroke();
         if (secProg > 0.65) {
           ctx.shadowBlur = 0;
-          ctx.font = '700 10px "Cascadia Mono", Consolas, monospace';
+          ctx.font = '600 10px "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace';
           ctx.fillStyle = s.color;
           ctx.fillText(s.label, ex + 4, ey - 2);
         }
         ctx.restore();
       });
 
-      // Glowing vertex core
       ctx.beginPath();
-      ctx.arc(vx, vy, 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
+      ctx.arc(vx, vy, 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = '#faf9f5';
       ctx.fill();
     }
 
-    // Charge funneling packets drifting into SN
     if (prog > 0.25) {
       simState.charges.forEach(c => {
         const local = Math.max(0, Math.min(1, (prog - 0.22 - c.delay) * 1.65));
@@ -378,20 +371,20 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
         const cx = (c.sx + (c.tx - c.sx) * eased) * w;
         const cy = (c.sy + (c.ty - c.sy) * eased) * h;
         ctx.beginPath();
-        ctx.arc(cx, cy, 2.3, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(110, 224, 180, ${(1 - local * 0.35).toFixed(2)})`;
+        ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(109, 194, 156, ${(1 - local * 0.35).toFixed(2)})`;
         ctx.fill();
       });
     }
 
-    // Bottom-right mini oscilloscope waveform overlay
+    // Calibrated inset transient oscilloscope
     const scopeW = Math.min(154, w * 0.34);
     const scopeH = 44;
     const scopeX = w - scopeW - 12;
     const scopeY = h - scopeH - 12;
-    ctx.fillStyle = 'rgba(7, 13, 24, 0.78)';
+    ctx.fillStyle = 'rgba(18, 17, 15, 0.84)';
     ctx.fillRect(scopeX, scopeY, scopeW, scopeH);
-    ctx.strokeStyle = 'rgba(138, 186, 255, 0.28)';
+    ctx.strokeStyle = 'rgba(245, 243, 238, 0.18)';
     ctx.lineWidth = 1;
     ctx.strokeRect(scopeX, scopeY, scopeW, scopeH);
 
@@ -406,12 +399,12 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
       if (i === 0) ctx.moveTo(sx, sy);
       else ctx.lineTo(sx, sy);
     }
-    ctx.strokeStyle = '#7eb7ff';
-    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = '#6fb1ca';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    ctx.font = '600 9.5px "Cascadia Mono", Consolas, monospace';
-    ctx.fillStyle = 'rgba(216, 230, 255, 0.76)';
+    ctx.font = '500 9.5px "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace';
+    ctx.fillStyle = 'rgba(226, 223, 215, 0.78)';
     ctx.fillText('ΔV_SN Transient', scopeX + 6, scopeY + scopeH - 5);
   }
 
@@ -452,71 +445,77 @@ export function createDramSimulator({ lang = 'zh', onNavigateView, copy }) {
   function renderHtml() {
     const h = copy[currentLang].hero;
     return `
-      <div class="sim-stage-card">
+      <div class="sim-stage-inline">
         <div class="sim-stage-head">
           <div class="sim-title-wrap">
-            <strong>${escapeHtml(h.blueprintTitle)}</strong>
-            <span class="sim-demo-badge">${escapeHtml(h.simDemoBadge)}</span>
+            <h3>${escapeHtml(h.blueprintTitle)}</h3>
+            <span class="mono sim-demo-meta">${escapeHtml(h.simDemoBadge)}</span>
           </div>
           <div class="sim-head-actions">
             <span class="sim-hud-counter mono" id="simEventCounter">#01</span>
-            <button type="button" class="sim-fire-btn" id="simFireBtn">
+            <button type="button" class="btn btn-primary btn-sm" id="simFireBtn">
               ${icon('radiation')}
               <span>${escapeHtml(h.simFireBtn)}</span>
             </button>
           </div>
         </div>
 
-        <div class="pill-track sim-preset-track" id="simPresetTrack" role="tablist" aria-label="${escapeHtml(h.blueprintTitle)}">
-          <span class="pill-thumb" aria-hidden="true"></span>
-          ${h.simPresets.map(p => `
-            <button
-              type="button"
-              role="tab"
-              class="pill-tab ${p.id === activePreset ? 'is-active' : ''}"
-              aria-selected="${String(p.id === activePreset)}"
-              data-pill-value="${p.id}">
-              ${escapeHtml(p.label)}
-            </button>
-          `).join('')}
-        </div>
+        <div class="sim-body-grid">
+          <div class="sim-canvas-col">
+            <div class="pill-track sim-preset-track" id="simPresetTrack" role="tablist" aria-label="${escapeHtml(h.blueprintTitle)}">
+              <span class="pill-thumb" aria-hidden="true"></span>
+              ${h.simPresets.map(p => `
+                <button
+                  type="button"
+                  role="tab"
+                  class="pill-tab ${p.id === activePreset ? 'is-active' : ''}"
+                  aria-selected="${String(p.id === activePreset)}"
+                  data-pill-value="${p.id}">
+                  ${escapeHtml(p.label)}
+                </button>
+              `).join('')}
+            </div>
 
-        <div class="sim-canvas-wrap">
-          <canvas id="dramSimCanvas" aria-label="${escapeHtml(h.blueprintTitle)}"></canvas>
-          <span class="sim-canvas-hint">${escapeHtml(h.simClickHint)}</span>
-        </div>
-
-        <div class="sim-telemetry-bar">
-          <div>
-            <span id="simStatALabel">${escapeHtml(getPresetCopy(activePreset).statLabel)}</span>
-            <strong class="sim-hud-val mono" id="simStatAVal">--</strong>
+            <div class="sim-canvas-wrap">
+              <canvas id="dramSimCanvas" aria-label="${escapeHtml(h.blueprintTitle)}"></canvas>
+              <span class="sim-canvas-hint">${escapeHtml(h.simClickHint)}</span>
+            </div>
           </div>
-          <div>
-            <span>${escapeHtml(h.simNodeDropLabel)}</span>
-            <strong class="sim-hud-val mono" id="simStatBVal">--</strong>
-          </div>
-          <div>
-            <span>${escapeHtml(h.simReadoutLabel)}</span>
-            <strong class="sim-hud-val mono" id="simStatCVal">--</strong>
+
+          <div class="sim-readout-col">
+            <div class="sim-telemetry-bar">
+              <div>
+                <span id="simStatALabel">${escapeHtml(getPresetCopy(activePreset).statLabel)}</span>
+                <strong class="sim-hud-val mono" id="simStatAVal">--</strong>
+              </div>
+              <div>
+                <span>${escapeHtml(h.simNodeDropLabel)}</span>
+                <strong class="sim-hud-val mono" id="simStatBVal">--</strong>
+              </div>
+              <div>
+                <span>${escapeHtml(h.simReadoutLabel)}</span>
+                <strong class="sim-hud-val mono" id="simStatCVal">--</strong>
+              </div>
+            </div>
+
+            <p class="sim-preset-caption" id="simPresetCaption">${escapeHtml(getPresetCopy(activePreset).caption)}</p>
+
+            <div class="sim-pipeline-row" role="group" aria-label="${escapeHtml(h.blueprintHint)}">
+              ${h.nodes.map((n, idx) => `
+                <button
+                  type="button"
+                  class="sim-pipe-btn ${idx === activeStageIdx ? 'is-active' : ''}"
+                  aria-pressed="${String(idx === activeStageIdx)}"
+                  data-pipe-idx="${idx}">
+                  <span class="mono">${escapeHtml(n.step)}</span>
+                  <strong>${escapeHtml(n.name)}</strong>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="sim-pipe-detail" id="simPipeDetail"></div>
           </div>
         </div>
-
-        <p class="sim-preset-caption" id="simPresetCaption">${escapeHtml(getPresetCopy(activePreset).caption)}</p>
-
-        <div class="sim-pipeline-row" role="group" aria-label="${escapeHtml(h.blueprintHint)}">
-          ${h.nodes.map((n, idx) => `
-            <button
-              type="button"
-              class="sim-pipe-btn ${idx === activeStageIdx ? 'is-active' : ''}"
-              aria-pressed="${String(idx === activeStageIdx)}"
-              data-pipe-idx="${idx}">
-              <span class="mono">${escapeHtml(n.step)}</span>
-              <strong>${escapeHtml(n.name)}</strong>
-            </button>
-          `).join('')}
-        </div>
-
-        <div class="sim-pipe-detail" id="simPipeDetail"></div>
       </div>
     `;
   }

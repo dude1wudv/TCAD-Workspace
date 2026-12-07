@@ -400,6 +400,50 @@ def _r06_variance(sizes, outcomes_by_stratum, *, n, area, subsampled_b0):
     return area * (area * math.fsum(terms)), None
 
 
+def _r06_upper_count(population, draws, observed, alpha):
+    if draws == 0:
+        return population
+    if draws == population:
+        return observed
+
+    from scipy.stats import hypergeom
+
+    # Largest number of errors in the frame still consistent with the draw.
+    lower, upper = observed, population - draws + observed
+    while lower < upper:
+        candidate = (lower + upper + 1) // 2
+        if hypergeom.logcdf(observed, population, candidate, draws) >= math.log(alpha):
+            lower = candidate
+        else:
+            upper = candidate - 1
+    return lower
+
+
+def _r06_sampling_upper(sizes, draws, outcomes, *, n, area, confidence):
+    # The uniform b0 subset of the pooled b1 draw is uniform within each
+    # original stratum conditional on the realized b0 counts.
+    draw_counts = Counter(h for h, _ in draws.values())
+    missing_counts = Counter(h for event, (h, _) in draws.items() if event not in outcomes)
+    error_counts = Counter(draws[event][0] for event, row in outcomes.items() if row["y"] == 1)
+    # Fill missing labels as errors only when calculating a conservative limit.
+    sampled_non_census = sum(0 < draw_counts[h] < size for h, size in sizes.items())
+    alpha = (1 - confidence) / max(1, sampled_non_census)
+    strata = [
+        {"stratum_id": h, "N_h": size, "selected_primary_count": draw_counts[h],
+         "accepted_upset_count": error_counts[h], "missing_accepted_primary_count": missing_counts[h],
+         "upper_affected_count": _r06_upper_count(size, draw_counts[h], error_counts[h] + missing_counts[h], alpha)}
+        for h, size in sizes.items()
+    ]
+    upper_count = sum(row["upper_affected_count"] for row in strata)
+    return {
+        "confidence": confidence, "upper_cm2_per_observed_bit": area * (upper_count / n),
+        "method": "finite_frame_hypergeometric" if len(sizes) == 1 else "stratum_hypergeometric_bonferroni",
+        "conditioning": "realized_stratum_sample_counts", "upper_affected_count": upper_count,
+        "missing_outcomes_treated_as_errors_for_limit_only": len(draws) - len(outcomes),
+        "strata": strata,
+    }
+
+
 def estimate_r06_cross_section(
     selection,
     case_draw_map,
@@ -408,6 +452,8 @@ def estimate_r06_cross_section(
     stored_bit: int,
     expected_selection_sha256: str,
     area_normalization_validated: bool,
+    allow_incomplete: bool = False,
+    confidence: float = 0.95,
 ) -> dict:
     """Estimate one r0.6 cell's SN1 cross section for one observed state.
 
@@ -419,13 +465,18 @@ def estimate_r06_cross_section(
     acceptance_evidence_sha256, statistics_eligible=True, selection_mechanism,
     and scale_factor=1. Optional stratum_id and scalar inclusion_probability
     must match the frozen draw for that state.
-    Invalid or incomplete evidence raises ValueError. Variance covers sampling
-    from this finite frame only. Other blocks and states have separate estimates.
+    Invalid evidence raises ValueError. With allow_incomplete, absent accepted
+    labels produce a completion range and no point estimate. Sampling variance
+    and the one-sided upper limit are conditional on the frozen finite frame.
+    Other blocks and states have separate estimates.
     """
     if type(stored_bit) is not int or stored_bit not in (0, 1):
         raise ValueError("stored_bit must be 0 or 1")
     if area_normalization_validated is not True:
         raise ValueError("source-area normalization has not been verified")
+    confidence = _number(confidence, "confidence", positive=True)
+    if confidence >= 1:
+        raise ValueError("confidence must be strictly below 1")
     if not isinstance(selection, dict) or selection.get("schema") != "r06-frozen-sample-v1":
         raise ValueError("r0.6 frozen sample receipt required")
     if not isinstance(case_draw_map, dict) or case_draw_map.get("schema") != "tcad-r06-cell-case-binding-v1":
@@ -483,17 +534,21 @@ def estimate_r06_cross_section(
                 or _number(row.get("inclusion_probability", pi), "label inclusion_probability", positive=True) != pi):
             raise ValueError("label stratum or probability differs from the frozen draw")
         outcomes[event] = row
-    if outcomes.keys() != expected.keys():
+    missing = expected.keys() - outcomes.keys()
+    if missing and not allow_incomplete:
         raise ValueError("missing selected outcomes")
 
     outcomes_by_stratum = {h: [] for h in sizes}
-    for event, (h, _) in expected.items():
-        outcomes_by_stratum[h].append(outcomes[event]["y"])
-    sigma = area * (math.fsum(outcomes[event]["y"] / pi for event, (_, pi) in expected.items()) / n)
-    variance, variance_reason = _r06_variance(
-        sizes, outcomes_by_stratum, n=n, area=area, subsampled_b0=stored_bit == 0 and rho0 < 1
-    )
-    if not math.isfinite(sigma) or (variance is not None and not math.isfinite(variance)):
+    for event, row in outcomes.items():
+        outcomes_by_stratum[expected[event][0]].append(row["y"])
+    lower_weight = math.fsum(row["y"] / expected[event][1] for event, row in outcomes.items())
+    missing_weight = math.fsum(1 / expected[event][1] for event in missing)
+    lower = area * (lower_weight / n)
+    upper = area * ((lower_weight + missing_weight) / n)
+    subsampled_b0 = stored_bit == 0 and rho0 < 1
+    variance, variance_reason = (None, "missing accepted outcomes") if missing else _r06_variance(
+        sizes, outcomes_by_stratum, n=n, area=area, subsampled_b0=subsampled_b0)
+    if not math.isfinite(upper) or (variance is not None and not math.isfinite(variance)):
         raise ValueError("cross section or sampling variance overflows")
     return {
         "schema": "r06-design-based-cross-section-v1",
@@ -503,13 +558,19 @@ def estimate_r06_cross_section(
         "condition": dict(condition),
         "stored_bit": stored_bit,
         "conditional_b0_probability": rho0 if stored_bit == 0 else None,
-        "statistics_eligible": True,
+        "statistics_eligible": not missing,
         "N_primary": n,
         "source_area_cm2": area,
         "selected_primary_count": len(expected),
-        "cross_section_cm2_per_observed_bit": sigma,
+        "accepted_primary_count": len(outcomes),
+        "accepted_upset_count": sum(row["y"] for row in outcomes.values()),
+        "missing_accepted_primary_count": len(missing),
+        "cross_section_cm2_per_observed_bit": lower if not missing else None,
+        "estimate_completion_range_cm2_per_observed_bit": [lower, upper] if missing else None,
         "design_variance_cm4_per_observed_bit_squared": variance,
         "variance_unavailable_reason": variance_reason,
+        "sampling_upper_limit": _r06_sampling_upper(
+            sizes, expected, outcomes, n=n, area=area, confidence=confidence),
         "manifest_sha256": case_draw_map["manifest_sha256"],
         "selection_sha256": expected_selection_sha256,
         "frame_sha256": selection["frame_sha256"],
@@ -519,8 +580,8 @@ def estimate_r06_cross_section(
         "response_context_sha256": selection["response_context_sha256"],
         "selected_draws": [
             {"event_id": event, "case_id": case_ids[event, stored_bit], "stratum_id": h,
-             "inclusion_probability": pi, "y": outcomes[event]["y"],
-             "acceptance_evidence_sha256": outcomes[event]["acceptance_evidence_sha256"]}
+             "inclusion_probability": pi, "y": outcomes.get(event, {}).get("y"),
+             "acceptance_evidence_sha256": outcomes.get(event, {}).get("acceptance_evidence_sha256")}
             for event, (h, pi) in expected.items()
         ],
     }

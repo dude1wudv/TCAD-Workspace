@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import importlib.util
 import json
 from pathlib import Path
 import tempfile
@@ -10,7 +11,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from dram_predictor.data import DataError, LeakageError, Snapshot, head_valid
+from dram_predictor.data import DataError, LeakageError, Snapshot, file_hash, head_valid
 from dram_predictor.features import Encoder, record
 from dram_predictor.splits import connected_groups, grouped_folds, split_manifest, stopping_split
 from fixtures import make_fixture, make_snapshot, read_rows, rewrite_table
@@ -70,6 +71,24 @@ class DataIsolationTests(unittest.TestCase):
         for fold in grouped_folds(view):
             self.assertEqual("synthetic-profile-000" in fold.train.profiles,
                              "synthetic-profile-001" in fold.train.profiles)
+
+    def test_common_random_numbers_connect_profiles_with_distinct_primaries(self):
+        path = self.fixture()
+        rows = read_rows(self.root / "conditions.jsonl")
+        profiles = ("synthetic-profile-000", "synthetic-profile-001")
+        for row in rows:
+            if row["profile_id"] in profiles:
+                row["crn_group_id"] = "shared-transport"
+        rewrite_table(path, "conditions.jsonl", rows)
+        snapshot = Snapshot.load(path)
+        view = snapshot.view(snapshot.development_conditions)
+        self.assertEqual(len(connected_groups(view)), 11)
+        for fold in grouped_folds(view):
+            self.assertEqual(profiles[0] in fold.train.profiles, profiles[1] in fold.train.profiles)
+        separate = [snapshot.view({row["condition_id"] for row in view.conditions if row["profile_id"] == profile})
+                    for profile in profiles]
+        with self.assertRaisesRegex(LeakageError, "common random numbers group"):
+            separate[0].assert_disjoint(separate[1])
 
     def test_transitive_event_control_and_count_reuse_forms_one_group(self):
         path = self.fixture()
@@ -314,6 +333,71 @@ class DataIsolationTests(unittest.TestCase):
         train.assert_disjoint(stop)
         self.assertEqual(train.condition_ids | stop.condition_ids, snapshot.development_conditions)
         self.assertTrue(stop.condition_ids)
+
+
+class R06DevelopmentExportTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        script = Path(__file__).resolve().parents[1] / "export_r06_dev.py"
+        spec = importlib.util.spec_from_file_location("export_r06_dev", script)
+        cls.exporter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.exporter)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.pool = {
+            "pool": ["synthetic-crn", "G0"],
+            "source": {"run_id": "synthetic-run", "ledger_sha256": "a" * 64,
+                       "archive_receipt_verified": True, "zero_si_ionizing_count": 1},
+            "deposition_eV_by_event": [0, 250_000],
+            "conditions": [
+                {"condition_id": f"{profile}:G0", "profile_id": profile, "radiation_id": "G0",
+                 "cohort": "development", "domain": "DDR5", "primary_count": 2,
+                 "categories": {"particle": "proton", "structure_family": "synthetic-fin"},
+                 "features": {"gate_length_nm": 14, "incident_energy_MeV": 10,
+                              "acceptor_scale": scale}}
+                for profile, scale in (("D0-nominal", 1.0), ("D3-low-acceptor", 0.8))
+            ],
+        }
+
+    def test_shared_native_pool_preserves_transport_identity_and_zero(self):
+        folder = self.root / "shard"
+        info = self.exporter.build_shard(folder, {}, [self.pool])
+        snapshot = Snapshot.load(self.root / info["manifest"])
+        tables = ("conditions.jsonl", "primaries.jsonl", "development.responses.jsonl",
+                  "development.controls.jsonl", "development.counts.jsonl")
+        self.assertEqual(snapshot.manifest["files_sha256"],
+                         {name: file_hash(folder / name) for name in tables})
+        self.assertEqual(snapshot.data_stage, "transport_only")
+        self.assertEqual((snapshot.responses, snapshot.controls, snapshot.counts), ([], [], []))
+        self.assertEqual(len(snapshot.primaries), 4)
+        self.assertEqual(info["unique_source_primaries"], 2)
+        self.assertEqual(info["zero_si_ionizing_primaries"], 1)
+        for event, energy_MeV in enumerate((0.0, 0.25)):
+            rows = [row for row in snapshot.primaries.values()
+                    if row["source_primary_id"] == f"synthetic-run:{event}"]
+            self.assertCountEqual([row["condition_id"] for row in rows],
+                                  ["D0-nominal:G0", "D3-low-acceptor:G0"])
+            self.assertNotEqual(rows[0]["primary_id"], rows[1]["primary_id"])
+            for row in rows:
+                self.assertEqual(row["transport"]["ionizing_si_MeV"], energy_MeV)
+                self.assertIsNone(row.get("source_off"))
+                self.assertIsNone(row.get("source_features"))
+                self.assertNotIn("labels", row)
+
+    def test_shard_rejects_holdout_rows_mislabeled_as_development(self):
+        for profile, radiation in (("H0-long-channel", "G0"), ("D0-nominal", "C2")):
+            with self.subTest(profile=profile, radiation=radiation):
+                pool = copy.deepcopy(self.pool)
+                pool["pool"][1] = radiation
+                row = pool["conditions"][0]
+                row.update(profile_id=profile, radiation_id=radiation,
+                           condition_id=f"{profile}:{radiation}")
+                pool["conditions"] = [row]
+                with self.assertRaisesRegex(ValueError, "Invalid development condition"):
+                    self.exporter.build_shard(self.root / f"{profile}-{radiation}", {}, [pool])
 
 
 class FeatureBoundaryTests(unittest.TestCase):

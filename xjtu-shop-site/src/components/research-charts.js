@@ -1,35 +1,28 @@
-import '@material/web/labs/card/outlined-card.js';
 import { escapeHtml } from '../shared/site-shell.js';
-import { bindSlidingPill, syncSlidingThumb } from '../shared/sliding-pill.js';
 
 const chartCopy = {
   zh: {
-    tabs: [
-      'r0.6 实时矩阵与四级口径',
-      'v3 128 算例与代理精度',
-      'D1 栅耦合偏置抵消'
-    ],
     r06Title: 'r0.6 396 正式槽位实时进度与四级口径',
     r06Sub: '各分区计数实时绑定 /live.json；P0 诊断独立统计，58 条 HR/HP 留出严格封存。',
     cohorts: [
       { id: 'Z', label: 'Z · 零源基线', planned: 26, tone: 'teal' },
       { id: 'T', label: 'T · 主训队列', planned: 68, tone: 'primary' },
-      { id: 'S', label: 'S · 统计抽样', planned: 150, tone: 'violet' },
+      { id: 'S', label: 'S · 统计抽样', planned: 150, tone: 'primary' },
       { id: 'R', label: 'R · 代表校验', planned: 12, tone: 'good' },
       { id: 'AL', label: 'AL · 主动学习', planned: 82, tone: 'warn' },
       { id: 'HR+HP', label: 'HR/HP · 封存留出', planned: 58, tone: 'muted' }
     ],
-    funnelTitle: '四级科学口径漏斗（互不混用）',
+    funnelTitle: '四级科学口径（严格隔离）',
     funnel: [
       { label: '正式计划槽位 (Planned)', key: 'planned', tone: 'primary' },
       { label: '工程归档 (Archived)', key: 'archived', tone: 'teal' },
-      { label: '求解完成 (Solved)', key: 'solved', tone: 'violet' },
+      { label: '求解完成 (Solved)', key: 'solved', tone: 'teal' },
       { label: '科学验收 (Accepted)', key: 'accepted', tone: 'good' },
-      { label: '统计资格 (214 用途上限 · 快照待接入)', key: 'eligible', tone: 'warn' }
+      { label: '统计资格 (214 上限 · 快照待接入)', key: 'eligible', tone: 'warn' }
     ],
     p0Label: '独立 P0 诊断（不计入 396 分母）',
-    v3Title: 'v3 128 算例分类结构与代理 MAE 对比',
-    v3Sub: '50 Ω 预充 128 主响应判别构成（左）与物理特征岭回归相比均值基线的 MAE 降幅（右）。',
+    v3Title: 'v3 128 算例分类结构与物理特征代理误差',
+    v3Sub: '50 Ω 预充 128 主响应判别构成（左）与物理特征岭回归相对均值基线的 MAE 降幅（右）。',
     v3Decision: [
       { label: '正确判别', count: 96, pct: '75.0%', tone: 'good' },
       { label: '判据误读', count: 20, pct: '15.6%', tone: 'bad' },
@@ -43,8 +36,8 @@ const chartCopy = {
       { label: '外推 L=0.45 (b0)', pct: 13, text: '0.405 mV', tone: 'good' },
       { label: '外推 L=0.45 (b1)', pct: 12, text: '0.388 mV', tone: 'good' }
     ],
-    d1Title: 'D1 读出偏置机理与匹配中性参考消除实测',
-    d1Sub: '字线开启时栅极/衬底净注入 +1.32~+1.46 fC 导致正偏；同条件中性参考单元抑制约 98% 共模误差。',
+    d1Title: 'D1 读出偏置机理与匹配中性参考抵消',
+    d1Sub: '字线开启时栅极/衬底净注入 +1.32~+1.46 fC 导致正偏；同条件匹配中性参考抑制约 98% 共模偏移。',
     d1Items: [
       { label: 'WL 关闭对照', pct: 4, text: '-0.005 mV', tone: 'teal', note: '无字线耦合注入' },
       { label: '固定 0.5V 单端参考', pct: 100, text: '+12.01 ~ +13.24 mV', tone: 'bad', note: '栅极耦合 +1.464 fC 主导' },
@@ -52,17 +45,12 @@ const chartCopy = {
     ]
   },
   en: {
-    tabs: [
-      'r0.6 Live Matrix & 4-Tier Ledger',
-      'v3 128-Case & Surrogate MAE',
-      'D1 Readout Offset Cancellation'
-    ],
     r06Title: 'r0.6 396-Slot Live Cohort Progress & 4-Tier Ledger',
-    r06Sub: 'Counts update live from /live.json; P0 diagnostics stay separate and 58 HR/HP holdout cases remain sealed.',
+    r06Sub: 'Counts stream live from /live.json; P0 diagnostics stay separate and 58 HR/HP holdout cases remain sealed.',
     cohorts: [
       { id: 'Z', label: 'Z · Zero-Source', planned: 26, tone: 'teal' },
       { id: 'T', label: 'T · Train Cohort', planned: 68, tone: 'primary' },
-      { id: 'S', label: 'S · Stratified', planned: 150, tone: 'violet' },
+      { id: 'S', label: 'S · Stratified', planned: 150, tone: 'primary' },
       { id: 'R', label: 'R · Replicate', planned: 12, tone: 'good' },
       { id: 'AL', label: 'AL · Active Learn', planned: 82, tone: 'warn' },
       { id: 'HR+HP', label: 'HR/HP · Sealed', planned: 58, tone: 'muted' }
@@ -71,7 +59,7 @@ const chartCopy = {
     funnel: [
       { label: 'Formal Planned Slots', key: 'planned', tone: 'primary' },
       { label: 'Archived / Collected', key: 'archived', tone: 'teal' },
-      { label: 'Solved (Exit 0)', key: 'solved', tone: 'violet' },
+      { label: 'Solved (Exit 0)', key: 'solved', tone: 'teal' },
       { label: 'Scientifically Accepted', key: 'accepted', tone: 'good' },
       { label: 'Statistics Eligible (Cap 214 · Snapshot Pending)', key: 'eligible', tone: 'warn' }
     ],
@@ -91,8 +79,8 @@ const chartCopy = {
       { label: 'Extrap L=0.45 (b0)', pct: 13, text: '0.405 mV', tone: 'good' },
       { label: 'Extrap L=0.45 (b1)', pct: 12, text: '0.388 mV', tone: 'good' }
     ],
-    d1Title: 'D1 Readout Offset Physics & Neutral Reference Cancellation',
-    d1Sub: 'WL turn-on injects +1.32 to +1.46 fC net charge; matched neutral cells suppress 98% of the offset.',
+    d1Title: 'D1 Readout Offset Physics & Matched Neutral Cancellation',
+    d1Sub: 'WL turn-on injects +1.32 to +1.46 fC net charge; matched neutral cells suppress ~98% of the common-mode offset.',
     d1Items: [
       { label: 'WL-Off Control', pct: 4, text: '-0.005 mV', tone: 'teal', note: 'No WL coupling injection' },
       { label: 'Fixed 0.5V Single Ref', pct: 100, text: '+12.01 ~ +13.24 mV', tone: 'bad', note: 'Gate coupling +1.464 fC' },
@@ -100,8 +88,6 @@ const chartCopy = {
     ]
   }
 };
-
-let activeChartTab = 0;
 
 function renderR06Panel(c, lang, liveStatus) {
   const summary = liveStatus?.research_summary ?? liveStatus?.research;
@@ -160,11 +146,9 @@ function renderR06Panel(c, lang, liveStatus) {
             `;
           }).join('')}
         </div>
-        <div class="p0-chip-row">
-          <span class="pill warn">
-            ${escapeHtml(c.p0Label)}${p0 ? `: ${p0.planned ?? 0} planned · ${p0.solved ?? 0} solved · ${p0.running ?? 0} running` : ''}
-          </span>
-        </div>
+        <p class="p0-footnote mono">
+          ${escapeHtml(c.p0Label)}${p0 ? ` · ${p0.planned ?? 0} planned / ${p0.solved ?? 0} solved / ${p0.running ?? 0} running` : ''}
+        </p>
       </div>
 
       <div class="funnel-box">
@@ -191,105 +175,66 @@ function renderR06Panel(c, lang, liveStatus) {
   `;
 }
 
-function renderV3Panel(c) {
+function renderSurrogateAndD1Panel(c) {
   return `
-    <div class="chart-inner r06-grid">
-      <div>
-        <h3>${escapeHtml(c.v3Title)}</h3>
-        <p class="chart-sub">${escapeHtml(c.v3Sub)}</p>
-        <div class="stacked-bar-wrap">
-          <div class="stacked-bar">
-            ${c.v3Decision.map(seg => `
-              <span class="stacked-seg seg-${seg.tone}" style="width:${(seg.count / 128) * 100}%" title="${escapeHtml(seg.label)}: ${seg.count} (${seg.pct})"></span>
-            `).join('')}
-          </div>
-          <div class="stacked-legend">
-            ${c.v3Decision.map(seg => `
-              <span><i class="dot-${seg.tone}"></i>${escapeHtml(seg.label)} <strong class="num">${seg.count}</strong> (${seg.pct})</span>
-            `).join('')}
+    <div class="surrogate-stack">
+      <div class="chart-inner r06-grid">
+        <div>
+          <h3>${escapeHtml(c.v3Title)}</h3>
+          <p class="chart-sub">${escapeHtml(c.v3Sub)}</p>
+          <div class="stacked-bar-wrap">
+            <div class="stacked-bar">
+              ${c.v3Decision.map(seg => `
+                <span class="stacked-seg seg-${seg.tone}" style="width:${(seg.count / 128) * 100}%" title="${escapeHtml(seg.label)}: ${seg.count} (${seg.pct})"></span>
+              `).join('')}
+            </div>
+            <div class="stacked-legend">
+              ${c.v3Decision.map(seg => `
+                <span><i class="dot-${seg.tone}"></i>${escapeHtml(seg.label)} <strong class="num">${seg.count}</strong> (${seg.pct})</span>
+              `).join('')}
+            </div>
           </div>
         </div>
-      </div>
-      <div class="metric-bars-list">
-        ${c.v3Mae.map(item => `
-          <div class="metric-bar-row">
-            <div class="metric-bar-head">
-              <span>${escapeHtml(item.label)}</span>
-              <strong class="num">${escapeHtml(item.text)}</strong>
+        <div class="metric-bars-list">
+          ${c.v3Mae.map(item => `
+            <div class="metric-bar-row">
+              <div class="metric-bar-head">
+                <span>${escapeHtml(item.label)}</span>
+                <strong class="num">${escapeHtml(item.text)}</strong>
+              </div>
+              <div class="cohort-track">
+                <span class="cohort-fill fill-${item.tone}" style="width:${item.pct}%"></span>
+              </div>
             </div>
-            <div class="cohort-track">
-              <span class="cohort-fill fill-${item.tone}" style="width:${item.pct}%"></span>
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
-}
-
-function renderD1Panel(c) {
-  return `
-    <div class="chart-inner">
-      <h3>${escapeHtml(c.d1Title)}</h3>
-      <p class="chart-sub">${escapeHtml(c.d1Sub)}</p>
-      <div class="metric-bars-list d1-bars">
-        ${c.d1Items.map(item => `
-          <div class="metric-bar-row">
-            <div class="metric-bar-head">
-              <span><strong>${escapeHtml(item.label)}</strong> · <small style="color:var(--muted)">${escapeHtml(item.note)}</small></span>
-              <strong class="num">${escapeHtml(item.text)}</strong>
-            </div>
-            <div class="cohort-track">
-              <span class="cohort-fill fill-${item.tone}" style="width:${item.pct}%"></span>
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
-}
-
-export function renderResearchCharts(root, lang, liveStatus) {
-  const c = chartCopy[lang];
-  const panels = [
-    () => renderR06Panel(c, lang, liveStatus),
-    () => renderV3Panel(c),
-    () => renderD1Panel(c)
-  ];
-
-  root.innerHTML = `
-    <md-outlined-card class="chart-card">
-      <div class="chart-tabs-bar">
-        <div class="pill-track chart-pill-track" id="researchChartTrack" role="tablist" aria-label="Science Figures">
-          <span class="pill-thumb" aria-hidden="true"></span>
-          ${c.tabs.map((label, idx) => `
-            <button
-              type="button"
-              role="tab"
-              class="pill-tab ${idx === activeChartTab ? 'is-active' : ''}"
-              aria-selected="${String(idx === activeChartTab)}"
-              data-pill-value="${idx}">
-              ${escapeHtml(label)}
-            </button>
           `).join('')}
         </div>
       </div>
-      <div id="researchChartBody" class="view-enter">
-        ${(panels[activeChartTab] || panels[0])()}
-      </div>
-    </md-outlined-card>
-  `;
 
-  const chartTrack = root.querySelector('#researchChartTrack');
-  bindSlidingPill(chartTrack, val => {
-    activeChartTab = Number(val) || 0;
-    const body = root.querySelector('#researchChartBody');
-    if (body) {
-      body.classList.remove('view-enter');
-      void body.offsetWidth;
-      body.innerHTML = (panels[activeChartTab] || panels[0])();
-      body.classList.add('view-enter');
-    }
-  });
-  syncSlidingThumb(chartTrack, { activeSelector: '.pill-tab.is-active' });
+      <div class="surrogate-divider" role="separator"></div>
+
+      <div class="chart-inner">
+        <h3>${escapeHtml(c.d1Title)}</h3>
+        <p class="chart-sub">${escapeHtml(c.d1Sub)}</p>
+        <div class="metric-bars-list d1-bars">
+          ${c.d1Items.map(item => `
+            <div class="metric-bar-row">
+              <div class="metric-bar-head">
+                <span><strong>${escapeHtml(item.label)}</strong> · <small style="color:var(--muted)">${escapeHtml(item.note)}</small></span>
+                <strong class="num">${escapeHtml(item.text)}</strong>
+              </div>
+              <div class="cohort-track">
+                <span class="cohort-fill fill-${item.tone}" style="width:${item.pct}%"></span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+export function renderResearchCharts(root, lang, liveStatus, modeIndex = 0) {
+  if (!root) return;
+  const c = chartCopy[lang];
+  root.innerHTML = modeIndex === 1 ? renderSurrogateAndD1Panel(c) : renderR06Panel(c, lang, liveStatus);
 }

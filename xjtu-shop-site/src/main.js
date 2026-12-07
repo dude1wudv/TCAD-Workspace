@@ -1,13 +1,3 @@
-import '@material/web/button/filled-button.js';
-import '@material/web/button/filled-tonal-button.js';
-import '@material/web/button/outlined-button.js';
-import '@material/web/button/text-button.js';
-import '@material/web/chips/assist-chip.js';
-import '@material/web/progress/linear-progress.js';
-import '@material/web/labs/card/elevated-card.js';
-import '@material/web/labs/card/outlined-card.js';
-import '@material/web/ripple/ripple.js';
-
 import './shared/tokens.css';
 import './styles.css';
 
@@ -21,54 +11,267 @@ import {
   initFocusModality,
   isKeyboardModality,
   renderFooter,
-  renderTopbar,
-  setTopbarActive
+  renderTopbar
 } from './shared/site-shell.js';
 import { icon } from './shared/icons.js';
 import { setLang, applyDocumentLang } from './shared/i18n.js';
-import { bindSlidingPill, syncSlidingThumb } from './shared/sliding-pill.js';
 import { homeContent } from './data/home-content.js';
 import { createDramSimulator } from './components/dram-simulator.js';
 import { mountAgentArchitecture } from './components/agent-architecture.js';
 import { renderResearchCharts } from './components/research-charts.js';
-import { mountEvidence } from './components/evidence.js';
 
 initFocusModality();
 
-const WORKBENCH_VIEWS = ['results', 'architecture', 'evidence', 'status'];
-const VIEW_ICONS = {
-  results: 'radiation',
-  architecture: 'agent',
-  evidence: 'ledger',
-  status: 'telemetry'
-};
 const PAGE_META = {
   zh: {
     title: 'DRAM 单粒子效应评估研究 · tcad.xjtu.shop',
-    description: 'AI辅助下的DRAM存储器单粒子效应评估研究公开主页：涵盖服务器Agent自治调度架构、Geant4/TCAD多代次仿真成果与可追溯科学证据。'
+    description: 'AI辅助下的DRAM存储器单粒子效应评估研究公开主页：涵盖 Geant4 输运、Sentaurus TCAD 仿真成果、服务器自治控制与可追溯科学账本。'
   },
   en: {
     title: 'DRAM Single-Event Effects Research · tcad.xjtu.shop',
-    description: 'Public research homepage for AI-assisted DRAM single-event-effects assessment: Geant4/TCAD multi-generation simulation results, server Agent autonomy, and traceable scientific evidence.'
+    description: 'Public research homepage for AI-assisted DRAM single-event-effects assessment: Geant4 transport, Sentaurus TCAD simulation results, server autonomy, and traceable scientific evidence.'
   }
 };
 
-function getInitialView() {
+const editorialCopy = {
+  zh: {
+    primaryCta: '打开研究台',
+    secondaryCta: '研究流程与自动化',
+    artworkAlt: '14 nm DRAM 深沟槽晶格与质子散射编辑示意图',
+    artworkCaption: '图 00 · 14 nm 鞍型鳍 1T1C 存储单元、Geant4 核非弹性输运与 Sentaurus TCAD 多物理场耦合评估示意',
+    featuredTitle: '核心研究方向',
+    featuredLink: '查看完整研究流程',
+    featured: [
+      {
+        img: '/art/card-transport.jpg',
+        meta: '输运物理 · Geant4 10.7.3',
+        title: '100 MeV 质子核非弹性输运与次级轻核分支',
+        summary: 'v4 完成 60,000+ 初级事件与母步—子轨迹血缘追踪，在 100 MeV 质子入射下捕获 36.76 MeV 局部高沉积峰，并完整保留零沉积样本。',
+        cta: '阅读 Geant4 章节',
+        href: '/docs/#geant4'
+      },
+      {
+        img: '/art/card-tcad.jpg',
+        meta: '器件物理 · Sentaurus TCAD',
+        title: '1T1C 读出偏置机理与匹配中性参考抵消',
+        summary: '定位字线栅极耦合净注入为 +12.5 mV 读出偏置主因，通过同条件匹配中性参考单元消除约 98% 共模偏移，并将 v3 代理 MAE 压至 0.527 mV。',
+        cta: '阅读 TCAD 章节',
+        href: '/docs/#tcad-pmi'
+      },
+      {
+        img: '/art/card-autonomy.jpg',
+        meta: '自治调度 · server-codex-v2',
+        title: '防伪进程身份链与 396 槽位正式矩阵治理',
+        summary: '以输入 SHA256 冻结、内核 PID+boot_id 追踪、13 槽回环求解池与四级验收账本支撑 r0.6 正式推进，58 条留出算例全程封存。',
+        cta: '查看自动化流程图',
+        href: '/workflow/#automation-flow'
+      }
+    ],
+    figuresTitle: '实证图谱与系统拓扑',
+    figuresLead: '按研究模块切换查看实时矩阵进度、代理模型误差对比、1T1C 瞬态物理截面与服务器自治拓扑。',
+    figureTabs: [
+      { id: 'matrix', num: '01', label: 'r0.6 实时矩阵与口径' },
+      { id: 'surrogate', num: '02', label: '代理精度与 D1 抵消' },
+      { id: 'physics', num: '03', label: '1T1C 瞬态截面演示' },
+      { id: 'topology', num: '04', label: '服务器自治拓扑' }
+    ],
+    ledgerTitle: '阶段里程碑与科学边界',
+    ledgerFilters: [
+      { id: 'all', label: '全部条目' },
+      { id: 'milestone', label: '仿真代次' },
+      { id: 'governance', label: '治理与边界' }
+    ],
+    governanceRows: [
+      {
+        id: 'gov-ledger',
+        kind: 'governance',
+        tag: '账本 · 四级隔离',
+        title: '工程归档、求解退出、科学验收与统计资格四级解耦',
+        summary: 'COLLECTED ≠ solved ≠ accepted ≠ statistics_eligible；P0 诊断与 396 正式分母严格分离。',
+        metric: '4 级独立口径',
+        points: [
+          '工程归档与求解退出仅代表计算流程结束，不作为科学验收结论。',
+          'r0.6 正式槽位计数随 /live.json 实时投影，统计资格快照独立评估。',
+          '历史失败记录（v2 语法错误、v4 TDR 覆盖、r0.6 早期拒步）永久保留在原账本。'
+        ],
+        scope: '公开页面仅展示脱敏摘要，原始 run_id 与本地路径保持离线。'
+      },
+      {
+        id: 'gov-provenance',
+        kind: 'governance',
+        tag: '防伪 · 进程链',
+        title: '输入 SHA256SUMS 冻结与内核级 PID+boot_id 身份链',
+        summary: '每次提交冻结输入契约并绑定进程启动时刻与系统引导 ID，断线重启后按原任务身份找回。',
+        metric: 'SHA256 + 4 元组',
+        points: [
+          'intent_reconciliation 仅凭完整回执闭合未启动意图，绝不盲目重投在途求解。',
+          '唯一串行收集锁与 fail-closed r06_gate 防止并行覆盖和未核验入库。',
+          'watchdog 仅作阻塞告警，绝不强杀活跃求解进程。'
+        ],
+        scope: '原厂虚拟机许可校验异常已独立记录，持续跟踪完整校验闭环。'
+      },
+      {
+        id: 'gov-holdout',
+        kind: 'governance',
+        tag: '划分 · 留出封存',
+        title: '连通分量无泄漏分组与 58 条 HR/HP 留出封存',
+        summary: '按器件、复用初级粒子与对照来源构建连通分量图划分 3 折 CV，杜绝跨折信息泄漏。',
+        metric: 'HR 28 + HP 30 封存',
+        points: [
+          '所有 58 条 HR/HP 留出案例在脱敏投影层直接剥离，公开接口零暴露。',
+          'R → A → F 物理约束预测网络已通过 172 项离线测试，正式训练等待 r0.6 合格标签就位。',
+          '完整保留零沉积事件，采用 Horvitz-Thompson 权重保证翻转截面无偏。'
+        ],
+        scope: '正式训练与消融完成前不发布宏观截面预测结论。'
+      },
+      {
+        id: 'gov-gaps',
+        kind: 'governance',
+        tag: '边界 · 待补门槛',
+        title: '正向翻转监督、独立验证与 DDR5 实验数据缺口',
+        summary: '如实记录当前待闭合门槛与外部实验交接状态，所有已发布指标均附样本量与物理适用范围。',
+        metric: 'G01–G06 推进中',
+        points: [
+          '受邀研究台预测接口当前明确返回 503 model_pending 占位，待正式模型权重落地。',
+          '课题组 DDR5 原始辐照实验数据交接（G01–G06）与外部独立验证仍在推进。',
+          '服务器与虚拟机磁盘及内存层余量始终分项汇报，互不相加。'
+        ],
+        scope: '不把单次短测试或阶段调试外推为完整科学验收。'
+      }
+    ],
+    telemetryTitle: '只读遥测与公开入口',
+    telemetryLead: '服务器状态检查器按双频周期将脱敏 JSON 投影到公开静态边缘，任何访客均可核对服务与仿真池健康状态。',
+    openStatus: '打开完整状态看板',
+    openDocs: '阅读遥测文档'
+  },
+  en: {
+    primaryCta: 'Open research desk',
+    secondaryCta: 'Workflow & automation',
+    artworkAlt: 'Minimalist architectural illustration of a 14 nm DRAM trench lattice and particle scattering trajectory',
+    artworkCaption: 'Fig. 00 · Coupled assessment chain across 14 nm saddle-fin 1T1C silicon geometry, Geant4 inelastic transport, and Sentaurus TCAD.',
+    featuredTitle: 'Featured Research',
+    featuredLink: 'Explore end-to-end workflow',
+    featured: [
+      {
+        img: '/art/card-transport.jpg',
+        meta: 'Transport · Geant4 10.7.3',
+        title: '100 MeV Proton Inelastic Transport & Secondary Ion Branching',
+        summary: 'v4 logged 60,000+ primary events with step-to-track lineage, capturing 36.76 MeV local energy peaks while preserving zero-deposition denominators.',
+        cta: 'Read Geant4 chapter',
+        href: '/docs/#geant4'
+      },
+      {
+        img: '/art/card-tcad.jpg',
+        meta: 'Device Physics · Sentaurus TCAD',
+        title: '1T1C Readout Offset Mechanics & Matched Neutral Cancellation',
+        summary: 'Isolated wordline gate-coupling injection as the +12.5 mV bias driver, suppressing ~98% common-mode offset and cutting v3 surrogate MAE to 0.527 mV.',
+        cta: 'Read TCAD chapter',
+        href: '/docs/#tcad-pmi'
+      },
+      {
+        img: '/art/card-autonomy.jpg',
+        meta: 'Autonomy · server-codex-v2',
+        title: 'Anti-Spoofing Process Provenance & 396-Slot Formal Matrix',
+        summary: 'Frozen SHA256 contracts, kernel PID+boot_id identity chains, and a 13-slot loopback pool drive r0.6 execution with 58 holdout slots sealed.',
+        cta: 'Inspect automation flow',
+        href: '/workflow/#automation-flow'
+      }
+    ],
+    figuresTitle: 'Empirical Figures & System Topology',
+    figuresLead: 'Inspect live formal-matrix counts, surrogate MAE benchmarks, the interactive 1T1C physics cross-section, and the server control topology.',
+    figureTabs: [
+      { id: 'matrix', num: '01', label: 'r0.6 Live Matrix' },
+      { id: 'surrogate', num: '02', label: 'Surrogate & D1' },
+      { id: 'physics', num: '03', label: '1T1C Physics Plate' },
+      { id: 'topology', num: '04', label: 'Server Topology' }
+    ],
+    ledgerTitle: 'Milestones & Scientific Boundaries',
+    ledgerFilters: [
+      { id: 'all', label: 'All' },
+      { id: 'milestone', label: 'Generations' },
+      { id: 'governance', label: 'Ledger & Scope' }
+    ],
+    governanceRows: [
+      {
+        id: 'gov-ledger',
+        kind: 'governance',
+        tag: 'Ledger · 4-Tier',
+        title: 'Strict separation of Collected, Solved, Accepted, and Statistics-Eligible',
+        summary: 'Engineering completion never equals scientific sign-off; P0 diagnostics stay outside the 396 formal denominator.',
+        metric: '4 Separate Tiers',
+        points: [
+          'Collected archival and solver exit-0 status remain strictly decoupled from scientific acceptance.',
+          'Formal r0.6 counts project live via /live.json while statistics eligibility is tracked independently.',
+          'Historical failures remain permanently immutable in the provenance ledger.'
+        ],
+        scope: 'Public pages display redacted summaries only; internal run IDs and paths stay offline.'
+      },
+      {
+        id: 'gov-provenance',
+        kind: 'governance',
+        tag: 'Provenance · Chain',
+        title: 'Frozen input SHA256SUMS & kernel PID + boot_id identity chain',
+        summary: 'Every run binds frozen input hashes and kernel process identity so reconnects recover original jobs without resubmission.',
+        metric: 'SHA256 + 4-Tuple',
+        points: [
+          'Receipt-verified reconciliation closes unlaunched intents without blind re-queuing.',
+          'A single serial collector lock and fail-closed r06_gate prevent parallel overwrites.',
+          'Watchdog emits stall alerts only and never terminates active solver processes.'
+        ],
+        scope: 'Legacy VM license integrity exit-255 behavior is tracked transparently.'
+      },
+      {
+        id: 'gov-holdout',
+        kind: 'governance',
+        tag: 'Splits · Holdout',
+        title: 'Connected-component leak-free CV & 58 sealed HR/HP cases',
+        summary: 'Shared profiles, primaries, and controls cluster into connected components to eliminate cross-fold leakage.',
+        metric: '58 Sealed Cases',
+        points: [
+          'All 58 HR/HP holdout cases are stripped at projection time prior to public serialization.',
+          'The R → A → F physics-constrained network passes 172 offline tests while formal training awaits full r0.6 labels.',
+          'Zero-deposition events remain intact with Horvitz-Thompson weighting for unbiased cross-sections.'
+        ],
+        scope: 'No macroscopic cross-section curves are claimed before formal training and ablation.'
+      },
+      {
+        id: 'gov-gaps',
+        kind: 'governance',
+        tag: 'Scope · Open Gates',
+        title: 'Positive flip supervision, external DDR5 data & honest boundaries',
+        summary: 'Open prerequisites and experimental validation gaps are documented alongside every published figure.',
+        metric: 'G01–G06 Open',
+        points: [
+          'Invited research-desk prediction endpoints return explicit 503 model_pending until trained weights land.',
+          'External DDR5 experimental irradiation handover (G01–G06) remains in progress.',
+          'Server and VM storage and memory layers are always reported separately and never summed.'
+        ],
+        scope: 'Short smoke tests are never extrapolated to full scientific acceptance.'
+      }
+    ],
+    telemetryTitle: 'Read-Only Telemetry & Status',
+    telemetryLead: 'Dual-rate status probes project redacted JSON to the public edge so visitors can verify live service and simulation pool health.',
+    openStatus: 'Open live status board',
+    openDocs: 'Telemetry docs'
+  }
+};
+
+function getInitialFigureTab() {
   const hash = location.hash.replace('#', '');
-  if (WORKBENCH_VIEWS.includes(hash)) return hash;
-  return 'results';
+  if (hash === 'architecture') return 'topology';
+  return 'matrix';
 }
 
 const state = {
   lang: getInitialLang(),
   theme: getInitialTheme(),
-  activeView: getInitialView(),
-  viewDirection: 'fade',
+  activeFigure: getInitialFigureTab(),
+  ledgerFilter: 'all',
+  expandedLedgerId: null,
   archTab: 0,
   archNode: 'controller',
   archScenario: 'admission',
   showGuardrails: false,
-  resultStage: 2,
   status: null,
   statusError: false,
   statusLoading: false,
@@ -84,355 +287,236 @@ function getCopy() {
   return homeContent[state.lang];
 }
 
-function getViewAnimClass() {
-  if (state.viewDirection === 'next') return 'view-enter-next';
-  if (state.viewDirection === 'prev') return 'view-enter-prev';
-  return 'view-enter';
+function getEd() {
+  return editorialCopy[state.lang];
 }
 
-function renderResultsStage() {
+function buildLedgerRows() {
   const c = getCopy();
-  const stage = c.results.stages[state.resultStage] || c.results.stages[0];
-  return `
-    <md-elevated-card class="stage-showcase view-enter">
-      <div class="stage-showcase-inner">
-        <div class="stage-showcase-head">
-          <div>
-            <span class="pill ${stage.statusTone}">${escapeHtml(stage.status)}</span>
-            <h3>${escapeHtml(stage.title)}</h3>
-          </div>
-        </div>
-        <p class="stage-summary">${escapeHtml(stage.summary)}</p>
-        <div class="stage-kpi-grid">
-          ${stage.metrics.map(m => `
-            <div class="stage-kpi reveal-item">
-              <span class="stage-kpi-label">${escapeHtml(m.label)}</span>
-              <strong class="stage-kpi-val num">${escapeHtml(m.value)}</strong>
-              <small>${escapeHtml(m.note)}</small>
-            </div>
-          `).join('')}
-        </div>
-        <ul class="stage-highlights">
-          ${stage.highlights.map(h => `<li>${icon('check')}<span>${escapeHtml(h)}</span></li>`).join('')}
-        </ul>
-      </div>
-    </md-elevated-card>
-  `;
+  const ed = getEd();
+  const milestoneRows = c.results.stages.slice().reverse().map((st, idx) => ({
+    id: `ms-${idx}`,
+    kind: 'milestone',
+    tag: `${st.tab}`,
+    title: st.title,
+    summary: st.summary,
+    metric: st.metrics?.[0]?.value || st.status,
+    metrics: st.metrics || [],
+    points: st.highlights || [],
+    scope: st.status
+  }));
+  return [...milestoneRows, ...ed.governanceRows];
 }
 
-function renderWorkbenchPager() {
-  const wb = getCopy().workbench;
-  const idx = WORKBENCH_VIEWS.indexOf(state.activeView);
-  const prev = idx > 0 ? wb.views[idx - 1] : null;
-  const next = idx < wb.views.length - 1 ? wb.views[idx + 1] : wb.views[0];
-  const isLast = idx === wb.views.length - 1;
+function renderLedgerList() {
+  const host = document.querySelector('#editorialLedgerList');
+  if (!host) return;
+  const rows = buildLedgerRows().filter(r => state.ledgerFilter === 'all' || r.kind === state.ledgerFilter);
 
-  return `
-    <div class="next-view-banner reveal-item">
-      <div class="next-view-meta">
-        ${prev
-          ? `<button type="button" class="pager-back-btn" data-switch-view="${prev.id}">${icon('chevron', 'class="rot-90"')} <span>${escapeHtml(wb.prevLabel)} · ${escapeHtml(prev.num)}</span></button>`
-          : `<span class="pager-step-pill num">${escapeHtml(wb.stepLabel)} 01 / 0${wb.views.length}</span>`}
-        <div class="capsule-dots" role="tablist" aria-label="${escapeHtml(wb.stepLabel)}">
-          ${wb.views.map(v => `
-            <button
-              type="button"
-              class="capsule-dot ${v.id === state.activeView ? 'is-active' : ''}"
-              aria-label="${escapeHtml(v.num)} · ${escapeHtml(v.short)}"
-              aria-selected="${String(v.id === state.activeView)}"
-              data-switch-view="${v.id}">
-            </button>
-          `).join('')}
-        </div>
-      </div>
-
-      <div class="next-view-cards">
-        <button type="button" class="next-preview-card" data-switch-view="${next.id}">
-          <div class="next-preview-top">
-            <span class="pill primary">${isLast ? escapeHtml(wb.loopBackLabel) : `${escapeHtml(wb.nextLabel)} · ${escapeHtml(next.num)} / 0${wb.views.length}`}</span>
-            <span class="next-preview-arrow">${icon('arrow')}</span>
+  host.innerHTML = rows.map(row => {
+    const isOpen = state.expandedLedgerId === row.id;
+    return `
+      <div class="ledger-row ${isOpen ? 'is-open' : ''}">
+        <button type="button" class="ledger-trigger" data-ledger-id="${row.id}" aria-expanded="${String(isOpen)}">
+          <span class="ledger-tag mono">${escapeHtml(row.tag)}</span>
+          <div class="ledger-main">
+            <h3>${escapeHtml(row.title)}</h3>
+            <p>${escapeHtml(row.summary)}</p>
           </div>
-          <strong>${escapeHtml(next.short)} · ${escapeHtml(next.caption)}</strong>
-          <p>${escapeHtml(next.teaser)}</p>
+          <span class="ledger-metric mono">${escapeHtml(row.metric)}</span>
+          <span class="ledger-plus" aria-hidden="true">${isOpen ? '−' : '+'}</span>
         </button>
-        ${isLast ? `
-          <a class="next-preview-card next-preview-docs" href="/docs/">
-            <div class="next-preview-top">
-              <span class="pill teal">/docs/ · 6 Chapters</span>
-              <span class="next-preview-arrow">${icon('arrow')}</span>
+        <div class="ledger-body" ${isOpen ? '' : 'hidden'}>
+          ${row.metrics?.length ? `
+            <div class="ledger-submetrics">
+              ${row.metrics.map(m => `
+                <div>
+                  <span class="mono">${escapeHtml(m.label)}</span>
+                  <strong>${escapeHtml(m.value)}</strong>
+                  <small>${escapeHtml(m.note)}</small>
+                </div>
+              `).join('')}
             </div>
-            <strong>${escapeHtml(wb.jumpDocsLabel)}</strong>
-            <p>${escapeHtml(getCopy().techBridge.lead)}</p>
-          </a>
-        ` : ''}
+          ` : ''}
+          <ul class="ledger-points">
+            ${row.points.map(pt => `<li>${escapeHtml(pt)}</li>`).join('')}
+          </ul>
+          <p class="ledger-scope">${escapeHtml(row.scope)}</p>
+        </div>
       </div>
-    </div>
-  `;
+    `;
+  }).join('');
+
+  host.querySelectorAll('[data-ledger-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.ledgerId;
+      state.expandedLedgerId = state.expandedLedgerId === id ? null : id;
+      renderLedgerList();
+    });
+  });
 }
 
-function renderActiveView() {
-  const c = getCopy();
-  const body = document.querySelector('#workbenchBody');
+function renderFigureStage() {
+  const body = document.querySelector('#figureStageBody');
   if (!body) return;
-  const animClass = getViewAnimClass();
 
-  if (state.activeView === 'results') {
-    body.innerHTML = `
-      <div class="view-pane ${animClass}">
-        <div class="section-head">
-          <p class="eyebrow">${icon('radiation')} ${escapeHtml(c.results.eyebrow)}</p>
-          <h2>${escapeHtml(c.results.title)}</h2>
-          <p class="lead">${escapeHtml(c.results.lead)}</p>
-        </div>
-        <div class="stage-selector-wrap">
-          <div class="pill-track results-stage-track" id="resultsStageTrack" role="tablist" aria-label="${escapeHtml(c.results.title)}">
-            <span class="pill-thumb" aria-hidden="true"></span>
-            ${c.results.stages.map((st, idx) => `
-              <button
-                type="button"
-                role="tab"
-                class="pill-tab ${idx === state.resultStage ? 'is-active' : ''}"
-                aria-selected="${String(idx === state.resultStage)}"
-                data-pill-value="${idx}">
-                ${escapeHtml(st.tab)}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-        <div id="results-stage-slot">${renderResultsStage()}</div>
-        <div id="research-charts-slot" class="charts-slot"></div>
-        ${renderWorkbenchPager()}
-      </div>
-    `;
-    const stageTrack = document.querySelector('#resultsStageTrack');
-    bindSlidingPill(stageTrack, val => {
-      state.resultStage = Number(val) || 0;
-      const slot = document.querySelector('#results-stage-slot');
-      if (slot) slot.innerHTML = renderResultsStage();
-    });
-    syncSlidingThumb(stageTrack, { activeSelector: '.pill-tab.is-active' });
-    renderResearchCharts(document.querySelector('#research-charts-slot'), state.lang, state.status);
-  } else if (state.activeView === 'architecture') {
-    body.innerHTML = `
-      <div class="view-pane ${animClass}">
-        <div id="architectureMount"></div>
-        ${renderWorkbenchPager()}
-      </div>
-    `;
-    const redrawArch = () => mountAgentArchitecture(document.querySelector('#architectureMount'), getCopy(), state, redrawArch);
-    redrawArch();
-  } else if (state.activeView === 'evidence') {
-    body.innerHTML = `
-      <div class="view-pane ${animClass}">
-        <div id="evidenceMount"></div>
-        ${renderWorkbenchPager()}
-      </div>
-    `;
-    mountEvidence(document.querySelector('#evidenceMount'), state.lang);
+  document.querySelectorAll('[data-figure-tab]').forEach(btn => {
+    const active = btn.dataset.figureTab === state.activeFigure;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+
+  if (state.activeFigure === 'matrix' || state.activeFigure === 'surrogate') {
+    body.innerHTML = `<div id="research-charts-slot" class="view-enter"></div>`;
+    const slot = body.querySelector('#research-charts-slot');
+    renderResearchCharts(slot, state.lang, state.status, state.activeFigure === 'surrogate' ? 1 : 0);
+  } else if (state.activeFigure === 'physics') {
+    body.innerHTML = `<div id="physics-plate-slot" class="view-enter"></div>`;
+    dramSim.mount(body.querySelector('#physics-plate-slot'), state.lang);
   } else {
-    body.innerHTML = `
-      <div class="view-pane ${animClass}">
-        <div class="status-grid">
-          <div class="section-head" style="margin-bottom:0;">
-            <p class="eyebrow">${icon('telemetry')} ${escapeHtml(c.status.eyebrow)}</p>
-            <h2>${escapeHtml(c.status.title)}</h2>
-            <p class="lead">${escapeHtml(c.status.lead)}</p>
-            <div class="hero-actions" style="margin-top:8px;">
-              <md-filled-button href="https://status.xjtu.shop" target="_blank" rel="noopener">${escapeHtml(c.status.openStatus)}</md-filled-button>
-              <md-outlined-button href="/docs/#web-telemetry">${escapeHtml(c.status.openDocs)}</md-outlined-button>
-            </div>
-          </div>
-          <md-elevated-card class="status-preview" id="status-preview"></md-elevated-card>
-        </div>
-
-        <div class="bridge-divider">
-          <div class="bridge-head" style="margin-top:34px;margin-bottom:18px;">
-            <div class="section-head" style="margin-bottom:0;">
-              <p class="eyebrow">${icon('code')} ${escapeHtml(c.techBridge.eyebrow)}</p>
-              <h3>${escapeHtml(c.techBridge.title)}</h3>
-              <p class="lead">${escapeHtml(c.techBridge.lead)}</p>
-            </div>
-            <md-filled-tonal-button href="/docs/">${escapeHtml(c.techBridge.cta)} ${icon('arrow', 'slot="icon"')}</md-filled-tonal-button>
-          </div>
-          <div class="bridge-grid">
-            ${c.techBridge.items.map(item => `
-              <md-outlined-card class="bridge-card reveal-item">
-                <a class="bridge-link" href="/docs/#${item.anchor}">
-                  <span class="pill primary">${escapeHtml(item.badge)}</span>
-                  <h3>${escapeHtml(item.title)}</h3>
-                  <p>${escapeHtml(item.desc)}</p>
-                  <span class="bridge-cta">${state.lang === 'zh' ? '阅读章节' : 'Read chapter'} ${icon('arrow')}</span>
-                  <md-ripple></md-ripple>
-                </a>
-              </md-outlined-card>
-            `).join('')}
-          </div>
-        </div>
-        ${renderWorkbenchPager()}
-      </div>
-    `;
-    updateStatus();
+    body.innerHTML = `<div id="architectureMount" class="view-enter"></div>`;
+    const redrawArch = () => mountAgentArchitecture(body.querySelector('#architectureMount'), getCopy(), state, redrawArch);
+    redrawArch();
   }
-
-  body.querySelectorAll('[data-switch-view]').forEach(btn => {
-    btn.addEventListener('click', () => switchWorkbenchView(btn.dataset.switchView, true));
-  });
-}
-
-function syncWorkbenchDock() {
-  const wb = getCopy().workbench;
-  const idx = Math.max(0, WORKBENCH_VIEWS.indexOf(state.activeView));
-  const counterEl = document.querySelector('#dockStepCounter');
-  if (counterEl) {
-    counterEl.textContent = `${wb.stepLabel} 0${idx + 1} / 0${wb.views.length}`;
-  }
-  const rail = document.querySelector('#workbenchRail');
-  if (rail) {
-    rail.querySelectorAll('.stage-tab').forEach(btn => {
-      const isMatch = btn.dataset.pillValue === state.activeView;
-      btn.classList.toggle('is-active', isMatch);
-      btn.setAttribute('aria-selected', String(isMatch));
-    });
-    syncSlidingThumb(rail, { activeSelector: '.stage-tab.is-active', scrollIntoView: true });
-  }
-  document.querySelectorAll('#dockDots .capsule-dot').forEach(dot => {
-    const isMatch = dot.dataset.switchView === state.activeView;
-    dot.classList.toggle('is-active', isMatch);
-    dot.setAttribute('aria-selected', String(isMatch));
-  });
-}
-
-function switchWorkbenchView(viewId, scrollToDock = true) {
-  if (!WORKBENCH_VIEWS.includes(viewId)) return;
-  const oldIdx = WORKBENCH_VIEWS.indexOf(state.activeView);
-  const newIdx = WORKBENCH_VIEWS.indexOf(viewId);
-  state.viewDirection = newIdx > oldIdx ? 'next' : newIdx < oldIdx ? 'prev' : 'fade';
-  state.activeView = viewId;
-  history.replaceState(null, '', `#${viewId}`);
-  syncWorkbenchDock();
-  setTopbarActive(viewId);
-  renderActiveView();
-  if (scrollToDock) {
-    document.querySelector('#workbench')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-}
-
-function stepWorkbench(delta, scrollToDock = true) {
-  const idx = WORKBENCH_VIEWS.indexOf(state.activeView);
-  const nextIdx = (idx + delta + WORKBENCH_VIEWS.length) % WORKBENCH_VIEWS.length;
-  switchWorkbenchView(WORKBENCH_VIEWS[nextIdx], scrollToDock);
 }
 
 function render() {
   const c = getCopy();
-  const wb = c.workbench;
-  const activeIdx = Math.max(0, WORKBENCH_VIEWS.indexOf(state.activeView));
+  const ed = getEd();
   applyDocumentLang(state.lang, PAGE_META[state.lang]);
 
   document.querySelector('#app').innerHTML = `
-    ${renderTopbar({ activePage: 'home', activeSection: state.activeView, lang: state.lang, theme: state.theme })}
+    ${renderTopbar({ activePage: 'home', activeSection: 'overview', lang: state.lang, theme: state.theme })}
 
     <main>
-      <section id="overview" class="hero shell">
-        <div class="hero-copy">
-          <md-assist-chip href="/docs/" label="${escapeHtml(c.hero.chip)}">
-            ${icon('docs', 'slot="icon"')}
-          </md-assist-chip>
-          <p class="eyebrow">${escapeHtml(c.hero.eyebrow)}</p>
-          <h1 class="hero-display-title">${escapeHtml(c.hero.title)}</h1>
-          <p class="formal-title">${escapeHtml(c.hero.formalTitle)}</p>
-          <p class="hero-lead">${escapeHtml(c.hero.lead)}</p>
-          <div class="hero-actions">
-            <md-filled-button id="heroExploreBtn">${escapeHtml(c.hero.ctaPrimary)}</md-filled-button>
-            <md-filled-tonal-button href="/docs/">${escapeHtml(c.hero.ctaDocs)}</md-filled-tonal-button>
-            <md-outlined-button href="https://status.xjtu.shop" target="_blank" rel="noopener">${escapeHtml(c.hero.ctaStatus)}</md-outlined-button>
+      <!-- Band 1: Monumental Editorial Masthead -->
+      <section id="overview" class="masthead shell">
+        <div class="masthead-top">
+          <div class="masthead-headline">
+            <h1 class="hero-display-title">${escapeHtml(c.hero.title)}</h1>
+            <p class="formal-title">${escapeHtml(c.hero.formalTitle)}</p>
           </div>
-        </div>
-        <div id="hero-blueprint-slot"></div>
-      </section>
-
-      <section class="signal-strip shell" aria-label="${escapeHtml(c.signals.stageLabel)}">
-        <div class="signal-cell">
-          <span class="signal-label">${escapeHtml(c.signals.stageLabel)}</span>
-          <strong id="stage-reading">${escapeHtml(c.signals.stageFallback)}</strong>
-        </div>
-        <div class="signal-cell">
-          <span class="signal-label">${escapeHtml(c.signals.matrixLabel)}</span>
-          <strong id="plan-reading" class="num">${escapeHtml(c.signals.matrixFallback)}</strong>
-        </div>
-        <div class="signal-cell">
-          <span class="signal-label">${escapeHtml(c.signals.milestoneLabel)}</span>
-          <strong>${escapeHtml(c.signals.milestoneText)}</strong>
-        </div>
-        <div class="signal-cell signal-health">
-          <span class="signal-label">${escapeHtml(c.signals.healthLabel)}</span>
-          <div class="live-pill" id="live-status" aria-live="polite"></div>
-        </div>
-      </section>
-
-      <section id="workbench" class="workbench-shell shell">
-        <div class="workbench-dock" id="workbenchDock">
-          <div class="dock-meta-row">
-            <div class="dock-meta-left">
-              <span class="dock-step-badge num" id="dockStepCounter">${escapeHtml(wb.stepLabel)} 0${activeIdx + 1} / 0${wb.views.length}</span>
-              <div class="capsule-dots" id="dockDots" role="tablist" aria-label="${escapeHtml(wb.stepLabel)}">
-                ${wb.views.map(v => `
-                  <button
-                    type="button"
-                    class="capsule-dot ${v.id === state.activeView ? 'is-active' : ''}"
-                    aria-label="${escapeHtml(v.num)} · ${escapeHtml(v.short)}"
-                    aria-selected="${String(v.id === state.activeView)}"
-                    data-switch-view="${v.id}">
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-            <div class="dock-meta-right">
-              <span class="dock-kbd-hint mono">${escapeHtml(wb.keyboardHint)}</span>
-              <div class="dock-arrows">
-                <button type="button" class="dock-arrow-btn" id="dockPrevBtn" aria-label="${escapeHtml(wb.prevLabel)}" title="${escapeHtml(wb.prevLabel)}">
-                  ${icon('chevron', 'class="rot-90"')}
-                </button>
-                <button type="button" class="dock-arrow-btn" id="dockNextBtn" aria-label="${escapeHtml(wb.nextLabel)}" title="${escapeHtml(wb.nextLabel)}">
-                  ${icon('chevron', 'class="rot-neg-90"')}
-                </button>
-              </div>
+          <div class="masthead-aside">
+            <p class="hero-lead">${escapeHtml(c.hero.lead)}</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="/desk/">${escapeHtml(ed.primaryCta)}</a>
+              <a class="text-link" href="/workflow/">${escapeHtml(ed.secondaryCta)} ${icon('arrow')}</a>
             </div>
           </div>
+        </div>
 
-          <div class="stage-track" id="workbenchRail" role="tablist" aria-label="${escapeHtml(wb.stepLabel)}">
-            <span class="stage-thumb" aria-hidden="true"></span>
-            ${wb.views.map(v => {
-              const isMatch = v.id === state.activeView;
-              return `
-                <button
-                  type="button"
-                  role="tab"
-                  class="stage-tab ${isMatch ? 'is-active' : ''}"
-                  aria-selected="${String(isMatch)}"
-                  data-pill-value="${v.id}">
-                  <span class="stage-tab-num mono">${escapeHtml(v.num)}</span>
-                  <span class="stage-tab-body">
-                    <span class="stage-tab-title">
-                      ${icon(VIEW_ICONS[v.id])}
-                      <strong>${escapeHtml(v.short)}</strong>
-                    </span>
-                    <small>${escapeHtml(v.caption)}</small>
-                  </span>
-                </button>
-              `;
-            }).join('')}
+        <figure class="masthead-figure">
+          <div class="masthead-art-wrap">
+            <img src="/art/hero-monograph.jpg" alt="${escapeHtml(ed.artworkAlt)}" width="1600" height="900" loading="eager" />
+          </div>
+          <figcaption class="masthead-caption mono">${escapeHtml(ed.artworkCaption)}</figcaption>
+        </figure>
+
+        <div class="fact-ledger" aria-label="${escapeHtml(c.signals.stageLabel)}">
+          <div class="fact-cell">
+            <span class="fact-label">${escapeHtml(c.signals.stageLabel)}</span>
+            <strong id="stage-reading">${escapeHtml(c.signals.stageFallback)}</strong>
+          </div>
+          <div class="fact-cell">
+            <span class="fact-label">${escapeHtml(c.signals.matrixLabel)}</span>
+            <strong id="plan-reading" class="num">${escapeHtml(c.signals.matrixFallback)}</strong>
+          </div>
+          <div class="fact-cell">
+            <span class="fact-label">${escapeHtml(c.signals.milestoneLabel)}</span>
+            <strong>${escapeHtml(c.signals.milestoneText)}</strong>
+          </div>
+          <div class="fact-cell">
+            <span class="fact-label">${escapeHtml(c.signals.healthLabel)}</span>
+            <a class="live-pill" id="live-status" href="https://status.xjtu.shop" target="_blank" rel="noopener" aria-live="polite"></a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Band 2: Featured Research (DeepMind Research Gallery Grid) -->
+      <section class="featured-band shell" aria-labelledby="featuredHeading">
+        <div class="band-head-row">
+          <h2 id="featuredHeading">${escapeHtml(ed.featuredTitle)}</h2>
+          <a class="text-link" href="/workflow/">${escapeHtml(ed.featuredLink)} ${icon('arrow')}</a>
+        </div>
+
+        <div class="featured-grid">
+          ${ed.featured.map(item => `
+            <article class="story-card">
+              <a class="story-card-link" href="${item.href}">
+                <div class="story-art">
+                  <img src="${item.img}" alt="${escapeHtml(item.title)}" width="1200" height="900" loading="lazy" />
+                </div>
+                <p class="story-meta mono">${escapeHtml(item.meta)}</p>
+                <h3>${escapeHtml(item.title)}</h3>
+                <p class="story-summary">${escapeHtml(item.summary)}</p>
+                <span class="story-cta">${escapeHtml(item.cta)} ${icon('arrow')}</span>
+              </a>
+            </article>
+          `).join('')}
+        </div>
+      </section>
+
+      <!-- Band 3: Monograph Interactive Figures (Warm Stone Chapter Band) -->
+      <section id="results" class="figures-band" aria-labelledby="figuresHeading">
+        <div id="architecture" class="anchor-hook" aria-hidden="true"></div>
+        <div class="shell">
+          <div class="figures-head">
+            <h2 id="figuresHeading">${escapeHtml(ed.figuresTitle)}</h2>
+            <p>${escapeHtml(ed.figuresLead)}</p>
+          </div>
+
+          <div class="ed-tabs figures-tabs" role="tablist" aria-label="${escapeHtml(ed.figuresTitle)}">
+            ${ed.figureTabs.map(tab => `
+              <button
+                type="button"
+                role="tab"
+                class="ed-tab ${tab.id === state.activeFigure ? 'is-active' : ''}"
+                aria-selected="${String(tab.id === state.activeFigure)}"
+                data-figure-tab="${tab.id}">
+                <span class="ed-tab-num">${tab.num}</span>
+                <span>${escapeHtml(tab.label)}</span>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="figure-stage" id="figureStageBody"></div>
+        </div>
+      </section>
+
+      <!-- Band 4: Milestones & Scientific Ledger (Anthropic Research Signature Table) -->
+      <section id="evidence" class="ledger-band shell" aria-labelledby="ledgerHeading">
+        <div class="band-head-row">
+          <h2 id="ledgerHeading">${escapeHtml(ed.ledgerTitle)}</h2>
+          <div class="ledger-filters" role="group" aria-label="${escapeHtml(ed.ledgerTitle)}">
+            ${ed.ledgerFilters.map(f => `
+              <button type="button" class="ledger-filter-btn ${state.ledgerFilter === f.id ? 'is-active' : ''}" data-ledger-filter="${f.id}">
+                ${escapeHtml(f.label)}
+              </button>
+            `).join('')}
           </div>
         </div>
 
-        <div id="workbenchBody" class="workbench-body"></div>
+        <div class="ledger-table" id="editorialLedgerList"></div>
+      </section>
+
+      <!-- Band 5: Read-Only Live Telemetry Strip -->
+      <section id="status" class="telemetry-band shell" aria-labelledby="telemetryHeading">
+        <div class="telemetry-grid">
+          <div class="telemetry-intro">
+            <h2 id="telemetryHeading">${escapeHtml(ed.telemetryTitle)}</h2>
+            <p>${escapeHtml(ed.telemetryLead)}</p>
+            <div class="telemetry-links">
+              <a class="btn btn-primary btn-sm" href="https://status.xjtu.shop" target="_blank" rel="noopener">${escapeHtml(ed.openStatus)} ${icon('external')}</a>
+              <a class="text-link" href="/docs/#web-telemetry">${escapeHtml(ed.openDocs)} ${icon('arrow')}</a>
+            </div>
+          </div>
+          <div class="telemetry-table-wrap" id="status-preview"></div>
+        </div>
       </section>
     </main>
 
     ${renderFooter({ lang: state.lang, activePage: 'home' })}
   `;
-
-  dramSim.mount(document.querySelector('#hero-blueprint-slot'), state.lang);
 
   bindTopbar({
     onToggleLang: () => {
@@ -442,40 +526,41 @@ function render() {
     onToggleTheme: () => {
       state.theme = applyTheme(state.theme === 'dark' ? 'light' : 'dark');
       render();
-      dramSim.redrawTheme();
+      if (state.activeFigure === 'physics') dramSim.redrawTheme();
     },
     onSectionClick: key => {
       if (key === 'overview') {
-        setTopbarActive('overview');
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        history.replaceState(null, '', '#overview');
+      } else if (key === 'architecture') {
+        state.activeFigure = 'topology';
+        renderFigureStage();
+        document.querySelector('#results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } else {
-        switchWorkbenchView(key, true);
+        document.querySelector(`#${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }
   });
   bindReadingProgress();
 
-  document.querySelector('#heroExploreBtn')?.addEventListener('click', () => {
-    switchWorkbenchView('results', true);
+  document.querySelectorAll('[data-figure-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activeFigure = btn.dataset.figureTab;
+      renderFigureStage();
+    });
   });
 
-  document.querySelectorAll('#dockDots [data-switch-view]').forEach(btn => {
-    btn.addEventListener('click', () => switchWorkbenchView(btn.dataset.switchView, true));
+  document.querySelectorAll('[data-ledger-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ledgerFilter = btn.dataset.ledgerFilter;
+      document.querySelectorAll('[data-ledger-filter]').forEach(other => {
+        other.classList.toggle('is-active', other.dataset.ledgerFilter === state.ledgerFilter);
+      });
+      renderLedgerList();
+    });
   });
 
-  document.querySelector('#dockPrevBtn')?.addEventListener('click', () => stepWorkbench(-1, true));
-  document.querySelector('#dockNextBtn')?.addEventListener('click', () => stepWorkbench(1, true));
-
-  const rail = document.querySelector('#workbenchRail');
-  bindSlidingPill(rail, viewId => {
-    if (viewId && viewId !== state.activeView) {
-      switchWorkbenchView(viewId, false);
-    }
-  }, { buttonSelector: '.stage-tab', scrollActiveOnSelect: true });
-  syncWorkbenchDock();
-
-  renderActiveView();
+  renderFigureStage();
+  renderLedgerList();
   updateStatus();
 }
 
@@ -513,9 +598,9 @@ function updateStatus() {
   if (planEl) planEl.textContent = progressParts.length ? progressParts.join(' · ') : c.signals.matrixFallback;
   if (liveEl) liveEl.innerHTML = `<span class="status-dot ${overall}"></span><span>${escapeHtml(overallLabel)}</span>`;
 
-  if (state.activeView === 'results') {
+  if (state.activeFigure === 'matrix') {
     const chartsSlot = document.querySelector('#research-charts-slot');
-    if (chartsSlot) renderResearchCharts(chartsSlot, state.lang, state.status);
+    if (chartsSlot) renderResearchCharts(chartsSlot, state.lang, state.status, 0);
   }
 
   const previewEl = document.querySelector('#status-preview');
@@ -541,11 +626,10 @@ function updateStatus() {
           <span>${escapeHtml(svcDef.name)}</span>
           <b class="preview-state ${value}">${escapeHtml(c.status.stateLabels[value] || c.status.stateLabels.unknown)}</b>
           <span class="preview-chevron">${icon('chevron')}</span>
-          <md-ripple></md-ripple>
         </button>
         <div class="preview-service-note" id="preview-note-${svcDef.id}" ${expanded ? '' : 'hidden'}>
           <p>${escapeHtml(svcDef.desc)}</p>
-          <div>${escapeHtml(c.status.updated)} <time>${checkedTime}</time></div>
+          <div class="mono">${escapeHtml(c.status.updated)} <time>${checkedTime}</time></div>
         </div>
       </div>
     `;
@@ -560,12 +644,12 @@ function updateStatus() {
       <div class="preview-header">
         <span class="status-dot ${overall}"></span>
         <a class="preview-title" href="https://status.xjtu.shop" target="_blank" rel="noopener">${escapeHtml(c.status.previewTitle)}</a>
-        <span class="pill ${overall === 'operational' ? 'good' : overall === 'loading' ? 'primary' : 'warn'}">${escapeHtml(overallLabel)}</span>
-        <md-icon-button id="preview-refresh" class="${state.statusLoading ? 'is-refreshing' : ''}" aria-label="${escapeHtml(c.status.refresh)}" title="${escapeHtml(c.status.refresh)}" ${state.statusLoading ? 'disabled' : ''}>
+        <span class="preview-overall-label mono">${escapeHtml(overallLabel)}</span>
+        <button type="button" class="icon-btn ${state.statusLoading ? 'is-refreshing' : ''}" id="preview-refresh" aria-label="${escapeHtml(c.status.refresh)}" title="${escapeHtml(c.status.refresh)}" ${state.statusLoading ? 'disabled' : ''}>
           ${icon('refresh')}
-        </md-icon-button>
+        </button>
       </div>
-      ${state.statusLoading ? `<md-linear-progress indeterminate aria-label="${escapeHtml(c.status.loading)}"></md-linear-progress>` : ''}
+      ${state.statusLoading ? `<div class="ed-progress is-indeterminate" role="progressbar" aria-label="${escapeHtml(c.status.loading)}"><span class="ed-progress-fill"></span></div>` : ''}
       ${rows}
       <div class="preview-update">
         <span>${escapeHtml(c.status.updated)} <time>${updatedTime}</time></span>
@@ -615,15 +699,12 @@ async function loadStatus() {
 
 window.addEventListener('hashchange', () => {
   const hash = location.hash.replace('#', '');
-  if (WORKBENCH_VIEWS.includes(hash) && hash !== state.activeView) {
-    switchWorkbenchView(hash, true);
-  }
-});
-
-document.addEventListener('keydown', event => {
-  if (event.altKey && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
-    event.preventDefault();
-    stepWorkbench(event.key === 'ArrowRight' ? 1 : -1, true);
+  if (hash === 'architecture') {
+    state.activeFigure = 'topology';
+    renderFigureStage();
+    document.querySelector('#results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (hash === 'results' || hash === 'evidence' || hash === 'status') {
+    document.querySelector(`#${hash}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 });
 

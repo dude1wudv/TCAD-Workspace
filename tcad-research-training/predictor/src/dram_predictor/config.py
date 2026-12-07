@@ -21,6 +21,7 @@ class Config:
     split_seed: int = 20261116
     threads: int = 1
     stopping_fraction: float = .2
+    standardize_plain_r: bool = False
 
     def __post_init__(self):
         if self.mode not in {"hybrid", "plain", "mechanism_only"}:
