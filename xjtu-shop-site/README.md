@@ -26,46 +26,31 @@ The production static output is written to `dist/`. The status page is built
 from the same source and expects a redacted `status.json` next to its deployed
 static files.
 
-## Page interactions
-
-The research tabs switch between steps, evidence, and validation. Evidence
-cards support mouse, touch, and keyboard selection. Filter chips change the
-selected material's overview, record fields, and reproduction note. The
-Material dialog holds the extended explanation.
-
-The visual diagrams illustrate research structure. Service badges read the
-public status document; data older than three minutes is shown as awaiting
-an update. Motion follows `prefers-reduced-motion`. The page uses system
-fonts and local SVG icons.
-
-The status dashboard reads the formal month-one case manifest, original run
-evidence, and the private Codex progress store. Core, reserve and reusable
-controls have separate denominators. Parameter conditions and individual
-cases expand on demand and support status filters. Codex records issues,
-current actions and next steps through the local CLI.
-Tabs support keyboard navigation and refresh every minute.
-Task observations have their own timestamp: older observations are labeled as
-snapshots and their elapsed time stops at the observation time. Missing
-metrics display as unknown. Historical archive counts are separate from
-the plan's solver-completion and scientific-acceptance counts.
-Recorded time may include waiting and
-collection delays and is summed across groups, rather than measured CPU time.
-
 ## Public routes
 
-- `tcad.xjtu.shop` — research presentation homepage (architecture, verified simulation results, interactive SVG charts, and 4-tier evidence boundary)
-- `tcad.xjtu.shop/workflow/` — research workflow & server automation walkthrough (D0/G0 8-step evidence chain, traceable AI skills ledger, interactive server automation/recovery/sanitization diagram, deployment timeline, and 5-tier evidence maturity)
-- `tcad.xjtu.shop/docs/` — technology documentation site (Geant4, Sentaurus TCAD + atomic C++ PMI, `R → A → F` physics-constrained predictor, `server-codex-v2` autonomy, and read-only telemetry stack)
-- `status.xjtu.shop` — public resources, simulation observations and service status
+| Entry | Purpose |
+| --- | --- |
+| `www.xjtu.shop` | Research portal and interactive cell illustration |
+| `tcad.xjtu.shop` | Particle strike illustration, archived waveforms and evidence |
+| `tcad.xjtu.shop/desk/` | Trace viewer, cases and prediction form |
+| `tcad.xjtu.shop/workflow/` | Eight-step workflow and automation diagrams |
+| `tcad.xjtu.shop/docs/` | Searchable technical documentation |
+| `tcad.xjtu.shop/game/` | Flip Archive, an educational investigation with local saves |
+| `status.xjtu.shop` | Read-only telemetry and service health |
 
-`tcad.xjtu.shop`, `tcad.xjtu.shop/workflow/`, and `tcad.xjtu.shop/docs/` share Google Material 3 (`@material/web` 2.5.0) light/dark theme tokens, full Chinese/English switching, system fonts, and local SVG icons with zero external CDN dependencies.
+Frontends share local fonts and the palette in `src/shared/dream.css`.
+The default is dark. Readers can change the theme and language.
+See [DESIGN.md](DESIGN.md) for typography, motion and interaction checks.
 
-`xjtu.shop` is reserved for a future main portal. This deployment does not bind
-the apex domain. The previous preview route `status.xjtu.shop/research`
-redirects to `https://tcad.xjtu.shop/`.
+The portal artwork is decorative. The device drawing illustrates structure
+and incident tracks. Archived readout data is labelled with its diagnostic
+context. Live summaries use published observations and display stale and
+unavailable states. Collection, solver completion and scientific acceptance
+have separate meanings.
 
-`api.xjtu.shop` and `lab.xjtu.shop` remain reserved for
-future controlled services.
+The local static preview uses bundled fallbacks when telemetry or the desk
+API is absent. Deploy fingerprinted assets before switching HTML entries.
+Preserve server-managed live data, API routes and previous assets.
 
 ## Server boundary
 

@@ -368,7 +368,7 @@ const unsavedWeekly = new Map();
 let unsavedFinalDraft;
 let unsavedWeeklyDraft;
 let lang = getLang('zh');
-let theme = preferredTheme === 'dark' || (!preferredTheme && matchMedia('(prefers-color-scheme: dark)').matches)
+let theme = preferredTheme !== 'light'
   ? 'dark' : 'light';
 let sound = stored(settings.sound) === 'on';
 let attempt = null;
@@ -1321,7 +1321,7 @@ function applyPreferences() {
   applyDocumentLang(lang, { title: t('title'), description: t('description') });
   document.documentElement.dataset.theme = theme;
   document.querySelector('.skip-link').textContent = t('skip');
-  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#1a1815' : '#f5f0e7';
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#1a1a3e' : '#f0ece4';
   masthead.innerHTML = mastheadHtml();
   footer.innerHTML = `<span>${t('teaching')}</span><span>${t('audio')}</span>`;
 }

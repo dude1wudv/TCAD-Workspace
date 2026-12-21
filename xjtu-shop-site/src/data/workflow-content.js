@@ -181,15 +181,15 @@ export const workflowContent = {
         }
       ],
       labels: {
-        used: '用了什么',
-        got: '得到了什么',
-        evidence: '证据去哪里找',
-        boundary: '当前边界与待补',
-        focusHint: '点击上方步骤编号可定位高亮对应卡片，下方完整展示全部八步。'
+        got: '完整结果与参数',
+        used: '方法与输入',
+        evidence: '代码与证据路径',
+        boundary: '当时的验证范围与待补项'
       },
       steps: [
         {
           num: '01',
+          summary: '三门课程共用一套证据。DDR5 用于对照工程错误率，LPDDR5 用于研究粒子如何影响器件。',
           short: '导师任务',
           title: '导师任务与课题目标界定',
           phaseTag: '顶层边界',
@@ -202,6 +202,7 @@ export const workflowContent = {
         },
         {
           num: '02',
+          summary: 'r0.6 固定了 13 种构型和 10 种辐照条件。去重后保留 97 个输运池，计划安排 396 个正式槽位。',
           short: '文献与工况',
           title: '文献拆解与 r0.6 工况矩阵设计',
           phaseTag: '冻结设计',
@@ -214,6 +215,7 @@ export const workflowContent = {
         },
         {
           num: '03',
+          summary: 'D0/G0 工况下，10 万个入射质子中有 7,242 个在硅中沉积了能量。',
           short: 'Geant4 输运',
           title: 'Geant4 单核粒子输运与沉积统计',
           phaseTag: '48/48 池已收',
@@ -222,10 +224,11 @@ export const workflowContent = {
           got: 'D0/G0 原生池在 354 × 240 nm 发射面（A_src = 8.496×10⁻¹⁰ cm²）发射 100,000 个 1 MeV 质子，记录 92,758 个零硅沉积与 7,242 个正硅沉积事件；抽中自然事件 40808（1,100.33 对）与模板事件 64757（1,250.84 对）；全部 80 个开发工况已归档 8,000,000 条初级事件。',
           evidence: ['plans/dram-se-ddr5-lpddr5/R06-ANCHOR-VALIDATION.md', 'predictor/README.md'],
           docLink: { href: '/docs/#geant4', label: '技术文档 · Geant4 输运层' },
-          boundary: '发射面 354 × 240 nm 之外保护带的次级粒子贡献待量化；原始 Geant4 大归档保留于服务器。'
+          boundary: '发射面为 354 × 240 nm。外围保护带中次级粒子的贡献仍待量化。Geant4 原始数据保存在服务器上。'
         },
         {
           num: '04',
+          summary: '事件 40808 映射出 0.1763 fC 电荷，三路积分的相对误差为 1.13×10⁻¹²。',
           short: '源项映射',
           title: '时空电荷投影与有界原子 PMI 映射',
           phaseTag: '误差 < 10⁻⁹',
@@ -238,6 +241,7 @@ export const workflowContent = {
         },
         {
           num: '05',
+          summary: '写 1 时，自然事件使读出裕量减小 0.148 mV。模板放大到 30 倍后，裕量仍有 24.838 mV。',
           short: 'Sentaurus 求解',
           title: 'Sentaurus 混合模式瞬态器件求解',
           phaseTag: '零源 vs 受照',
@@ -250,6 +254,7 @@ export const workflowContent = {
         },
         {
           num: '06',
+          summary: '396 个正式槽位中，248 个通过验收，含复用项。另有 2 项倍率扫描仍挂起。',
           short: '逐例验收',
           title: '双阶段门禁与外部逐例科学验收',
           phaseTag: '248/396 通过',
@@ -262,6 +267,7 @@ export const workflowContent = {
         },
         {
           num: '07',
+          summary: '在 140 条多剂量开发对照中，配对岭回归预测读出裕量的平均绝对误差为 0.119 mV。',
           short: '模型评估',
           title: '开发对照评估与有限发射面截面复算',
           phaseTag: '开发诊断阶段',
@@ -274,6 +280,7 @@ export const workflowContent = {
         },
         {
           num: '08',
+          summary: '三门课程共用 r0.6 复核报告和 D0/G0 验证记录。论文已起草前两章，核验了 18 条参考文献。',
           short: '报告与交付',
           title: '同源复核报告与三门课程统一交付',
           phaseTag: '三课共用源',
@@ -802,15 +809,15 @@ export const workflowContent = {
         }
       ],
       labels: {
-        used: 'What Was Used',
-        got: 'What Was Obtained',
-        evidence: 'Where to Find Evidence',
-        boundary: 'Current Scope & Pending Items',
-        focusHint: 'Select any step number above to highlight and jump to its card below; all eight steps remain readable in full.'
+        got: 'Full results and parameters',
+        used: 'Methods and inputs',
+        evidence: 'Code and evidence paths',
+        boundary: 'Scope and open checks at the time'
       },
       steps: [
         {
           num: '01',
+          summary: 'The three courses share one evidence base. DDR5 provides the error-rate comparison and LPDDR5 the device model.',
           short: 'Advisor Task',
           title: 'Advisor Mandate & Unified Scope',
           phaseTag: 'Mandate',
@@ -823,6 +830,7 @@ export const workflowContent = {
         },
         {
           num: '02',
+          summary: 'The r0.6 design spans 13 profiles and 10 irradiation conditions, with 97 distinct transport pools and 396 planned slots.',
           short: 'Literature & Matrix',
           title: 'Literature Synthesis & Frozen r0.6 Matrix',
           phaseTag: 'Frozen Design',
@@ -835,6 +843,7 @@ export const workflowContent = {
         },
         {
           num: '03',
+          summary: 'In D0/G0, 7.242% of incident protons deposited energy in silicon.',
           short: 'Geant4 Transport',
           title: 'Single-Thread Geant4 Proton Transport',
           phaseTag: '48/48 Pools',
@@ -847,6 +856,7 @@ export const workflowContent = {
         },
         {
           num: '04',
+          summary: 'Event 40808 mapped to 0.1763 fC of charge. The three integrals agreed to a relative error of 1.13×10⁻¹².',
           short: 'Source Mapping',
           title: 'Spatiotemporal Nodal Projection & Atomic PMI',
           phaseTag: 'Error < 10⁻⁹',
@@ -859,6 +869,7 @@ export const workflowContent = {
         },
         {
           num: '05',
+          summary: 'For bit 1, the natural event reduced the read margin by 0.148 mV. The margin remained at 24.838 mV with the template scaled to ×30.',
           short: 'Sentaurus TCAD',
           title: 'Sentaurus Mixed-Mode Transient Device Solve',
           phaseTag: 'Zero vs Hit',
@@ -871,6 +882,7 @@ export const workflowContent = {
         },
         {
           num: '06',
+          summary: 'Of 396 formal slots, 248 passed review including reused cases. Two scaled cases remained on hold.',
           short: 'Per-Case Gate',
           title: 'Two-Stage Scientific Gate & External Acceptance',
           phaseTag: '248/396 Passed',
@@ -883,6 +895,7 @@ export const workflowContent = {
         },
         {
           num: '07',
+          summary: 'On 140 multi-dose development records, paired ridge regression predicted read margin with a mean absolute error of 0.119 mV.',
           short: 'Model Eval',
           title: 'Development Diagnostics & Finite-Emitter Cross Section',
           phaseTag: 'Dev Diagnostics',
@@ -895,6 +908,7 @@ export const workflowContent = {
         },
         {
           num: '08',
+          summary: 'The three courses share the r0.6 review and D0/G0 validation records. The first two chapters were drafted and 18 references verified.',
           short: 'Reports',
           title: 'Shared Evidence Reports & Three-Course Deliverables',
           phaseTag: 'Unified Source',

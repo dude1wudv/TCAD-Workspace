@@ -1,0 +1,45 @@
+/* Shared pigment and type for both the research tools and the archive. */
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-italic.woff2') format('woff2');
+}
+:root {
+  --color-midnight: #1a1a3e;
+  --color-bone: #f0ece4;
+  --color-desert-gold: #d4a574;
+  --color-dusty-rose: #c38d94;
+  --color-violet: #4a3f6b;
+  --color-moss: #90ba6d;
+  --font-serif: 'Cormorant Garamond', 'EB Garamond', Georgia, 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', SimSun, serif;
+  --page-max-width: 1120px;
+  --panel-tint: rgb(195 141 148 / 10%);
+  --halo: 0 12px 40px rgb(212 165 116 / 28%);
+  --rose-shadow: 0 24px 60px rgb(195 141 148 / 15%);
+  --rose-hover: 0 24px 80px rgb(195 141 148 / 26%);
+  --spring: 800ms ease-in-out;
+}
+:root[data-theme="dark"] {
+  --panel-tint: rgb(74 63 107 / 40%);
+  --rose-shadow: 0 24px 60px rgb(195 141 148 / 22%);
+}
+@keyframes diffuse {
+  from { opacity: .38; }
+  to { opacity: .84; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

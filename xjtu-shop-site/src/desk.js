@@ -12,25 +12,31 @@ import {
   renderTopbar
 } from './shared/site-shell.js';
 import { applyDocumentLang, setLang } from './shared/i18n.js';
+import { icon } from './shared/icons.js';
+import { sealedId } from './research-dashboard.js';
 
 const API_ROOT = '/desk/api/v1';
+const READ_TIME_NS = 31.9;
+const TRACES = ['bl', 'sn1', 'sn2'];
 
 const copy = {
   zh: {
-    title: 'DRAM 单粒子效应模型预测研究台',
-    subtitle: '面向 r0.6 开发候选 R 代理的结构化输入、读出响应与归档波形核查。',
-    heroAside: '公开研究入口保留物理输入、模型边界和数据来源。结果用于开发核查，不替代正式留出集验收。',
-    eyebrow: 'Research desk · r0.6',
-    rModel: 'R 模型',
-    fModel: 'F 截面',
-    codex: 'Codex NL',
-    archive: '归档',
-    ready: '就绪 · 开发候选',
-    pending: '待标签就位',
-    locked: '未开放 · 暂锁定',
-    archiveValue: 'WHR-01 · 620 pts',
-    workbench: 'R 模型在线预测',
-    workbenchLead: '在训练支持域内填写一个结构化样本，查看电压扰动、读出裕量和常电容派生量。',
+    title: 'DRAM 单粒子效应研究台',
+    subtitle: '查看实验批次、失败和待验案例，核对归档波形，试用 R 模型预测。',
+    batch: '当前批次', loading: '读取中…', refresh: '刷新', stale: '已过期', snapshot: '快照',
+    noBatch: '暂无批次数据', status: '仿真状态', next: '下一步',
+    collected: '已收集', succeeded: '求解成功', failed: '失败', active: '运行中', pending: '待执行',
+    blocked: '检查调度队列', uncertain: '核对原始运行记录', disabled: '预测未开放',
+    retry: '刷新数据或查看仿真状态', reviewBatch: '核对失败日志和对应输入', checkBatch: '复核归档和读出结果',
+    watch: '查看调度和收集进度', batchNote: '收集数含失败归档，科学验收单独记录。',
+    cases: '公开案例', search: '搜索案例编号、器件、辐照条件或 b0 / b1', reset: '重置', more: '显示更多',
+    all: '全部', review: '待核验', running: '运行中', accepted: '已验收', archived: '归档已核验',
+    planned: '正式计划', solved: '已归档', solver_finished: '待收集', missing_data: '缺数据',
+    under_review: '待复核', slot_isolated: '已隔离', missing_zero_control: '缺零源对照',
+    noCases: '暂无公开案例清单', noMatches: '没有匹配的公开案例', matches: '已显示', attempts: '失败尝试',
+    unknown: '待确认', archive: '归档波形', predictor: 'R 预测', ready: '开发候选', inputs: '输入参数',
+    localTrace: '使用随站归档', read: '读出', sample: '采样时刻', points: '个采样点',
+    workbench: 'R 模型预测',
     presets: '开发预设',
     presetD2Hit: 'D2 · 质子入射 (b1)',
     presetD2Zero: 'D2 · 无粒子对照 (b0)',
@@ -54,21 +60,20 @@ const copy = {
       capacitance_fF: '存储电容 · fF',
       incident_energy_MeV: '入射能量 · MeV',
       direction: '入射方向 · [x, y, z]',
+      dx: '方向 x', dy: '方向 y', dz: '方向 z',
       generated_charge_fC: '生成电荷 · fC',
       deposited_energy_MeV: '沉积能量 · MeV',
       source_duration_ns: '源持续时间 · ns'
     },
     submit: '运行 R 预测',
     submitting: '预测中…',
-    submitHint: 'POST /desk/api/v1/predict-r',
+    submitHint: '仅供开发核查',
     resultTitle: 'R 代理模型输出',
     unavailable: '等待预测响应',
     delta: '电压偏移 ΔV',
     margin: '31.9 ns 读出裕量',
     capacitor: '等效电容电荷',
     derived: '由 C·ΔV 导出 · 恒定电容近似',
-    heads: '待解锁输出头',
-    masked: '暂未启用 / 待标签',
     support: '支持域状态',
     inSupport: '训练支持域内',
     outSupport: '超出训练支持域',
@@ -76,41 +81,42 @@ const copy = {
     boundary: '当前上线为 r0.6 开发候选 R 代理模型（scientific_accuracy_claim: false），适用于 lpddr5_research_literature_representative 器件族与 hold22 SN1 31.9 ns 读出协议，仅作开发核查，不构成封存留出集毕业结论。',
     secondaryTitle: '其他模块状态',
     fTitle: 'F 宏观截面模型',
-    fCopy: '原生翻转计数与三折代理监督尚在补齐中。接口按规范返回 503 model_pending，不展示猜测数值。',
-    fStatus: '503 · model_pending',
+    fCopy: '截面估计需要原生翻转计数或三折代理监督。开放状态取自模型目录。',
+    fStatus: '待补标签',
     nlTitle: '自然语言与 Codex 助手',
     nlStatus: 'Codex · 暂未公开开放',
     nlCopy: '自然语言 Codex 模型调用暂未向公网开放。当前公开入口仅开放结构化 R 模型在线预测，不会向 /codex 或 /chat 发起任何请求。',
-    codexControl: 'Codex 模式',
-    lockedControl: '暂未开放',
-    archiveTitle: 'WHR-01 归档波形与协议',
-    archiveLead: 'D2 · b0 · Zero Source 的 620 点诊断归档。波形和协议在进入视口附近按需读取。',
+    archiveTitle: 'WHR-01 归档波形', archiveLead: 'D2 / b0 / 无粒子对照',
     loadingArchive: '正在读取 WHR-01 归档…',
-    archiveFallback: '归档 API 当前不可达。静态预览保留波形入口，连接服务后可加载完整曲线。',
-    time: 'time_ns',
+    archiveFallback: '未能读取归档波形',
+    prevPoint: '上一个采样点', nextPoint: '下一个采样点', time: '时间',
+    waveHelp: '拖动图中游标，点选信号名可隐藏曲线。',
+    caseId: '案例编号', profile: '器件', condition: '条件', pair: '配对编号', findPair: '查看同组案例',
     bl: 'BL',
     sn1: 'SN1',
     sn2: 'SN2',
-    protocol: 'Protocol time',
+    protocol: '协议时刻',
     protocolFallback: '协议时刻暂不可用',
     error: '请求未完成',
-    catalogFallback: 'catalog 暂不可达'
+    catalogFallback: '模型目录不可用'
   },
   en: {
-    title: 'DRAM SEE Predictor & Research Desk',
-    subtitle: 'A structured workbench for the r0.6 development-candidate R surrogate, readout response, and archived waveform checks.',
-    heroAside: 'The public desk keeps physical inputs, model boundaries, and evidence provenance visible. Outputs support development review and do not replace formal holdout acceptance.',
-    eyebrow: 'Research desk · r0.6',
-    rModel: 'R model',
-    fModel: 'F cross-section',
-    codex: 'Codex NL',
-    archive: 'Archive',
-    ready: 'Ready · Dev Candidate',
-    pending: 'Pending',
-    locked: 'Locked · Not Public',
-    archiveValue: 'WHR-01 · 620 pts',
+    title: 'DRAM SEE research desk',
+    subtitle: 'Inspect batches, failed cases, pending reviews, archived waveforms and R predictions.',
+    batch: 'Current batch', loading: 'Loading…', refresh: 'Refresh', stale: 'Out of date', snapshot: 'Snapshot',
+    noBatch: 'No batch data available', status: 'Simulation status', next: 'Next step',
+    collected: 'Collected', succeeded: 'Succeeded', failed: 'Failed', active: 'Running', pending: 'Pending',
+    blocked: 'Inspect the queue', uncertain: 'Reconcile run records', disabled: 'Prediction disabled',
+    retry: 'Refresh or check simulation status', reviewBatch: 'Check failure logs and inputs', checkBatch: 'Review archives and readouts',
+    watch: 'Check scheduling and collection', batchNote: 'Collection includes failed runs. Science acceptance is tracked in the formal plan.',
+    cases: 'Public cases', search: 'Search by ID, device, radiation or b0 / b1', reset: 'Reset', more: 'Show more',
+    all: 'All', review: 'To verify', running: 'Running', accepted: 'Accepted', archived: 'Archive verified',
+    planned: 'Formal plan', solved: 'Archived', solver_finished: 'Awaiting collection', missing_data: 'Missing data',
+    under_review: 'Under review', slot_isolated: 'Isolated', missing_zero_control: 'Missing control',
+    noCases: 'No public case list available', noMatches: 'No matching public cases', matches: 'Showing', attempts: 'Failed attempts',
+    unknown: 'Unknown', archive: 'Waveform', predictor: 'R predictor', ready: 'Development candidate', inputs: 'Inputs',
+    localTrace: 'Bundled archive', read: 'Read', sample: 'Sample time', points: 'samples',
     workbench: 'R Model Online Predictor',
-    workbenchLead: 'Submit one structured sample inside the training support domain to inspect voltage response, readout margin, and derived constant-C charge.',
     presets: 'Development presets',
     presetD2Hit: 'D2 · Proton hit (b1)',
     presetD2Zero: 'D2 · Zero-source control (b0)',
@@ -134,21 +140,20 @@ const copy = {
       capacitance_fF: 'Capacitance · fF',
       incident_energy_MeV: 'Incident energy · MeV',
       direction: 'Direction · [x, y, z]',
+      dx: 'Direction x', dy: 'Direction y', dz: 'Direction z',
       generated_charge_fC: 'Generated charge · fC',
       deposited_energy_MeV: 'Deposited energy · MeV',
       source_duration_ns: 'Source duration · ns'
     },
     submit: 'Run R prediction',
     submitting: 'Predicting…',
-    submitHint: 'POST /desk/api/v1/predict-r',
+    submitHint: 'Development use only',
     resultTitle: 'R surrogate output',
     unavailable: 'Waiting for prediction response',
     delta: 'Δ voltage',
     margin: 'Readout margin',
     capacitor: 'Capacitor charge',
     derived: 'derived · constant-C approximation',
-    heads: 'Masked heads',
-    masked: 'Masked / Pending',
     support: 'Support status',
     inSupport: 'In Support',
     outSupport: 'Out of Support',
@@ -156,18 +161,17 @@ const copy = {
     boundary: 'This is the r0.6 development-candidate R surrogate. scientific_accuracy_claim: false. Inputs follow lpddr5_research_literature_representative and the hold22 SN1 31.9 ns protocol. The output is not a final sealed-holdout graduation claim.',
     secondaryTitle: 'Other public heads',
     fTitle: 'F Cross-Section Model',
-    fCopy: 'Native flip counts and 3-fold proxy supervision are still pending. The endpoint remains 503 model_pending, so the desk shows no guessed numbers.',
-    fStatus: '503 · model_pending',
+    fCopy: 'Cross-section estimates require native flip counts or three-fold proxy supervision. Availability comes from the model catalog.',
+    fStatus: 'Awaiting labels',
     nlTitle: 'Natural Language / Codex',
     nlStatus: 'Codex · Not Publicly Enabled',
     nlCopy: 'Natural-language Codex invocation is intentionally closed for public access. Structured R model prediction is open, with no request sent to /codex or /chat.',
-    codexControl: 'Codex mode',
-    lockedControl: 'Locked',
-    archiveTitle: 'WHR-01 Archived Waveform & Protocol',
-    archiveLead: 'A 620-point D2 · b0 · Zero Source diagnostic archive. Waveform and protocol data load lazily near the section viewport.',
+    archiveTitle: 'WHR-01 waveform', archiveLead: 'D2 / b0 / zero source',
     loadingArchive: 'Loading WHR-01 archive…',
-    archiveFallback: 'The archive API is unreachable. The static preview keeps the waveform entry point and will load the full trace when the service is available.',
-    time: 'time_ns',
+    archiveFallback: 'Could not load the archived waveform',
+    prevPoint: 'Previous sample', nextPoint: 'Next sample', time: 'Time',
+    waveHelp: 'Drag on the plot. Select a signal name to hide its trace.',
+    caseId: 'Case ID', profile: 'Device', condition: 'Condition', pair: 'Pair ID', findPair: 'Browse pair',
     bl: 'BL',
     sn1: 'SN1',
     sn2: 'SN2',
@@ -201,11 +205,27 @@ const state = {
   theme: getInitialTheme(),
   storage: 'b1',
   source: 'proton',
+  preset: 'd2Hit',
+  values: { ...presets.d2Hit.values },
+  batch: null,
+  research: null,
+  statusLoading: false,
+  statusErrors: [],
+  casesLoaded: false,
+  filter: 'all',
+  query: '',
+  pair: null,
+  limit: 6,
   catalog: null,
+  catalogError: '',
   archive: null,
   protocol: null,
-  archiveLoaded: false,
+  archiveError: '',
+  waveIndex: null,
+  visibleTraces: new Set(TRACES),
   prediction: null,
+  request: null,
+  sample: 0,
   predictionError: ''
 };
 
@@ -218,36 +238,195 @@ function fieldLabel(key) {
 }
 
 function number(value, fallback = 0) {
+  if (value == null || value === '') return fallback;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 function formatNumber(value, digits = 4) {
-  const parsed = Number(value);
+  const parsed = number(value, NaN);
   return Number.isFinite(parsed) ? parsed.toFixed(digits).replace(/\.?0+$/, '') : '—';
 }
 
+function snapshotTime(timestamp) {
+  const time = Date.parse(timestamp);
+  return Number.isFinite(time) ? new Date(time).toLocaleString(state.lang === 'zh' ? 'zh-CN' : 'en') : '—';
+}
+
+function renderBatch() {
+  const c = copy[state.lang];
+  const batch = state.batch;
+  const actions = { blocked: c.blocked, uncertain: c.uncertain, review: c.reviewBatch, collected: c.checkBatch };
+  const next = !batch || batch.stale ? c.retry : actions[batch.state] || (batch.failed > 0 ? c.reviewBatch : c.watch);
+  const summary = batch?.[`summary_${state.lang}`];
+  return `
+    <div class="desk-heading">
+      <h2>${c.batch}</h2>
+      <button type="button" class="desk-link" id="refreshDesk" ${state.statusLoading ? 'disabled' : ''}>${icon('refresh')} ${state.statusLoading ? c.loading : c.refresh}</button>
+    </div>
+    ${batch ? `
+      <div class="desk-batch-label">${escapeHtml(batch.label)} ${batch.stale ? `<strong class="warn">${c.stale}</strong>` : ''}</div>
+      <div class="desk-count"><strong>${escapeHtml(batch.collected ?? '—')}</strong> / ${escapeHtml(batch.total ?? '—')} ${c.collected}</div>
+      ${batch.total > 0 && batch.collected != null ? `<progress class="desk-progress" aria-label="${c.collected}" max="${number(batch.total)}" value="${number(batch.collected)}"></progress>` : ''}
+      <dl class="desk-metrics">
+        ${['succeeded', 'failed', 'active', 'pending'].map(key =>
+          `<div><dt>${c[key]}</dt><dd class="${batch[key] > 0 ? ({ failed: 'bad', succeeded: 'good', pending: 'warn' }[key] || '') : ''}">${escapeHtml(batch[key] ?? '—')}</dd></div>`).join('')}
+      </dl>
+      ${['blocked', 'uncertain'].includes(batch.state) && summary ? `<p class="warn">${escapeHtml(summary)}</p>` : ''}
+      <p class="desk-meta">${c.snapshot} ${snapshotTime(batch.timestamp)}</p>`
+      : `<p class="desk-meta">${state.statusLoading ? c.loading : c.noBatch}</p>`}
+    <div class="desk-next">
+      <strong>${c.next}</strong>
+      <p>${next}</p>
+      <a class="desk-link" href="https://status.xjtu.shop/">${c.status}</a>
+    </div>
+    ${state.statusErrors.length ? `<details class="desk-meta"><summary>${c.error}</summary>${escapeHtml(state.statusErrors.join(', '))}</details>` : ''}`;
+}
+
+function caseGroup(item) {
+  if (item.state === 'failed') return 'failed';
+  if (['solved', 'solver_finished', 'missing_data', 'under_review'].includes(item.state) ||
+      ['slot_isolated', 'missing_zero_control', 'under_review'].includes(item.issue)) return 'review';
+  return item.state;
+}
+
+function publicCases(research) {
+  const sealed = new Set(['HR', 'HP', ...(research.blocks || []).filter(item => item.sealed).map(item => item.id)]);
+  const rank = { failed: 0, review: 1, running: 2 };
+  return research.cases.filter(item => item.case_id && !item.sealed && !sealedId(item.case_id) &&
+    !sealed.has(item.block) && !sealed.has(item.cohort))
+    .sort((a, b) => (rank[caseGroup(a)] ?? 3) - (rank[caseGroup(b)] ?? 3));
+}
+
+function renderCases() {
+  const c = copy[state.lang];
+  const r = state.research;
+  const totals = r?.totals;
+  const outdated = r?.observation_stale || ['cached_stale', 'stale'].includes(r?.projection_state);
+  return `
+    <div class="desk-heading">
+      <h2>${escapeHtml(r?.revision)} ${c.cases}</h2>
+      ${outdated ? `<span class="warn">${c.stale}</span>` : ''}
+      ${r ? `<span class="desk-meta">${c.snapshot} ${snapshotTime(r.timestamp)}</span>` : ''}
+    </div>
+    ${totals ? `<p class="desk-plan">${['planned', 'archived', 'accepted'].map(key =>
+      `<span>${c[key]} <b>${escapeHtml(totals[key] ?? '—')}</b></span>`).join('')}</p>` : ''}
+    ${totals ? `<p class="desk-meta">${c.batchNote}</p>` : ''}
+    ${r?.cases ? `<div class="desk-search">
+      <label class="desk-search-field">${icon('search')}<input type="search" id="deskSearch" placeholder="${c.search}" aria-label="${c.search}" value="${escapeHtml(state.query)}" /></label>
+      <button class="btn btn-ghost btn-sm" type="button" id="resetCases">${c.reset}</button>
+    </div>
+    <div class="desk-filters" role="group" aria-label="${c.cases}">
+      ${['all', 'failed', 'review', 'running', 'accepted', 'pending'].map(key =>
+        `<button type="button" class="desk-filter" data-filter="${key}" aria-pressed="${key === state.filter}">${c[key]}</button>`).join('')}
+    </div>
+    <p class="desk-meta" role="status" id="caseCount"></p>
+    <div id="caseResults"></div>` : `<p class="desk-meta">${state.casesLoaded ? c.noCases : c.loading}</p>`}`;
+}
+
+function updateCases() {
+  if (!state.research?.cases) return;
+  const results = document.querySelector('#caseResults');
+  const c = copy[state.lang];
+  const terms = state.query.toLowerCase().split(/\s+/).filter(Boolean);
+  const fields = item => [item.block || item.cohort, item.profile_id, item.radiation_id || item.condition_id,
+    item.stored_bit == null ? '' : `b${item.stored_bit}`].filter(Boolean);
+  const found = state.research.cases.filter(item => {
+    if (state.pair) return String(item.pair_id) === state.pair;
+    const line = [item.case_id, ...fields(item), item.condition_id, item.pair_id, item.state, c[item.state], c[item.issue]].join(' ').toLowerCase();
+    return terms.every(term => line.includes(term));
+  });
+  const matches = state.filter === 'all' ? found : found.filter(item => caseGroup(item) === state.filter);
+  const shown = matches.slice(0, state.limit);
+  document.querySelectorAll('[data-filter]').forEach(button => {
+    const key = button.dataset.filter;
+    const count = key === 'all' ? found.length : found.filter(item => caseGroup(item) === key).length;
+    button.setAttribute('aria-pressed', String(key === state.filter));
+    button.innerHTML = `${c[key]} <span>${count}</span>`;
+  });
+  document.querySelector('#caseCount').textContent = matches.length ? `${c.matches} ${shown.length} / ${matches.length}` : c.noMatches;
+  const open = new Set(Array.from(results.querySelectorAll('details[open]'), el => el.dataset.case));
+  results.innerHTML = `
+    ${shown.map(item => {
+      const group = caseGroup(item);
+      const tone = group === 'failed' ? 'bad' : group === 'review' ? 'warn' : group === 'accepted' ? 'good' : '';
+      const details = [[c.profile, item.profile_id], [c.condition, item.condition_id], [c.pair, item.pair_id]];
+      return `<details class="desk-case" data-case="${escapeHtml(item.case_id)}" ${open.has(item.case_id) ? 'open' : ''}>
+        <summary><strong>${escapeHtml(item.case_id)}</strong>
+        <span class="desk-meta">${escapeHtml(fields(item).join(' / '))}</span>
+        <span class="desk-case-status"><span class="${tone}">${escapeHtml(c[item.state] || c.unknown)}</span>
+          ${item.issue && item.issue !== item.state && c[item.issue] ? `<span class="warn">${escapeHtml(c[item.issue])}</span>` : ''}
+          ${item.archive_verified && item.state !== 'solved' ? `<span class="desk-meta">${c.archived}</span>` : ''}
+          ${item.failed_attempts > 0 ? `<span class="bad">${c.attempts} ${escapeHtml(item.failed_attempts)}</span>` : ''}
+        </span>${icon('chevron')}</summary>
+        <div class="desk-case-detail">
+          <dl><dt>${c.caseId}</dt><dd>${escapeHtml(item.case_id)}</dd></dl>
+          ${details.filter(([, value]) => value != null).map(([label, value]) =>
+            `<dl><dt>${label}</dt><dd>${escapeHtml(value)}</dd></dl>`).join('')}
+          ${item.pair_id ? `<button type="button" class="desk-link" data-pair="${escapeHtml(item.pair_id)}">${c.findPair} ${icon('arrow')}</button>` : ''}
+        </div>
+      </details>`;
+    }).join('')}
+    ${matches.length > shown.length ? `<button type="button" class="btn btn-secondary" id="moreCases">${c.more}</button>` : ''}`;
+}
+
+async function loadExperiments(withCases = true) {
+  if (state.statusLoading) return;
+  state.statusLoading = true;
+  if (withCases) document.querySelector('#batch').innerHTML = renderBatch();
+  const errors = [];
+  let batch = null;
+  let research = null;
+  for (const source of ['live.json', 'status.json']) {
+    if (batch && !withCases) break;
+    try {
+      const response = await fetch(`/${source}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (!batch && data.simulation?.batch) {
+        batch = { ...data.simulation.batch, timestamp: data.generated_at };
+      }
+      const r = data.research || data.research_summary;
+      if (withCases && r?.available) research = {
+        ...r, timestamp: r.observed_at || data.generated_at,
+        cases: Array.isArray(r.cases) ? publicCases(r) : null
+      };
+    } catch (error) {
+      errors.push(`${source} ${error.message}`);
+    }
+  }
+  state.statusErrors = errors;
+  state.batch = batch;
+  state.statusLoading = false;
+  const current = document.querySelector('#batch');
+  const refreshFocused = document.activeElement?.id === 'refreshDesk';
+  current.innerHTML = renderBatch();
+  if (refreshFocused) current.querySelector('#refreshDesk').focus({ preventScroll: true });
+  if (withCases) {
+    state.casesLoaded = true;
+    state.research = research;
+    document.querySelector('#cases').innerHTML = renderCases();
+    updateCases();
+  }
+}
+
 function fieldInput(name, value, type = 'number') {
-  const bounds = state.catalog?.models?.R?.feature_bounds?.[name];
-  const low = bounds ? (bounds.low ?? bounds.min ?? bounds[0]) : null;
-  const high = bounds ? (bounds.high ?? bounds.max ?? bounds[1]) : null;
-  const hint = bounds ? `${formatNumber(low)} – ${formatNumber(high)}` : '支持域 · 载入中';
   return `
     <div class="desk-field">
       <label for="field-${name}">${escapeHtml(fieldLabel(name))}</label>
-      <input id="field-${name}" name="${name}" type="${type}" step="any" value="${escapeHtml(value)}" inputmode="decimal" />
-      <span class="desk-hint" data-bound="${name}">${escapeHtml(hint)}</span>
+      <input id="field-${name}" name="${name}" type="${type}" step="any" required value="${escapeHtml(value)}" inputmode="decimal" />
+      <span class="desk-hint" data-bound="${name}"></span>
     </div>
   `;
 }
 
 function renderForm() {
-  const values = presets.d2Hit.values;
+  const values = state.values;
   const c = copy[state.lang];
   return `
-    <form id="predictorForm" novalidate>
+    <form id="predictorForm">
       <div class="desk-presets" aria-label="${escapeHtml(c.presets)}">
-        <button class="desk-preset is-active" type="button" data-preset="d2Hit">${escapeHtml(c.presetD2Hit)}</button>
+        <button class="desk-preset" type="button" data-preset="d2Hit">${escapeHtml(c.presetD2Hit)}</button>
         <button class="desk-preset" type="button" data-preset="d2Zero">${escapeHtml(c.presetD2Zero)}</button>
         <button class="desk-preset" type="button" data-preset="d0Hit">${escapeHtml(c.presetD0Hit)}</button>
       </div>
@@ -290,7 +469,7 @@ function renderForm() {
       </fieldset>
       <div class="desk-submit-row">
         <button class="desk-submit" type="submit">${escapeHtml(c.submit)}</button>
-        <span class="desk-form-status" id="formStatus">${escapeHtml(c.submitHint)}</span>
+        <span class="desk-form-status" role="status" id="formStatus">${state.predictionError ? escapeHtml(`${c.error} (${state.predictionError})`) : escapeHtml(c.submitHint)}</span>
       </div>
     </form>
   `;
@@ -299,27 +478,30 @@ function renderForm() {
 function renderOutput() {
   const c = copy[state.lang];
   const prediction = state.prediction || {};
-  const delta = number(prediction.delta_voltage_V, NaN);
+  const atSample = value => number(Array.isArray(value) ? value[state.sample] : value, NaN);
+  const delta = atSample(prediction.delta_voltage_V);
+  const times = state.catalog?.models?.R?.sample_times_ns;
+  const series = prediction.delta_voltage_V || prediction.capacitor_charge_fC;
   const margin = number(prediction.margin_V, NaN);
-  const charge = number(prediction.capacitor_charge_fC, NaN);
+  const charge = atSample(prediction.capacitor_charge_fC);
   const out = prediction.out_of_support;
   const outOfSupport = Array.isArray(out) ? out.length > 0 : Boolean(out);
   return `
     <section class="desk-instrument-pane" aria-live="polite">
-      <div>
-        <p class="desk-instrument-meta">${escapeHtml(c.submitHint)}</p>
-        <h3>${escapeHtml(c.resultTitle)}</h3>
-      </div>
+      <h3>${escapeHtml(c.resultTitle)}</h3>
+      ${Array.isArray(series) && series.length ? `
+        <label class="desk-sample">${c.sample}
+          <select id="predictionTime">${series.map((_, i) => `<option value="${i}" ${i === state.sample ? 'selected' : ''}>${times?.[i] != null ? `${formatNumber(times[i], 6)} ns` : `#${i + 1}`}</option>`).join('')}</select>
+        </label>` : ''}
+      ${!state.prediction ? `<p class="desk-meta">${state.request ? c.submitting : state.predictionError ? c.error : c.unavailable}</p>` : `
       <div class="desk-output-grid">
         <div class="desk-output">
           <span class="desk-output-label">${escapeHtml(c.delta)}</span>
           <strong class="desk-output-value">${Number.isFinite(delta) ? `${formatNumber(delta * 1000, 3)} <small>mV</small>` : '—'}</strong>
-          <span class="desk-output-sub">${Number.isFinite(delta) ? `${formatNumber(delta, 6)} V` : escapeHtml(c.unavailable)}</span>
         </div>
         <div class="desk-output">
           <span class="desk-output-label">${escapeHtml(c.margin)}</span>
           <strong class="desk-output-value">${Number.isFinite(margin) ? `${formatNumber(margin * 1000, 3)} <small>mV</small>` : '—'}</strong>
-          <span class="desk-output-sub">${Number.isFinite(margin) ? `${formatNumber(margin, 6)} V` : escapeHtml(c.unavailable)}</span>
         </div>
         <div class="desk-output">
           <span class="desk-output-label">${escapeHtml(c.capacitor)}</span>
@@ -328,14 +510,13 @@ function renderOutput() {
         </div>
         <div class="desk-output">
           <span class="desk-output-label">${escapeHtml(c.support)}</span>
-          <strong class="desk-output-value"><span class="desk-badge ${outOfSupport ? 'warn' : 'good'}">${escapeHtml(outOfSupport ? c.outSupport : c.inSupport)}</span></strong>
-          <span class="desk-output-sub">${escapeHtml(c.heads)} · ${escapeHtml(c.masked)}</span>
+          <strong class="desk-output-value">${out == null ? '—' : `<span class="desk-badge ${outOfSupport ? 'warn' : 'good'}">${escapeHtml(outOfSupport ? c.outSupport : c.inSupport)}</span>`}</strong>
         </div>
-      </div>
-      <div class="desk-boundary">
-        <h4>${escapeHtml(c.boundaryTitle)}</h4>
+      </div>`}
+      <details class="desk-boundary">
+        <summary>${escapeHtml(c.boundaryTitle)}</summary>
         <p>${escapeHtml(c.boundary)}</p>
-      </div>
+      </details>
     </section>
   `;
 }
@@ -343,33 +524,13 @@ function renderOutput() {
 function renderSecondary() {
   const c = copy[state.lang];
   return `
-    <div class="desk-secondary-grid">
-      <article class="desk-card">
-        <div class="desk-card-row">
-          <h3>${escapeHtml(c.fTitle)}</h3>
-          <span class="desk-badge warn">${escapeHtml(c.fStatus)}</span>
-        </div>
-        <p>${escapeHtml(c.fCopy)}</p>
-        <dl>
-          <div><dt>supervision</dt><dd>native flip counts</dd></div>
-          <div><dt>proxy</dt><dd>3-fold</dd></div>
-        </dl>
-      </article>
-      <article class="desk-card">
-        <div class="desk-card-row">
-          <h3>${escapeHtml(c.nlTitle)}</h3>
-          <span class="desk-badge neutral">${escapeHtml(c.nlStatus)}</span>
-        </div>
-        <p>${escapeHtml(c.nlCopy)}</p>
-        <div class="desk-lock">
-          <div class="desk-lock-control">
-            <label for="codexMode">${escapeHtml(c.codexControl)}</label>
-            <button id="codexMode" type="button" disabled aria-disabled="true">${escapeHtml(c.lockedControl)}</button>
-          </div>
-        </div>
-      </article>
-    </div>
-  `;
+    <details class="desk-secondary">
+      <summary>${c.secondaryTitle}</summary>
+      <h3>${c.fTitle} <span id="catalog-f" class="warn"></span></h3>
+      <p>${c.fCopy}</p>
+      <h3>${c.nlTitle}</h3>
+      <p>${c.nlCopy}</p>
+    </details>`;
 }
 
 function traceData() {
@@ -382,118 +543,92 @@ function traceData() {
 function renderWaveform() {
   const c = copy[state.lang];
   const samples = traceData();
-  const protocol = state.protocol?.events || [];
-  if (!samples.length) {
-    return `<p class="desk-archive-status">${escapeHtml(state.archiveLoaded ? c.archiveFallback : c.loadingArchive)}</p>`;
-  }
-  const first = samples[0];
-  const last = samples[samples.length - 1];
-  const range = `${formatNumber(first.time_ns, 1)}–${formatNumber(last.time_ns, 1)} ns`;
+  if (!samples.length) return state.archiveError
+    ? `<p class="bad">${c.archiveFallback} (${escapeHtml(state.archiveError)})</p><button class="desk-link" type="button" id="retryArchive">${c.refresh}</button>`
+    : `<p class="desk-meta">${c.loadingArchive}</p>`;
+  const start = samples[0].time_ns;
+  const end = samples.at(-1).time_ns;
+  // Saved WHR-01 landmarks from the archive protocol, independent of the current batch.
+  const times = state.protocol?.events?.map(event => Number(event.time_ns)) || [10, 18, 30, READ_TIME_NS, 35];
   return `
-    <div class="desk-wave-plate" data-wave-root>
-      <svg class="desk-wave-svg" viewBox="0 0 800 240" role="img" aria-label="${escapeHtml(c.archiveTitle)}">
-        <line class="desk-wave-grid" x1="48" y1="24" x2="780" y2="24"></line>
-        <line class="desk-wave-grid" x1="48" y1="120" x2="780" y2="120"></line>
-        <line class="desk-wave-grid" x1="48" y1="216" x2="780" y2="216"></line>
-        <text class="desk-wave-axis" x="48" y="235">${escapeHtml(formatNumber(first.time_ns, 1))}</text>
-        <text class="desk-wave-axis" x="742" y="235">${escapeHtml(formatNumber(last.time_ns, 1))}</text>
-        <polyline data-trace="bl" class="desk-wave-trace trace-bl"></polyline>
-        <polyline data-trace="sn1" class="desk-wave-trace trace-sn1"></polyline>
-        <polyline data-trace="sn2" class="desk-wave-trace trace-sn2"></polyline>
-        <line data-cursor class="desk-wave-cursor" x1="48" y1="18" x2="48" y2="220"></line>
-      </svg>
-      <input class="desk-wave-slider" data-wave-slider type="range" min="0" max="${samples.length - 1}" value="${Math.max(0, samples.findIndex(row => Number(row.time_ns) === 31.9))}" aria-label="${escapeHtml(c.time)}" />
+    <div data-wave-root>
       <div class="desk-wave-readout">
-        <div><span>${escapeHtml(c.time)}</span><span data-readout="time">—</span></div>
-        <div><span>${escapeHtml(c.bl)}</span><span data-readout="bl">—</span></div>
-        <div><span>${escapeHtml(c.sn1)}</span><span data-readout="sn1">—</span></div>
-        <div><span>${escapeHtml(c.sn2)}</span><span data-readout="sn2">—</span></div>
+        <div><span>${c.time}</span><strong data-readout="time">—</strong></div>
+        ${TRACES.map(key => `<button type="button" class="trace-${key}" data-signal="${key}" aria-label="${c[key]}">
+          <span>${c[key]}</span><strong data-readout="${key}">—</strong></button>`).join('')}
       </div>
-      <div class="desk-protocol" aria-label="${escapeHtml(c.protocol)}">
-        ${protocol.filter(event => [10, 18, 30, 31.9, 35].includes(Number(event.time_ns))).map(event => `<button type="button" class="desk-protocol-chip" data-time="${escapeHtml(event.time_ns)}">${escapeHtml(event.time_ns)} ns</button>`).join('')}
+      <div class="desk-chart">
+        <div class="desk-plot">
+          <svg class="desk-wave-svg" viewBox="0 0 720 220" preserveAspectRatio="none" role="img" aria-label="${c.archiveTitle}">
+            ${Array.from({ length: 6 }, (_, i) => `<path class="desk-wave-grid" d="M${144 * i} 10v200 M0 ${10 + i * 40}h720"/>`).join('')}
+            ${TRACES.map(key => `<polyline data-trace="${key}" class="desk-wave-trace trace-${key}"></polyline>`).join('')}
+            <line data-cursor y1="0" y2="220"></line>
+          </svg>
+          <div class="desk-volts" aria-hidden="true"></div>
+          ${TRACES.map(key => `<span class="desk-pin trace-${key}" data-pin="${key}"></span>`).join('')}
+        </div>
+        <div class="desk-axis">${Array.from({ length: 6 }, (_, i) => `<span>${formatNumber(start + (end - start) * i / 5, 2)}${i === 5 ? ' ns' : ''}</span>`).join('')}</div>
       </div>
-    </div>
-    <p class="desk-archive-status">${escapeHtml(range)} · ${escapeHtml(c.protocol)}</p>
-  `;
+      <div class="desk-scrub">
+        <button type="button" data-step="-1" aria-label="${c.prevPoint}">${icon('chevron')}</button>
+        <input class="desk-wave-slider" data-wave-slider type="range" min="${start}" max="${end}" step="any" aria-label="${c.sample}" />
+        <button type="button" data-step="1" aria-label="${c.nextPoint}">${icon('chevron')}</button>
+        <span data-position></span>
+      </div>
+      <div class="desk-protocol" role="group" aria-label="${c.protocol}">
+        ${times.map(time => `<button type="button" class="desk-protocol-chip" data-time="${time}">${time === READ_TIME_NS ? c.read + ' ' : ''}${time} ns</button>`).join('')}
+      </div>
+      <p class="desk-meta">${c.waveHelp} ${samples.length} ${c.points}${state.archiveError ? ` / ${c.localTrace}` : ''}${!state.protocol ? ` / ${c.protocolFallback}` : ''}</p>
+    </div>`;
 }
 
 function renderArchive() {
   const c = copy[state.lang];
   return `
-    <section class="desk-section desk-archive-section" id="archive">
-      <div class="desk-archive">
-        <div class="desk-archive-head">
-          <div>
-            <p class="eyebrow">WHR-01 · archived diagnostic</p>
-            <h3>${escapeHtml(c.archiveTitle)}</h3>
-            <p>${escapeHtml(c.archiveLead)}</p>
-          </div>
-          <span class="desk-badge neutral">620 pts</span>
-        </div>
-        <div id="archiveContent">${renderWaveform()}</div>
+    <section class="desk-archive" id="archive">
+      <div class="desk-heading">
+        <h2>${c.archiveTitle}</h2>
+        <span class="desk-meta">${c.archiveLead}</span>
       </div>
-    </section>
-  `;
+      <div id="archiveContent">${renderWaveform()}</div>
+    </section>`;
 }
 
 function renderPage() {
   const c = copy[state.lang];
   applyDocumentLang(state.lang, {
-    title: state.lang === 'zh' ? '模型预测研究台 · DRAM SEE · tcad.xjtu.shop' : 'Predictor Desk · DRAM SEE · tcad.xjtu.shop',
+    title: c.title,
     description: c.subtitle
   });
   document.querySelector('#app').innerHTML = `
     ${renderTopbar({ activePage: 'desk', lang: state.lang, theme: state.theme })}
     <main class="desk-page shell">
-      <section class="desk-hero">
-        <div>
-          <p class="eyebrow">${escapeHtml(c.eyebrow)}</p>
-          <h1>${escapeHtml(c.title)}</h1>
-          <p class="desk-hero-copy">${escapeHtml(c.subtitle)}</p>
-        </div>
-        <div class="desk-hero-aside">
-          <p>${escapeHtml(c.heroAside)}</p>
-          <p class="mono">GET ${API_ROOT}/catalog · POST ${API_ROOT}/predict-r</p>
-        </div>
-      </section>
-      <div class="fact-ledger desk-fact-ledger" aria-label="Research desk status">
-        <div class="fact-cell"><span class="fact-label">${escapeHtml(c.rModel)}</span><strong id="catalog-r">${escapeHtml(c.ready)}</strong></div>
-        <div class="fact-cell"><span class="fact-label">${escapeHtml(c.fModel)}</span><strong id="catalog-f">${escapeHtml(c.pending)}</strong></div>
-        <div class="fact-cell"><span class="fact-label">${escapeHtml(c.codex)}</span><strong>${escapeHtml(c.locked)}</strong></div>
-        <div class="fact-cell"><span class="fact-label">${escapeHtml(c.archive)}</span><strong>${escapeHtml(c.archiveValue)}</strong></div>
+      <header class="desk-hero">
+        <h1>${state.lang === 'zh' ? 'DRAM 单粒子效应<wbr>研究台' : c.title}</h1>
+        <nav aria-label="${c.title}">
+          <a href="#archive">${c.archive}</a>
+          <a href="#cases">${c.cases}</a>
+          <a href="#predictor">${c.predictor}</a>
+        </nav>
+      </header>
+      <div class="desk-overview">
+        ${renderArchive()}
+        <section id="batch">${renderBatch()}</section>
       </div>
+      <section class="desk-section" id="cases">${renderCases()}</section>
       <section class="desk-section" id="predictor">
-        <div class="desk-section-head">
-          <div>
-            <p class="eyebrow">01 · R model</p>
-            <h2 class="desk-section-title">${escapeHtml(c.workbench)}</h2>
-            <p class="desk-section-lead">${escapeHtml(c.workbenchLead)}</p>
-          </div>
+        <div class="desk-heading">
+          <h2>${c.workbench}</h2>
+          <span id="catalog-r"></span>
         </div>
         <div class="desk-workbench">
           <div class="desk-form-pane">
-            <div class="desk-pane-head">
-              <div>
-                <h3>Input contract</h3>
-                <p>piecewise box saddle fin · two cells · shared bitline</p>
-              </div>
-              <span class="desk-badge good">${escapeHtml(c.ready)}</span>
-            </div>
             ${renderForm()}
           </div>
           <div id="outputPane">${renderOutput()}</div>
         </div>
       </section>
-      <section class="desk-section">
-        <div class="desk-section-head">
-          <div>
-            <p class="eyebrow">02 · Public boundary</p>
-            <h2 class="desk-section-title">${escapeHtml(c.secondaryTitle)}</h2>
-          </div>
-        </div>
-        ${renderSecondary()}
-      </section>
-      ${renderArchive()}
+      ${renderSecondary()}
     </main>
     ${renderFooter({ lang: state.lang, activePage: 'desk' })}
   `;
@@ -502,17 +637,15 @@ function renderPage() {
       state.lang = state.lang === 'zh' ? 'en' : 'zh';
       setLang(state.lang);
       renderPage();
-      bindDeskEvents();
     },
     onToggleTheme: () => {
       state.theme = applyTheme(state.theme === 'dark' ? 'light' : 'dark');
       renderPage();
-      bindDeskEvents();
     }
   });
   bindDeskEvents();
-  lazyLoadArchive();
-  loadCatalog();
+  updateCases();
+  updateBounds();
 }
 
 function readForm() {
@@ -557,32 +690,56 @@ function predictionFrom(payload) {
 
 async function submitPrediction(event) {
   event.preventDefault();
-  const button = document.querySelector('.desk-submit');
-  const status = document.querySelector('#formStatus');
-  button.disabled = true;
-  button.textContent = copy[state.lang].submitting;
-  status.textContent = copy[state.lang].submitHint;
+  if (state.request) return;
+  const request = new AbortController();
+  state.request = request;
+  state.prediction = null;
+  state.predictionError = '';
+  updatePrediction();
   try {
     const response = await fetch(`${API_ROOT}/predict-r`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ samples: [readForm()] })
+      body: JSON.stringify({ samples: [readForm()] }),
+      signal: request.signal
     });
-    const payload = await response.json().catch(() => ({}));
+    const payload = await response.json();
     if (!response.ok) throw new Error(`${response.status} ${payload.status || ''}`.trim());
-    state.prediction = predictionFrom(payload);
-    state.predictionError = '';
-    document.querySelector('#outputPane').innerHTML = renderOutput();
-    status.textContent = copy[state.lang].submitHint;
+    const prediction = predictionFrom(payload);
+    if (prediction.margin_V == null && prediction.delta_voltage_V == null && prediction.capacitor_charge_fC == null) {
+      throw new Error(text('unavailable'));
+    }
+    state.prediction = prediction;
+    state.sample = 0;
   } catch (error) {
-    state.prediction = null;
-    state.predictionError = error.message;
-    status.textContent = `${copy[state.lang].error} · ${error.message}`;
-    document.querySelector('#outputPane').innerHTML = renderOutput();
+    if (!request.signal.aborted) state.predictionError = error.message;
   } finally {
-    button.disabled = false;
-    button.textContent = copy[state.lang].submit;
+    if (state.request === request) {
+      state.request = null;
+      updatePrediction();
+    }
   }
+}
+
+function updatePrediction() {
+  const button = document.querySelector('.desk-submit');
+  button.disabled = Boolean(state.request) || state.catalog?.prediction_enabled === false;
+  button.textContent = state.request ? text('submitting') : text(button.disabled ? 'disabled' : 'submit');
+  const status = document.querySelector('#formStatus');
+  status.textContent = state.predictionError ? `${text('error')} (${state.predictionError})` : text('submitHint');
+  document.querySelector('#outputPane').innerHTML = renderOutput();
+}
+
+function inputChanged(preset = null) {
+  state.preset = preset;
+  if (state.request || state.prediction || state.predictionError) {
+    state.request?.abort();
+    state.request = null;
+    state.prediction = null;
+    state.predictionError = '';
+    updatePrediction();
+  }
+  updateSegments();
 }
 
 function setPreset(name) {
@@ -590,15 +747,18 @@ function setPreset(name) {
   if (!preset) return;
   state.storage = preset.state;
   state.source = preset.source;
+  state.values = { ...preset.values };
   Object.entries(preset.values).forEach(([key, value]) => {
     const input = document.querySelector(`[name="${key}"]`);
     if (input) input.value = value;
   });
-  document.querySelectorAll('[data-preset]').forEach(button => button.classList.toggle('is-active', button.dataset.preset === name));
-  updateSegments();
+  inputChanged(name);
 }
 
 function updateSegments() {
+  document.querySelectorAll('[data-preset]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.preset === state.preset));
+  });
   document.querySelectorAll('[data-storage]').forEach(button => {
     const active = button.dataset.storage === state.storage;
     button.classList.toggle('is-active', active);
@@ -616,30 +776,78 @@ function updateSegments() {
 }
 
 function bindDeskEvents() {
-  document.querySelector('#predictorForm')?.addEventListener('submit', submitPrediction);
-  document.querySelectorAll('[data-preset]').forEach(button => button.addEventListener('click', () => setPreset(button.dataset.preset)));
-  document.querySelectorAll('[data-storage]').forEach(button => button.addEventListener('click', () => {
-    state.storage = button.dataset.storage;
-    updateSegments();
-  }));
-  document.querySelectorAll('[data-source]').forEach(button => button.addEventListener('click', () => {
-    state.source = button.dataset.source;
-    updateSegments();
-  }));
+  document.querySelector('#batch').addEventListener('click', event => {
+    if (event.target.closest('#refreshDesk')) loadExperiments();
+  });
+  const cases = document.querySelector('#cases');
+  cases.addEventListener('input', event => {
+    state.pair = null;
+    state.query = event.target.value;
+    state.limit = 6;
+    updateCases();
+  });
+  cases.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.id === 'moreCases') {
+      state.limit += 12;
+    } else {
+      state.limit = 6;
+      state.filter = button.dataset.filter || 'all';
+      if (button.id === 'resetCases' || button.dataset.pair) {
+        state.pair = button.dataset.pair || null;
+        state.query = state.pair || '';
+        const search = document.querySelector('#deskSearch');
+        search.value = state.query;
+        search.focus();
+      }
+    }
+    updateCases();
+    if (button.id === 'moreCases') cases.querySelectorAll('summary')[state.limit - 12]?.focus();
+  });
+  document.querySelector('#archiveContent').addEventListener('click', event => {
+    if (event.target.id === 'retryArchive') loadArchive();
+  });
+  const form = document.querySelector('#predictorForm');
+  form.addEventListener('submit', submitPrediction);
+  form.addEventListener('input', event => {
+    state.values[event.target.name] = event.target.value;
+    inputChanged();
+  });
+  form.addEventListener('click', event => {
+    const { preset, storage, source } = event.target.dataset;
+    if (preset) setPreset(preset);
+    if (storage || source) {
+      state.storage = storage || state.storage;
+      state.source = source || state.source;
+      inputChanged();
+    }
+  });
+  document.querySelector('#outputPane').addEventListener('change', event => {
+    if (event.target.id !== 'predictionTime') return;
+    state.sample = Number(event.target.value);
+    updatePrediction();
+    document.querySelector('#predictionTime').focus();
+  });
   updateSegments();
   bindWaveEvents();
 }
 
 function updateBounds() {
+  const c = copy[state.lang];
+  const models = state.catalog?.models;
+  const fallback = state.catalogError ? c.catalogFallback : state.catalog ? c.unknown : c.loading;
+  const r = document.querySelector('#catalog-r');
+  r.textContent = models?.R?.status === 'ready' ? c.ready : models?.R?.status || fallback;
+  r.className = `desk-badge ${models?.R?.status === 'ready' ? 'good' : 'warn'}`;
+  document.querySelector('#catalog-f').textContent = models?.F?.status === 'model_pending' ? c.fStatus : models?.F?.status || fallback;
   document.querySelectorAll('[data-bound]').forEach(element => {
-    const key = element.dataset.bound;
-    const bounds = state.catalog?.models?.R?.feature_bounds?.[key];
-    if (bounds) {
-      const low = bounds.low ?? bounds.min ?? bounds[0];
-      const high = bounds.high ?? bounds.max ?? bounds[1];
-      element.textContent = `${formatNumber(low)} – ${formatNumber(high)}`;
-    }
+    const bounds = models?.R?.feature_bounds?.[element.dataset.bound];
+    element.textContent = bounds
+      ? `${formatNumber(bounds.low ?? bounds.min ?? bounds[0], 6)} – ${formatNumber(bounds.high ?? bounds.max ?? bounds[1], 6)}`
+      : '';
   });
+  updatePrediction();
 }
 
 async function loadCatalog() {
@@ -647,88 +855,135 @@ async function loadCatalog() {
     const response = await fetch(`${API_ROOT}/catalog`, { headers: { accept: 'application/json' } });
     if (!response.ok) throw new Error(String(response.status));
     state.catalog = await response.json();
-    updateBounds();
-    const model = state.catalog?.models?.R;
-    if (model?.status) document.querySelector('#catalog-r').textContent = model.status;
-    if (state.catalog?.models?.F?.status) document.querySelector('#catalog-f').textContent = state.catalog.models.F.status;
-  } catch {
-    document.querySelectorAll('.desk-hint').forEach(element => { element.textContent = text('catalogFallback'); });
+  } catch (error) {
+    state.catalogError = error.message;
+    console.warn('Desk catalog', error);
   }
+  updateBounds();
 }
 
-function lazyLoadArchive() {
-  const section = document.querySelector('.desk-archive-section');
-  if (!section || state.archiveLoaded) return;
-  const load = async () => {
-    if (state.archiveLoaded) return;
-    state.archiveLoaded = true;
-    try {
-      const [waveformResponse, protocolResponse] = await Promise.all([
-        fetch(`${API_ROOT}/archives/WHR-01/waveform`),
-        fetch(`${API_ROOT}/archives/WHR-01/protocol`)
-      ]);
-      if (!waveformResponse.ok || !protocolResponse.ok) throw new Error('archive unavailable');
-      state.archive = await waveformResponse.json();
-      state.protocol = await protocolResponse.json();
-    } catch {
-      state.archive = null;
-      state.protocol = null;
-    }
-    const target = document.querySelector('#archiveContent');
-    if (target) {
-      target.innerHTML = renderWaveform();
-      bindWaveEvents();
-    }
-  };
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        observer.disconnect();
-        load();
-      }
-    }, { rootMargin: '320px' });
-    observer.observe(section);
+async function loadArchive() {
+  state.archiveError = '';
+  document.querySelector('#archiveContent').innerHTML = renderWaveform();
+  const [waveform, protocol] = await Promise.allSettled(['waveform', 'protocol'].map(async key => {
+    const response = await fetch(`${API_ROOT}/archives/WHR-01/${key}`, { signal: AbortSignal.timeout(6000) });
+    if (!response.ok) throw new Error(`${key} HTTP ${response.status}`);
+    return response.json();
+  }));
+  state.protocol = protocol.value;
+  if (protocol.reason) console.warn('WHR-01 protocol', protocol.reason);
+  if (waveform.value?.samples?.length) {
+    state.archive = waveform.value;
   } else {
-    window.setTimeout(load, 0);
+    state.archiveError = waveform.reason?.message || 'WHR-01 samples';
+    console.warn('WHR-01 waveform', state.archiveError);
+    try {
+      const { default: source } = await import('../../tcad-research-training/research-desk/waveform.js?raw');
+      const trace = JSON.parse(source.trim().replace(/^window\.WHR_TRACE=/, '').replace(/;$/, ''));
+      if (trace.alias !== 'WHR-01' || !trace.samples?.length) throw new Error('WHR-01 samples');
+      state.archive = trace;
+    } catch (error) {
+      state.archiveError += ` / ${error.message}`;
+    }
   }
+  document.querySelector('#archiveContent').innerHTML = renderWaveform();
+  bindWaveEvents();
 }
 
 function bindWaveEvents() {
   const root = document.querySelector('[data-wave-root]');
   if (!root) return;
-  const samples = traceData();
-  if (!samples.length) return;
-  const series = ['bl_v', 'sn1_v', 'sn2_v'];
-  const values = samples.flatMap(row => series.map(key => number(row[key])));
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const x = index => 48 + (index / Math.max(1, samples.length - 1)) * 732;
-  const y = value => 216 - ((value - min) / Math.max(0.000001, max - min)) * 192;
-  series.forEach((key, seriesIndex) => {
-    const points = samples.map((row, index) => `${x(index).toFixed(2)},${y(number(row[key])).toFixed(2)}`).join(' ');
-    root.querySelector(`[data-trace="${['bl', 'sn1', 'sn2'][seriesIndex]}"]`)?.setAttribute('points', points);
-  });
-  const slider = root.querySelector('[data-wave-slider]');
-  const update = index => {
-    const sample = samples[Math.max(0, Math.min(samples.length - 1, Number(index)))];
-    const position = x(Number(index));
-    root.querySelector('[data-cursor]')?.setAttribute('x1', position);
-    root.querySelector('[data-cursor]')?.setAttribute('x2', position);
-    root.querySelector('[data-readout="time"]').textContent = `${formatNumber(sample.time_ns, 2)} ns`;
-    root.querySelector('[data-readout="bl"]').textContent = `${formatNumber(sample.bl_v, 6)} V`;
-    root.querySelector('[data-readout="sn1"]').textContent = `${formatNumber(sample.sn1_v, 6)} V`;
-    root.querySelector('[data-readout="sn2"]').textContent = `${formatNumber(sample.sn2_v, 6)} V`;
-  };
-  slider?.addEventListener('input', event => update(event.target.value));
-  root.querySelectorAll('[data-time]').forEach(button => button.addEventListener('click', () => {
-    const target = Number(button.dataset.time);
-    const index = samples.reduce((best, sample, candidate) => Math.abs(Number(sample.time_ns) - target) < Math.abs(Number(samples[best].time_ns) - target) ? candidate : best, 0);
-    if (slider) slider.value = index;
-    update(index);
+  const rows = traceData();
+  const start = rows[0].time_ns;
+  const span = rows.at(-1).time_ns - start || 1;
+  const values = rows.flatMap(row => TRACES.map(key => row[key + '_v']));
+  const min = Math.floor(Math.min(...values) * 100) / 100;
+  const range = Math.ceil((Math.max(...values) - min) * 20) / 20 || 1;
+  const y = (row, key) => 210 - (row[key + '_v'] - min) / range * 200;
+  root.querySelector('.desk-volts').innerHTML = Array.from({ length: 6 }, (_, i) =>
+    `<span>${(min + range * (5 - i) / 5).toFixed(3)}${i ? '' : ' V'}</span>`).join('');
+  const x = row => (row.time_ns - start) / span * 720;
+  for (const key of TRACES) {
+    const points = rows.map(row => `${x(row).toFixed(3)},${y(row, key).toFixed(3)}`);
+    root.querySelector(`[data-trace="${key}"]`).setAttribute('points', points.join(' '));
+  }
+  function syncTraces() {
+    for (const key of TRACES) {
+      const visible = state.visibleTraces.has(key);
+      const button = root.querySelector(`[data-signal="${key}"]`);
+      button.setAttribute('aria-pressed', String(visible));
+      button.setAttribute('aria-disabled', String(visible && state.visibleTraces.size === 1));
+      root.querySelector(`[data-trace="${key}"]`).style.display = visible ? '' : 'none';
+      root.querySelector(`[data-pin="${key}"]`).hidden = !visible;
+    }
+  }
+  root.querySelectorAll('[data-signal]').forEach(button => button.addEventListener('click', () => {
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    const key = button.dataset.signal;
+    if (!state.visibleTraces.delete(key)) state.visibleTraces.add(key);
+    syncTraces();
   }));
-  update(slider?.value || 0);
+  syncTraces();
+  const slider = root.querySelector('[data-wave-slider]');
+  const cursor = root.querySelector('[data-cursor]');
+  const nearest = time => rows.reduce((best, row, i) =>
+    Math.abs(row.time_ns - time) < Math.abs(rows[best].time_ns - time) ? i : best, 0);
+  const landmarks = Array.from(root.querySelectorAll('[data-time]'), button => {
+    const index = nearest(Number(button.dataset.time));
+    button.addEventListener('click', () => update(index));
+    return { button, index };
+  });
+  const update = index => {
+    state.waveIndex = index;
+    const row = rows[index];
+    root.querySelector('[data-position]').textContent = `${index + 1} / ${rows.length}`;
+    root.querySelector('[data-step="-1"]').disabled = index === 0;
+    root.querySelector('[data-step="1"]').disabled = index === rows.length - 1;
+    slider.value = row.time_ns;
+    slider.setAttribute('aria-valuetext', [`${row.time_ns} ns`, ...TRACES.map(key =>
+      `${text(key)} ${formatNumber(row[key + '_v'], 6)} V`)].join(', '));
+    cursor.setAttribute('x1', x(row));
+    cursor.setAttribute('x2', x(row));
+    root.querySelector('[data-readout="time"]').textContent = `${formatNumber(row.time_ns, 7)} ns`;
+    for (const key of TRACES) {
+      const pin = root.querySelector(`[data-pin="${key}"]`);
+      pin.style.left = `${x(row) / 720 * 100}%`;
+      pin.style.top = `${y(row, key) / 220 * 100}%`;
+      root.querySelector(`[data-readout="${key}"]`).textContent = `${formatNumber(row[key + '_v'], 6)} V`;
+    }
+    for (const point of landmarks) point.button.setAttribute('aria-pressed', String(point.index === index));
+  };
+  slider.addEventListener('input', () => update(nearest(Number(slider.value))));
+  slider.addEventListener('keydown', event => {
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    update(Math.max(0, Math.min(rows.length - 1, state.waveIndex + step)));
+  });
+  root.querySelectorAll('[data-step]').forEach(button =>
+    button.addEventListener('click', () => update(state.waveIndex + Number(button.dataset.step))));
+  const plot = root.querySelector('.desk-wave-svg');
+  function scrub(event) {
+    const rect = plot.getBoundingClientRect();
+    update(nearest(start + (event.clientX - rect.left) / rect.width * span));
+  }
+  plot.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    plot.setPointerCapture(event.pointerId);
+    scrub(event);
+  });
+  plot.addEventListener('pointermove', event => {
+    if (plot.hasPointerCapture(event.pointerId)) scrub(event);
+  });
+  update(state.waveIndex ?? nearest(READ_TIME_NS));
 }
 
 initFocusModality();
 applyTheme(state.theme);
 renderPage();
+loadArchive();
+loadExperiments();
+loadCatalog();
+window.setInterval(() => {
+  if (!document.hidden) loadExperiments(false);
+}, 60000);

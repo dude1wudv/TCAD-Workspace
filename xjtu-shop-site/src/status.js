@@ -8,7 +8,7 @@ const state = {
   activeSection: 'overview', navDrawerOpen: false,
   live: null, full: null, fullHash: null, lastFullRequest: -Infinity,
   liveMode: 'loading', fullFailed: false, refreshing: false,
-  dispatchFlowState: null,
+  dispatchFlowState: null, schedulerStale: true, payloadExpired: false,
   plannerOffline: false,
   caseWaitsFresh: false,
   maintenanceFresh: false,
@@ -103,6 +103,7 @@ const gib = (bytes, digits = 1) => number(finite(bytes) ? bytes / 1024 ** 3 : nu
 const date = (time) => finite(Date.parse(time))
   ? new Intl.DateTimeFormat(b('zh-CN', 'en-US'), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(time)) : '—';
 const sampleThreshold = (payload) => payload?.health?.freshness?.scheduler_threshold_seconds ?? 180;
+const payloadExpired = (payload) => Boolean(payload?.generated_at && (payload.stale || !validSample(payload.generated_at, sampleThreshold(payload))));
 function validSample(value, thresholdSeconds = 180) {
   if (typeof value !== 'string' || !finite(thresholdSeconds) || thresholdSeconds < 0) return false;
   const elapsed = Date.now() - Date.parse(value);
@@ -122,9 +123,11 @@ function pill(key, caption = label(key)) {
   return `<span class="badge ${color}"><i aria-hidden="true"></i>${esc(caption)}</span>`;
 }
 
-function meter(value, total, title) {
+function meter(value, total, title, calibrated = false) {
   if (!finite(value) || !finite(total) || total <= 0) return '<div class="meter-empty" aria-hidden="true"></div>';
-  return `<progress aria-label="${esc(title)}" value="${Math.max(0, Math.min(value, total))}" max="${total}"></progress>`;
+  const bounded = Math.max(0, Math.min(value, total));
+  const progress = `<progress aria-label="${esc(title)}" value="${bounded}" max="${total}"></progress>`;
+  return calibrated ? `<div class="task-meter" style="--fraction:${bounded / total}">${progress}</div>` : progress;
 }
 
 function cpuName(cpus) {
@@ -137,19 +140,28 @@ function taskName(task) {
   if (state.lang === 'zh') return name;
   return (name || '').replace('P0 无粒子基线', 'P0 particle-free baseline').replace('无粒子基线', 'Particle-free baseline')
     .replace('性能对照', 'Performance comparison').replace('P0 诊断', 'P0 diagnostics')
+    .replace('降温初始化', 'Cooling ramp').replace('逐步升压', 'Bias ramp')
     .replace('研究仿真', 'Research simulation').replace(/写 ([01])/g, 'Write $1');
 }
 
-function schedulerFor(simulation, threshold) {
+function schedulerSample(simulation, payload) {
   const source = simulation.scheduler || simulation.benchmark || {};
+  const observedAt = source.observed_at || source.virtual_machine?.observed_at;
+  const stale = payloadExpired(payload) || payload?.health?.freshness?.scheduler_probe_ok === false ||
+    source.observation_stale === true || !validSample(observedAt, sampleThreshold(payload));
+  return { source, observedAt, stale };
+}
+
+function schedulerFor(simulation, payload) {
+  const { source, observedAt, stale } = schedulerSample(simulation, payload);
   const vm = source.virtual_machine || {};
-  const observedAt = source.observed_at || vm.observed_at;
   const hasObservation = Boolean(observedAt);
-  const stale = source.observation_stale === true || !validSample(observedAt, threshold);
   const observedSlots = source.slots || [];
   const declaredCount = source.slot_count ?? vm.cpu?.cores ?? observedSlots.length;
   const count = source.reserved_cpus ? declaredCount : Math.max(declaredCount, vm.cpu?.cores ?? 0, observedSlots.length);
   const tasks = source.tasks || (source.id ? [source] : []);
+  const runningCount = payload?.health?.simulation?.active_tasks ?? source.active_groups ??
+    (source.tasks || source.id ? tasks.filter((task) => task.state === 'running').length : null);
   const slotsByCpu = new Map(observedSlots.map((slot, index) => [slot.cpu ?? slot.index ?? index, slot]));
   const slots = Array.from({ length: count }, (_, cpu) => {
     const slot = slotsByCpu.get(cpu);
@@ -161,7 +173,7 @@ function schedulerFor(simulation, threshold) {
   });
   // Earlier snapshots used slot_count for the compute pool and exposed all cores via the VM sample.
   const reserved_cpus = source.reserved_cpus ?? slots.slice(declaredCount).map((slot) => slot.cpu);
-  return { ...source, vm, observedAt, hasObservation, stale, tasks, slots, count, reserved_cpus };
+  return { ...source, vm, observedAt, hasObservation, stale, runningCount, tasks, slots, count, reserved_cpus };
 }
 
 function dispatchFlowFor(source) {
@@ -259,7 +271,68 @@ function plannerOfflineFor(payload) {
   return payload?.simulation?.planner?.offline === true && validSample(payload.generated_at);
 }
 
-function renderHealth(payload, scheduler, batch, research, services) {
+function idleReason(flow) {
+  if (flow?.state !== 'fresh') return '';
+  const reasons = slotReasons();
+  const waits = {
+    engine_gate: b('等待引擎检查通过', 'Waiting for engine checks'),
+    awaiting_publication: b('等待任务发布', 'Awaiting task publication'),
+    awaiting_evidence_or_retry: b('等待补充证据或重试', 'Awaiting evidence or retry'),
+  };
+  const notes = new Set();
+  const wait = flow.supply?.waiting_reason;
+  if (Object.hasOwn(waits, wait)) notes.add(waits[wait]);
+  for (const { state, reason } of flow.slots) {
+    if (state === 'launching') notes.add(b('正在启动任务', 'Launching tasks'));
+    if (state === 'sealing') notes.add(b('正在整理运行结果', 'Finalizing results'));
+    if (reason !== 'unknown' && Object.hasOwn(reasons, reason)) notes.add(reasons[reason]);
+  }
+  return [...notes].join(b('，', ', '));
+}
+
+function dial(value, total, caption, percent = false) {
+  const valid = finite(value) && finite(total) && total > 0 && value >= 0 && value <= total;
+  const reading = percent ? unit(value, '%', 1) : `${number(value)} / ${number(total)}`;
+  return `<div class="sample-dial" role="img" aria-label="${caption} ${reading}">
+    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+      <circle class="dial-ticks" cx="60" cy="60" r="56" pathLength="100" stroke-dasharray=".28 1.72"/>
+      <circle class="dial-major" cx="60" cy="60" r="55" pathLength="100" stroke-dasharray=".42 9.58"/>
+      <circle class="dial-track" cx="60" cy="60" r="47"/>
+      ${valid ? `<circle class="dial-value" cx="60" cy="60" r="47" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - value / total * 100}"/>` : ''}
+      <path class="dial-zero" d="M60 0v10"/>
+    </svg>
+    <strong>${reading}</strong><span>${caption}</span>
+  </div>`;
+}
+
+function renderBatch(batch, scheduler) {
+  if (!batch) {
+    const usage = scheduler.vm.cpu?.usage_percent;
+    return !scheduler.stale && finite(usage) && usage >= 0 && usage <= 100
+      ? dial(usage, 100, b('虚拟机 CPU', 'VM CPU'), true) : '';
+  }
+  const summary = localized(batch.summary_zh, batch.summary_en);
+  const reconciling = batch.state === 'uncertain';
+  const metrics = [
+    [b('求解成功', 'Succeeded'), batch.succeeded], [b('求解失败', 'Failed'), batch.failed],
+    [reconciling ? b('待核对', 'To reconcile') : b('运行中', 'Active'), batch.active],
+    [b('待运行', 'Pending'), batch.pending],
+  ];
+  return `<div class="batch-summary${batch.stale ? ' stale' : ''}" data-key="batch-summary">
+    <div class="batch-bar"><strong>${esc(localized(batch.label, batch.label_en) || b('仿真批次', 'Simulation batch'))}</strong>
+      ${batch.stale ? pill('stale', b('批次快照已过期', 'Batch snapshot expired')) :
+        reconciling ? pill('under_review', b('对账中', 'Reconciling')) :
+        batch.state === 'review' ? pill('under_review', b('待复核', 'Review pending')) :
+        batch.state === 'blocked' ? pill('blocked') : ''}
+    </div>
+    ${dial(batch.collected, batch.total, b('已收集', 'Collected'))}
+    <div class="batch-counts">${metrics.map(([name, value]) => `<span>${name} <b>${number(value)}</b></span>`).join('')}</div>
+    ${summary && batch.state !== 'active' ? `<p>${esc(summary)}</p>` : ''}
+  </div>`;
+}
+
+function renderOverview(payload, scheduler, flow, tasks, batch, research, services) {
+  const activeBatch = payload.simulation?.active_batch;
   const health = payload.health || {};
   const freshness = health.freshness || {};
   const simulation = health.simulation || {};
@@ -271,40 +344,83 @@ function renderHealth(payload, scheduler, batch, research, services) {
     : states.some((state) => ['offline', 'degraded'].includes(state)) ? 'degraded'
     : states.includes('maintenance') ? 'maintenance' : 'unknown';
   const serviceState = health.services?.state ?? payload.overall ?? (states.length ? fallbackServiceState : 'unknown');
-  const schedulerAge = freshness.scheduler_age_seconds ?? age(scheduler.observedAt);
-  const freshnessState = freshness.state ?? (scheduler.stale ? (scheduler.hasObservation ? 'stale' : 'unknown') : 'fresh');
+  const freshnessState = scheduler.stale ? (scheduler.hasObservation ? 'stale' : 'unknown') : freshness.state ?? 'fresh';
   const running = scheduler.tasks.filter((task) => task.state === 'running');
-  const observed = !scheduler.stale;
-  const legacy = !scheduler.hasObservation && payload.simulation?.observed && !payload.simulation.observation_stale ? payload.simulation : null;
-  const active = simulation.active_tasks ?? (observed ? scheduler.active_groups ?? running.length : legacy?.running_groups);
-  const stalled = simulation.stalled_tasks ?? (observed ? running.filter((task) => task.health === 'stalled').length : null);
-  const fine = simulation.fine_step_tasks ?? (observed ? running.filter((task) => ['fine_step', 'slow_convergence'].includes(task.health)).length : null);
-  const uncollected = simulation.uncollected_tasks ?? (observed ? batch.collecting ?? scheduler.tasks.filter((task) => ['collecting', 'uncollected'].includes(task.state)).length : null);
-  const paused = batch.pause?.active || serviceState === 'maintenance' || services.some((service) => service.state === 'maintenance');
-  const simulationState = simulation.state ?? (paused ? 'paused' : !observed && !legacy ? 'unknown' : stalled ? 'stalled' : fine ? 'fine_step' : active ? 'healthy' : uncollected ? 'collecting' : 'idle');
+  const active = scheduler.runningCount;
+  const stalled = simulation.stalled_tasks ?? running.filter((task) => task.health === 'stalled').length;
+  const fine = simulation.fine_step_tasks ?? running.filter((task) => ['fine_step', 'slow_convergence'].includes(task.health)).length;
+  const uncollected = tasks.filter((task) => ['collecting', 'uncollected'].includes(task.state)).length ||
+    simulation.uncollected_tasks || flow?.collection?.pending || activeBatch?.collecting || 0;
+  const pause = activeBatch?.pause;
+  const paused = pause?.active || scheduler.controller?.dispatch_paused || payload.simulation?.controller_mode === 'maintenance' || simulation.state === 'paused';
+  const uncertain = scheduler.stale || !finite(active) || simulation.state === 'unknown' || (!active &&
+    (tasks.some((task) => task.state === 'unknown') || flow?.slots?.some((slot) => ['unknown', 'running'].includes(slot.state))));
+  const reconciling = batch && !batch.stale && (batch.state === 'uncertain' ||
+    (!scheduler.stale && active === 0 && batch.active > 0));
+  const simulationState = reconciling && (!active || uncertain) ? 'under_review' : uncertain ? 'unknown' : stalled ? 'stalled' : fine ? 'fine_step' : active ? 'running' :
+    paused ? 'paused' : uncollected ? 'collecting' : 'idle';
+  let title = b('仿真状态待确认', 'Simulation status unknown');
+  let detail = b('等待调度采样', 'Waiting for a scheduler sample');
+  if (!payload.generated_at) {
+    title = state.fullFailed ? b('状态数据暂不可用', 'Status unavailable') : b('正在读取仿真状态…', 'Loading simulation status…');
+    detail = state.fullFailed ? b('可点击刷新重试', 'Refresh to try again') : '';
+  } else if (reconciling && (!active || uncertain)) {
+    title = b('正在核对运行记录', 'Reconciling run records');
+    detail = scheduler.stale ? b('等待新的调度采样', 'Awaiting a fresh scheduler sample') :
+      b('调度采样与批次记录正在对账，运行数待确认', 'Checking scheduler and batch records to confirm the running count.');
+  } else if (uncertain) {
+    if (scheduler.hasObservation && scheduler.stale) detail = b('调度采样已过期，任务详情显示上次记录', 'Scheduler sample expired. Task details show the last snapshot.');
+    else if (!scheduler.stale) detail = b('任务状态待核对', 'Waiting for task confirmation');
+  } else {
+    title = active ? b(`${active} 项仿真运行中`, `${active} simulation${active === 1 ? '' : 's'} running`) :
+      b('当前无仿真运行', 'No simulations running');
+    detail = [
+      reconciling && b('批次正在对账', 'Batch reconciliation in progress'),
+      stalled && b(`${stalled} 项日志停更`, `${stalled} with silent logs`),
+      fine && b(`${fine} 项处于微步或慢收敛`, `${fine} with fine steps or slow convergence`),
+      uncollected && b(`${uncollected} 项待收集`, `${uncollected} awaiting collection`),
+      paused ? localized(pause?.reason_zh, pause?.reason_en) || b('自动派发暂停', 'Dispatch paused') :
+        !active && idleReason(flow),
+    ].filter(Boolean).join(b('，', ', '));
+    if (!detail && (!batch || batch.stale)) detail = active ? localized(activeBatch?.label, activeBatch?.label_en) :
+      b('本次采样未提供空闲原因', 'No idle reason reported');
+  }
+  const jump = (target, caption) => `<button type="button" class="filter-chip" data-nav-target="${target}">${caption}</button>`;
+  const overview = `<div class="overview">
+    <div><h1 aria-live="polite">${esc(title)}</h1>${detail ? `<p>${esc(detail)}</p>` : ''}
+      <div class="sample-times">
+        <span>${b('调度采样', 'Scheduler sample')}</span><time>${date(scheduler.observedAt)}</time><span id="sample-age"></span>
+      </div>
+    </div>
+    <div class="overview-actions">
+      ${tasks.length ? jump('tasks', scheduler.stale ? b('任务快照', 'Task snapshot') : b('查看任务', 'View tasks')) : jump('runs', b('查看流水', 'View runs'))}
+      <a href="https://tcad.xjtu.shop/desk/">${b('研究台', 'Research desk')} ↗</a>
+    </div>
+  </div>`;
   const findings = [
-    [b('服务就绪', 'Services'), serviceState, services.map((service) => `${serviceName(service)} · ${label(service.state)}`)],
-    [b('数据新鲜', 'Data freshness'), freshnessState, [
-      `${b('调度采样', 'Scheduler sample')} ${unit(schedulerAge, ' s')} / ${sampleThreshold(payload)} s`,
+    [b('服务', 'Services'), serviceState, services.map((service) => `${serviceName(service)} · ${label(service.state)}`)],
+    [b('数据时效', 'Data freshness'), freshnessState, [
+      `${b('数据生成', 'Published')} · ${date(payload.generated_at)}`,
+      `${b('调度采样有效期', 'Scheduler sample lifetime')} ${sampleThreshold(payload)} s`,
       ...(typeof freshness.scheduler_probe_ok === 'boolean' ? [b('调度探针', 'Scheduler probe') + ' · ' + label(freshness.scheduler_probe_ok ? 'operational' : 'probe_error')] : []),
       `${b('科研投影', 'Research projection')} · ${label(projection)}${finite(freshness.research_age_seconds) ? ` · ${unit(freshness.research_age_seconds, ' s')}` : ''}`,
     ]],
-    [b('仿真推进', 'Simulation'), simulationState, [
-      localized(simulation.summary_zh, simulation.summary_en),
+    [b('仿真', 'Simulation'), simulationState, uncertain ? [detail] : [
+      detail || localized(simulation.summary_zh, simulation.summary_en),
       `${label('running')} ${number(active)} · ${label('stalled')} ${number(stalled)}`,
       `${label('fine_step')} ${number(fine)} · ${label('collecting')} ${number(uncollected)}`,
     ]],
   ];
   const warnings = [
-    paused && (localized(batch.pause?.reason_zh, batch.pause?.reason_en) || label('maintenance')),
     state.plannerOffline && b('AI 修复规划器离线', 'AI repair planner offline'),
     (freshness.scheduler_probe_ok === false || ['probe_error', 'probe_failed'].includes(freshnessState)) && b('调度探针异常', 'Scheduler probe error'),
     projection === 'cached_stale' && b('科研投影待更新（展示上一份成功快照）', 'Research projection awaiting update (last successful snapshot shown)'),
   ].filter(Boolean);
-  return `<div class="overview-health"><div class="health-chips">${findings.map(([name, key, details], i) => `<details class="health-chip" data-key="health-${i}">
-    <summary title="${esc(details.join(' · '))}">${pill(key, `${name} · ${label(key)}`)}</summary>
-    <ul>${details.filter(Boolean).map((detail) => `<li>${esc(detail)}</li>`).join('')}</ul>
-  </details>`).join('')}</div>${warnings.length ? `<p class="health-alert">${warnings.map(esc).join(' · ')}</p>` : ''}</div>${renderDirector(health.director)}`;
+  healthFindings = findings;
+  return `<div class="run-summary">${overview}${renderBatch(batch, scheduler)}</div><div class="overview-health"><div class="health-chips">${findings.map(([name, key], i) => `
+    <button type="button" class="health-chip" data-health="${i}" aria-haspopup="dialog" aria-controls="health-dialog">
+      <span>${name}</span><strong class="${tone[key] || 'neutral'}">${label(key)}</strong><span aria-hidden="true">›</span>
+    </button>`).join('')}</div>${warnings.length ? `<p class="health-alert">${warnings.map(esc).join(' · ')}</p>` : ''}</div>`;
 }
 
 function renderResponseSupply(supply) {
@@ -374,13 +490,16 @@ function renderKpis(payload, scheduler, flow, batch, research, services) {
   const runningGroups = dispatchSlots ?
     (dispatchSlots.some((slot) => slot.state === 'unknown' && slot.reason !== 'slot_probe_pending') ?
       null : dispatchSlots.filter((slot) => slot.state === 'running').length) :
-    scheduler.stale ? null : scheduler.active_groups ?? scheduler.tasks.filter((task) => task.state === 'running').length;
+    scheduler.stale ? null : scheduler.runningCount;
   const bound = scheduler.stale ? null : scheduler.active_slots;
   const root = system.storage?.server_root;
   const swap = vm.swap || {};
   const swapUsed = swap.used_bytes ?? (finite(swap.total_bytes) && finite(swap.available_bytes) ? swap.total_bytes - swap.available_bytes : null);
   const belowThreshold = root?.low_space === true || (finite(root?.available_bytes) &&
     root.available_bytes < (root.warning_below_bytes ?? 5 * 1024 ** 3));
+  const legacy = payload.simulation?.active_batch;
+  const batchName = payload.simulation?.batch ? batch.label : localized(batch.label, batch.label_en);
+  const throughput = payload.simulation?.batch ? b('诊断批次', 'Diagnostic batch') : b('调度批次', 'Scheduler batch');
   const plan = (key) => number(totals?.[key]);
   const hasSolverFinished = totals?.solver_finished != null;
   const planKeys = hasSolverFinished ? ['solver_finished', 'archived', 'accepted', 'planned'] : ['solved', 'accepted', 'planned'];
@@ -402,13 +521,13 @@ function renderKpis(payload, scheduler, flow, batch, research, services) {
     <div class="license-line">${services.filter(licenseService).map((service) => pill(service.state, serviceName(service))).join('')}</div>
   </article></div>
   <div class="m3-card"><article class="panel kpi">
-    <div class="kpi-head"><h2>${b('仿真吞吐', 'Throughput')}</h2>${research?.revision ? `<span class="kpi-tag">${esc(research.revision)}</span>` : ''}</div>
-    <div class="kpi-lead"><strong>${number(batch.collected)}<small> / ${number(batch.total)}</small></strong><span>${b('本批已收集', 'collected')}</span></div>
+    <div class="kpi-head"><h2>${b('仿真吞吐', 'Throughput')}</h2>${batchName ? `<span class="kpi-tag">${esc(batchName)}</span>` : ''}</div>
+    <div class="kpi-lead"><strong>${number(batch.collected)}<small> / ${number(batch.total)}</small></strong><span>${throughput}${batch.stale ? b('已收集（过期）', ' collected (stale)') : b('已收集', ' collected')}</span></div>
     ${meter(batch.collected, batch.total, b('本批已收集', 'Batch collected'))}
     <div class="kpi-meta">
-      <span title="${planCaption}">${b('正式进度', 'Formal plan')} <b>${planKeys.map(plan).join(' / ')}</b></span>
+      <span title="${planCaption}">${esc(research?.revision)} ${b('正式进度', 'Formal plan')} <b>${planKeys.map(plan).join(' / ')}</b></span>
       <span class="kpi-sub">${planCaption}</span>
-      <span>${b('近 24h 完成', '24h verified')} <b>${number(batch.completed_24h)}</b></span>
+      ${finite(legacy?.completed_24h) ? `<span>${b('调度记录近 24 小时完成', 'Scheduler completions in 24h')} <b>${number(legacy.completed_24h)}</b></span>` : ''}
     </div>
   </article></div>
   <div class="m3-card"><article class="panel kpi">
@@ -429,11 +548,8 @@ function renderKpis(payload, scheduler, flow, batch, research, services) {
   </article></div>`;
 }
 
-function renderDispatchFlow(flow) {
-  if (!flow) return '';
-  const title = b('调度槽位', 'Dispatch slots');
-  if (flow.state !== 'fresh') return `<div class="dispatch-flow batch-bar"><strong>${title}</strong>${pill(flow.state)}</div>`;
-  const freeReasons = {
+function slotReasons() {
+  return {
     no_ready_task: b('暂无就绪任务', 'No ready task'), resource_wait: b('等待资源', 'Waiting for resources'),
     backend_switch: b('后端切换', 'Switching backend'), paused: b('人工暂停', 'Paused by operator'),
     geant4_reservation: b('为 Geant4 让位', 'Reserved for Geant4'),
@@ -446,6 +562,13 @@ function renderDispatchFlow(flow) {
     slot_probe_pending: b('探针待核对', 'Probe check pending'), slot_probe_isolated: b('单槽隔离', 'Slot isolated'),
     dispatch_pending: b('等待派发', 'Dispatch pending'), unknown: b('原因未知', 'Unknown reason'),
   };
+}
+
+function renderDispatchFlow(flow) {
+  if (!flow) return '';
+  const title = b('调度槽位', 'Dispatch slots');
+  if (flow.state !== 'fresh') return `<div class="dispatch-flow batch-bar"><strong>${title}</strong>${pill(flow.state)}</div>`;
+  const freeReasons = slotReasons();
   const probeReasons = new Set(['slot_probe_pending', 'slot_probe_isolated']);
   const backendLabels = { tcad: 'TCAD', geant4: 'Geant4' };
   const reasonOf = (slot) => typeof slot.reason === 'string' && Object.hasOwn(freeReasons, slot.reason) ? slot.reason : 'unknown';
@@ -497,21 +620,17 @@ function renderCampaign(campaign) {
   const budget = ['used', 'cap', 'reserved'].every((key) => count(codex?.[key]))
     ? `${codex.used} / ${codex.cap} · ${b('预留', 'Reserved')} ${codex.reserved}` : '—';
   const states = ['waiting', 'running', 'ready', 'blocked'];
-  const status = (value) => pill(states.includes(value) ? value : 'unknown');
+  const status = (value) => label(states.includes(value) ? value : 'unknown');
   const archive = (value) => value === true ? b('已确认', 'Confirmed') : value === false
     ? b('未确认', 'Not confirmed') : count(value) ? String(value) : '—';
   const blocks = ['Z', 'T', 'S', 'R', 'AL', 'HR', 'HP'].map((key) => {
     const { accepted, total } = campaign.blocks?.[key] || {};
-    return `<div><span>${key}</span><strong>${count(accepted) && count(total) && accepted <= total ? accepted : b('缺样本', 'No samples')} / ${count(total) ? total : '—'}</strong></div>`;
-  }).join('');
-  const disks = [
-    ['server_free_bytes', b('服务器剩余空间', 'Server free')],
-    ['vm_allocated_bytes', b('虚拟机磁盘分配容量', 'VM allocated capacity')],
-    ['vm_free_bytes', b('虚拟机磁盘剩余空间', 'VM free space')],
-    ['vm_growth_bytes', b('虚拟机磁盘可增长空间', 'VM disk growth space')],
-  ].map(([key, title]) => {
-    const bytes = campaign.disks?.[key];
-    return `<div><dt>${title}</dt><dd><strong>${count(bytes) ? `${gib(bytes)} GiB` : '—'}</strong></dd></div>`;
+    const sealed = key === 'HR' || key === 'HP';
+    const valid = count(accepted) && count(total) && accepted <= total;
+    const progress = sealed ? b('封存', 'Sealed') : valid && total > 0
+      ? meter(accepted, total, key + b(' 科学验收', ' acceptance')) : b('未提供进度', 'Not reported');
+    return `<tr><th scope="row">${key}</th><td>${progress}</td>
+      <td>${!sealed && valid ? accepted : '—'} / ${count(total) ? total : '—'}</td></tr>`;
   }).join('');
   const blocked = (Array.isArray(campaign.blocked) ? campaign.blocked : []).flatMap((row) => {
     const { task, reason } = row || {};
@@ -519,23 +638,24 @@ function renderCampaign(campaign) {
         privateCampaignTask.test(task) || typeof reason !== 'string' || !Object.hasOwn(campaignReasons, reason)) return [];
     return [`<li><code>${esc(task)}</code> · ${b(...campaignReasons[reason])}</li>`];
   });
-  return `<div class="m3-card"><div class="panel campaign-panel">
-    <div class="kpi-head"><h2>${b('科研推进', 'Research campaign')}</h2><span class="kpi-tag">${b(...campaignPhases[phase])}</span></div>
-    <div class="budget-chips">
-      <span class="budget-chip">${b('Codex 已用 / 上限', 'Codex used / cap')} <strong>${budget}</strong></span>
-      <span class="budget-chip">${b('训练', 'Training')} ${status(campaign.training)}</span>
-      <span class="budget-chip">${b('研究台', 'Research desk')} ${status(campaign.desk)}</span>
-    </div>
-    <h3>${b('科研验收 / 计划', 'Scientific acceptance / planned')}</h3>
-    <div class="plan-stats campaign-blocks">${blocks}</div>
-    <h3>${b('磁盘空间（各项独立）', 'Disk space (independent readings)')}</h3>
-    <dl class="diagnostics">${disks}</dl>
-    <div class="kpi-meta">
-      <span>${b('归档镜像', 'Archive mirrored')} <b>${archive(campaign.archive?.mirrored)}</b></span>
-      <span>${b('云端归档核验', 'Cloud archive verified')} <b>${archive(campaign.archive?.cloud_verified)}</b></span>
-    </div>
+  const records = [
+    [b('托管阶段', 'Phase'), b(...campaignPhases[phase])],
+    [b('Codex 已用 / 上限', 'Codex used / cap'), budget],
+    [b('训练', 'Training'), status(campaign.training)],
+    [b('研究台', 'Research desk'), status(campaign.desk)],
+    [b('归档镜像', 'Archive mirrored'), archive(campaign.archive?.mirrored)],
+    [b('云端归档核验', 'Cloud verification'), archive(campaign.archive?.cloud_verified)],
+  ];
+  return `<details id="campaign" class="history-panel">
+    <summary>${b('历史托管快照', 'Historical automation snapshot')}${blocked.length ? `<span>${b(`${blocked.length} 项受阻`, `${blocked.length} blocked`)}</span>` : ''}</summary>
+    <p>${b('此处记录托管阶段的验收和归档情况，快照未提供采集时间。总览使用当前调度采样和批次记录。',
+      'This snapshot records acceptance and archiving during an earlier automation phase. Its timestamp is unavailable. The overview uses current scheduler samples and batch records.')}</p>
+    <dl class="history-facts">${records.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    <table class="history-groups"><thead><tr><th scope="col">${b('分组', 'Group')}</th>
+      <th scope="col">${b('验收进度', 'Progress')}</th><th scope="col">${b('科研验收 / 计划', 'Accepted / planned')}</th></tr></thead>
+      <tbody>${blocks}</tbody></table>
     ${blocked.length ? `<details class="plan-details" data-key="campaign-blocked"><summary>${b('受阻任务', 'Blocked tasks')} <span>${blocked.length}</span></summary><ul class="campaign-blocked">${blocked.join('')}</ul></details>` : ''}
-  </div></div>`;
+  </details>`;
 }
 
 function renderSlots(scheduler) {
@@ -635,8 +755,13 @@ function taskCard(task, scheduler, history) {
   const taskState = scheduler.stale ? 'unknown' : task.state;
   const hidden = redacted(task);
   const result = hidden ? taskState : executionResult(task.execution_result) || task.health || taskState;
-  const tags = [`<span class="badge neutral">${esc(cpuName(task.cpu_set))}</span>`, pill(scheduler.stale ? 'unknown' : result)];
   const id = esc(task.id);
+  const cpu = esc(cpuName(task.cpu_set));
+  const slot = task.id && scheduler.slots.find((item) => item.owners[0] === task.id);
+  const cpuTag = slot ? `<button type="button" class="badge cpu-jump" data-core="${slot.cpu}"
+    aria-label="${b('定位到调度矩阵', 'Locate in matrix')} ${cpu}">${cpu}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8h4m6 0h4M8 1v4m0 6v4"/><circle cx="8" cy="8" r="5"/></svg></button>`
+    : `<span class="badge neutral">${cpu}</span>`;
+  const tags = [cpuTag, pill(scheduler.stale ? 'unknown' : result)];
   const clearBtn = selected ? `<button type="button" class="clear-selection" data-clear-selection="1" title="${b('取消选中 (Esc)', 'Clear selection (Esc)')}">${b('取消聚焦', 'Unfocus')} ×</button>` : '';
   const title = `<h3 tabindex="-1">${esc(taskName(task))}</h3>`;
   if (hidden) return `<div class="m3-card task-card-shell${selected ? ' selected' : ''}" data-key="task-${id}" data-task="${id}"><article class="panel task-card anonymous${selected ? ' selected' : ''}"><div class="task-heading"><div>${title}<div class="tag-line">${tags.join('')}</div></div>${clearBtn}</div></article></div>`;
@@ -649,11 +774,11 @@ function taskCard(task, scheduler, history) {
   const whr = !progress.mode || progress.mode === 'whr' ? renderWhr(progress, state.lang) : '';
   const taskProgress = whr || (finite(reading.current) || finite(reading.target) ? `<div class="task-progress">
     <p>${esc(stage || b('任务进度', 'Task progress'))} · <strong>${number(reading.current, 6)} / ${number(reading.target, 6)} ${esc(reading.unit)}</strong></p>
-    ${meter(reading.current, reading.target, b('任务进度', 'Task progress'))}</div>` : '');
+    ${meter(reading.current, reading.target, b('任务进度', 'Task progress'), true)}</div>` : '');
   const reason = taskHealthDetail(task);
   const { simulation_time_ns: current, goal_time_ns: goal, rate_ns_per_hour: rate } = progress;
   const rateAvailable = !scheduler.stale && finite(rate);
-  const eta = rateAvailable && rate > 0 && task.health === 'healthy' && finite(current) && goal > current
+  const eta = rateAvailable && rate > 0 && task.health === 'healthy' && finite(current) && current >= goal * 0.01 && goal > current
     ? (goal - current) / rate : null;
   const rateNote = eta != null ? `${b('约剩', 'ETA')} ${number(eta, 1)} h`
     : !scheduler.stale && task.health === 'fine_step'
@@ -669,10 +794,12 @@ function taskCard(task, scheduler, history) {
     .filter(([key]) => finite(progress[key]))
     .map(([key, caption]) => `<span class="parameter-pill"><span>${caption}</span><strong>${unit(progress[key], ' s', 3)}</strong></span>`).join('');
   return `<div class="m3-card task-card-shell${selected ? ' selected' : ''}" data-key="task-${id}" data-task="${id}"><article class="panel task-card${selected ? ' selected' : ''}">
-    <div class="task-heading"><div>${title}<div class="tag-line">${tags.join('')}</div></div>${clearBtn}</div>
-    ${reason ? `<p class="task-health-reason">${esc(reason)}</p>` : ''}
-    ${taskProgress}
-    <dl class="diagnostics">
+    <div class="task-signal" data-key="signal">
+      <div class="task-heading"><div>${title}<div class="tag-line">${tags.join('')}</div></div>${clearBtn}</div>
+      ${reason ? `<p class="task-health-reason" data-key="reason">${esc(reason)}</p>` : ''}
+      ${taskProgress}
+    </div>
+    <dl class="diagnostics" data-key="readings">
       <div title="${esc(rateTip)}"><dt>${b('推进速率', 'Rate')}</dt><dd><strong>${unit(rateAvailable ? rate : null, ' ns/h', 4)}</strong><small>${rateNote}</small></dd></div>
       <div><dt>${b('步长 · 牛顿迭代', 'Step · Newton')}</dt><dd><strong>${stepSize(progress.stepsize_s)}</strong>
         <small>${number(progress.newton_iterations)} ${b('次', 'iter')} · ${unit(progress.step_wall_s, ' s', 2)} · ${b('误差', 'err')} ${finite(progress.error) ? Number(progress.error.toPrecision(3)) : '—'}</small></dd></div>
@@ -713,12 +840,13 @@ function renderMaintenance(summary) {
 
 function renderRuns(simulation, batch) {
   const title = localized(batch.label, batch.label_en) || b('等待批次观测', 'Awaiting batch samples');
-  const totals = [['collected', b('已收集', 'Collected')], ...['running', 'collecting', 'failed', 'pending', 'unknown'].map((key) => [key, label(key)])];
+  const totals = simulation.batch ? [['collected', b('已收集', 'Collected')], ['active', batch.state === 'uncertain' ? b('待核对', 'To reconcile') : b('批次活动', 'Active')], ['failed', label('failed')], ['pending', label('pending')]] :
+    [['collected', b('已收集', 'Collected')], ...['running', 'collecting', 'failed', 'pending', 'unknown'].map((key) => [key, label(key)])];
   const headers = [b('任务', 'Task'), b('批次', 'Batch'), b('核数', 'Cores'), b('时长', 'Runtime'),
     b('物理时间', 'Time'), b('状态', 'Status'), b('完成时间', 'Finished')];
   const rows = (simulation.recent_runs || []).filter((run) => !redacted(run)).slice(0, 20).filter((run) =>
     state.runFilter === 'all' || run.state === state.runFilter || executionResult(run.execution_result) === state.runFilter ||
-    (state.runFilter === 'running' && run.state === 'collecting'));
+    (state.runFilter === 'collecting' && run.state === 'uncollected'));
   const cells = rows.map((run) => {
     const result = executionResult(run.execution_result);
     const outcome = result || run.collection_result || run.state;
@@ -731,10 +859,10 @@ function renderRuns(simulation, batch) {
     return `<tr data-key="run-${esc(run.id)}">${data.map((value, i) =>
       `<td><span class="cell-label" aria-hidden="true">${headers[i]}</span><span>${value}</span></td>`).join('')}</tr>`;
   }).join('');
-  return `<div class="batch-bar"><strong>${esc(title)}</strong>
+  return `<div class="batch-bar"><strong>${esc(title)}</strong>${batch.stale ? pill('stale') : ''}
     <span>${totals.map(([key, caption]) => `${caption} <b>${number(batch[key])}</b>`).join(' · ')}</span></div>
     <div class="filters" role="group" aria-label="${b('筛选任务', 'Filter runs')}">
-      ${['all', 'running', 'completed', 'failed'].map((key) => `<button type="button" class="filter-chip" data-run-filter="${key}"
+      ${['all', 'running', 'collecting', 'completed', 'failed'].map((key) => `<button type="button" class="filter-chip" data-run-filter="${key}"
         aria-pressed="${key === state.runFilter}">${key === 'all' ? b('全部', 'All') : label(key)}</button>`).join('')}
     </div>
     ${rows.length ? `<table class="run-table" aria-label="${b('近期执行流水', 'Recent runs')}"><thead><tr>${headers.map((caption) => `<th scope="col">${caption}</th>`).join('')}</tr></thead>
@@ -787,20 +915,19 @@ function update(id, markup) {
 
 const sections = [
   { id: 'overview', num: '00', zh: '总览', en: 'Overview' },
-  { id: 'schedule', num: '01', zh: '调度矩阵', en: 'Matrix' },
-  { id: 'tasks', num: '02', zh: '活动任务', en: 'Tasks' },
+  { id: 'tasks', num: '01', zh: '活动任务', en: 'Tasks' },
+  { id: 'schedule', num: '02', zh: '调度矩阵', en: 'Matrix' },
   { id: 'trends', num: '03', zh: '系统趋势', en: 'Trends' },
   { id: 'services', num: '04', zh: '服务健康', en: 'Services' },
   { id: 'runs', num: '05', zh: '执行流水', en: 'Runs' },
   { id: 'research', num: '06', zh: '科研计划', en: 'Research' },
 ];
-const regions = ['overview', 'kpis', 'schedule', 'tasks', 'trends', 'services', 'runs', 'research'];
 app.innerHTML = `<header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="https://tcad.xjtu.shop/" aria-label="xjtu.shop"><span class="brand-mark" aria-hidden="true">X</span>xjtu.shop</a>
     <div class="heartbeat neutral" id="heartbeat"><i aria-hidden="true"></i><span id="heartbeat-text" role="status"></span><span id="heartbeat-age"></span></div>
     <nav id="top-nav" class="top-nav" aria-label="Section navigation"></nav>
-    <nav id="controls" class="topbar-controls" aria-label="Dashboard controls"></nav>
+    <nav id="controls" class="topbar-controls liquid-control" aria-label="Dashboard controls"></nav>
   </div>
   <nav id="mobile-nav" class="mobile-nav" aria-label="Quick section navigation"></nav>
 </header>
@@ -808,15 +935,32 @@ app.innerHTML = `<header class="topbar">
   <aside id="side-nav" class="side-nav" aria-label="Directory"></aside>
   <div class="page-main">
     <main class="dashboard">
-      <section id="overview" class="dashboard-anchor"></section>
-      <section id="kpis" class="kpi-grid"></section>
-      <section id="campaign" class="dashboard-section"></section>
-      ${regions.slice(2).map((id) => `<section class="dashboard-section dashboard-anchor" id="${id}"></section>`).join('')}
+      ${sections.map(({ id }) => `<section class="dashboard-section dashboard-anchor" id="${id}"></section>`).join('')}
     </main>
     <footer class="dashboard" id="footer"></footer>
   </div>
 </div>
-<div id="mobile-toc" class="mobile-toc"></div>`;
+<div id="mobile-toc" class="mobile-toc"></div>
+<dialog id="health-dialog" aria-labelledby="health-heading">
+  <header><h2 id="health-heading"></h2><button type="button" autofocus data-dismiss>×</button></header>
+  <div id="health-body"></div>
+</dialog>`;
+
+const healthDialog = document.getElementById('health-dialog');
+let healthFindings = [];
+let healthIndex = 0;
+function showHealth() {
+  const [name, key, details] = healthFindings[healthIndex];
+  document.getElementById('health-heading').textContent = name;
+  healthDialog.querySelector('button').setAttribute('aria-label', b('关闭', 'Close'));
+  update('health-body', `<strong class="${tone[key] || 'neutral'}">${label(key)}</strong>
+    <ul>${details.filter(Boolean).map(line => `<li>${esc(line)}</li>`).join('')}</ul>`);
+  if (!healthDialog.open) healthDialog.showModal();
+}
+healthDialog.addEventListener('click', event => {
+  if (event.target.closest('[data-dismiss]') ||
+      (event.target === healthDialog && event.clientX < healthDialog.getBoundingClientRect().left)) healthDialog.close();
+});
 
 function renderNavs() {
   const navItems = (compact = false) => sections.map((sec) => {
@@ -830,7 +974,7 @@ function renderNavs() {
   update('mobile-nav', `<div class="mobile-nav-track">${navItems(true)}</div>`);
   update('side-nav', `<div class="side-nav-card">
     <p class="side-nav-title">${b('页面目录', 'Contents')}</p>
-    <div class="side-nav-list">${navItems(false)}</div>
+    <div class="side-nav-list" style="--sections:${sections.length};--section:${sections.findIndex(sec => sec.id === state.activeSection)}">${navItems(false)}</div>
   </div>`);
   const menuIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h8"/></svg>';
   const closeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -839,13 +983,15 @@ function renderNavs() {
       <button type="button" class="toc-close" data-toc-toggle="1" aria-label="${b('关闭目录', 'Close')}">${closeIcon}</button></div>
     <div class="toc-sheet-grid">${navItems(false)}</div>
   </div>` : ''}
-  <button type="button" class="toc-fab${state.navDrawerOpen ? ' open' : ''}" data-toc-toggle="1" aria-expanded="${state.navDrawerOpen}" aria-label="${b('章节目录', 'Sections')}">
+  <button type="button" class="toc-fab liquid-control${state.navDrawerOpen ? ' open' : ''}" data-key="toc-toggle" data-toc-toggle="1" aria-expanded="${state.navDrawerOpen}" aria-label="${b('章节目录', 'Sections')}">
     ${state.navDrawerOpen ? closeIcon : menuIcon}<span>${b('目录', 'Menu')}</span>
   </button>`);
 }
 
 function renderControls() {
   const dark = document.documentElement.dataset.theme === 'dark';
+  const themeColor = document.querySelector?.('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
   const icon = (path) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${path}</svg>`;
   const refresh = icon('<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 8a8 8 0 0 1 14-2l1 2M4 16l1 2a8 8 0 0 0 14-2"/>');
   const theme = dark ? icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>')
@@ -857,8 +1003,7 @@ function renderControls() {
     + `<a class="home-link" href="https://tcad.xjtu.shop/" aria-label="${b('返回研究首页', 'Back to research home')}">${b('研究首页', 'Home')} <span aria-hidden="true">↗</span></a>`);
 }
 
-const sectionDivider = (num, tag) => `<div class="section-divider" aria-hidden="true"><span class="divider-line"></span><span class="divider-badge"><i class="divider-gem"></i>${num} · ${tag}</span><span class="divider-line"></span></div>`;
-const heading = (title, subtitle = '', num = '', tag = '') => `${num ? sectionDivider(num, tag) : ''}<div class="section-heading"><h2>${title}</h2>${subtitle ? `<p>${subtitle}</p>` : ''}</div>`;
+const heading = (title, subtitle = '') => `<div class="section-heading"><h2>${title}</h2>${subtitle ? `<p>${subtitle}</p>` : ''}</div>`;
 const newestPayload = () => !state.live || Date.parse(state.full?.generated_at) > Date.parse(state.live.generated_at) ? state.full : state.live;
 const currentResearch = () => {
   const summary = state.live?.research_summary;
@@ -870,15 +1015,15 @@ const currentResearch = () => {
 
 function researchActivity(payload, scheduler) {
   const feed = payload.activity_feed;
-  if (feed?.mode && feed.live_items && feed.recent_outcomes) return feed;
+  if (feed?.mode && feed.live_items && feed.recent_outcomes) return scheduler.stale ? { ...feed, mode: 'stale' } : feed;
   const simulation = payload.simulation || {};
-  const legacy = !scheduler.hasObservation && simulation.observed && !simulation.observation_stale;
+  const legacy = !scheduler.hasObservation && simulation.observed && !simulation.observation_stale && validSample(simulation.updated_at);
   const live = legacy ? (simulation.current_runs || []).map((item) => ({ ...item, label: item.group, state: 'running' }))
     : scheduler.tasks.filter((task) => ['running', 'collecting', 'uncollected'].includes(task.state));
   const recent = simulation.recent_runs || [];
   const finished = recent.filter((task) => task.finished_at && ['completed', 'failed', 'uncollected'].includes(task.state));
   const recentOutcomes = finished.length ? finished : (simulation.recent_activity || []).map((item) => ({ ...item, label: item.group }));
-  return { mode: feed?.mode ?? (scheduler.stale && !legacy ? 'stale' : live.length ? 'active' : 'idle'),
+  return { mode: scheduler.stale && !legacy ? 'stale' : feed?.mode ?? (live.length ? 'active' : 'idle'),
     live_items: feed?.live_items ?? live, recent_outcomes: feed?.recent_outcomes ?? recentOutcomes };
 }
 
@@ -886,7 +1031,11 @@ function updateResearch(payload, scheduler, research) {
   const projectionState = research?.projection_state ?? payload.health?.freshness?.research_projection_state;
   const projection = { ...research, projection_state: projectionState };
   state.caseWaitsFresh = caseWaitsAreFresh(projection);
-  update('research', sectionDivider('06', b('科研计划', 'Research')) + renderResearch(projection, state.lang, researchActivity(payload, scheduler)));
+  const simulation = payload.simulation || {};
+  const supply = simulation.batch ? renderResponseSupply(simulation.response_supply) + renderRefillTiming(simulation.refill_timing) : '';
+  update('research', renderResearch(projection, state.lang, researchActivity(payload, scheduler))
+    + (supply ? `<details class="history-panel" data-key="supply"><summary>${b('早期供料与派发记录', 'Earlier supply and dispatch records')}</summary>${supply}</details>` : '')
+    + renderCampaign(payload.auto_director?.campaign));
 }
 
 function render() {
@@ -896,36 +1045,37 @@ function render() {
   renderNavs();
   const payload = newestPayload() || {};
   const simulation = payload.simulation || {};
-  const scheduler = schedulerFor(simulation, sampleThreshold(payload));
+  state.payloadExpired = payloadExpired(payload);
+  const scheduler = schedulerFor(simulation, payload);
+  state.schedulerStale = scheduler.stale;
   const flow = dispatchFlowFor(simulation.dispatch_flow);
   state.dispatchFlowState = flow?.state;
   state.plannerOffline = plannerOfflineFor(payload);
   state.maintenanceFresh = maintenanceIsFresh(payload.maintenance_summary);
-  const batch = simulation.active_batch || {};
+  const batch = simulation.batch && state.payloadExpired ? { ...simulation.batch, stale: true } : simulation.batch;
   const research = currentResearch();
   const history = state.live?.history;
-  const services = servicesFor(payload, scheduler, batch);
-  const summary = localized(batch.summary_zh, batch.summary_en) ||
-    localized(payload.health?.simulation?.summary_zh, payload.health?.simulation?.summary_en) ||
-    (payload.generated_at ? b('等待调度态势摘要', 'Awaiting a scheduler summary') :
-      state.fullFailed ? b('状态数据暂时不可用', 'Status data unavailable') : b('正在读取状态数据…', 'Loading status…'));
-  update('overview', `<div class="m3-card overview-shell"><div class="overview-frame"><div class="overview"><div><h1>${b('仿真状态看板', 'Simulation status')}</h1>
-    <p>${esc(summary)}</p></div>${pill(payload.overall)}</div>${renderHealth(payload, scheduler, batch, research, services)}${renderResponseSupply(simulation.response_supply)}${renderRefillTiming(simulation.refill_timing)}</div></div>`);
-  update('kpis', renderKpis(payload, scheduler, flow, batch, research, services));
-  update('campaign', renderCampaign(payload.auto_director?.campaign));
+  const services = servicesFor(payload, scheduler, simulation.active_batch || {});
+  const tasks = scheduler.tasks.filter((task) => ['running', 'collecting', 'uncollected', 'unknown'].includes(task.state));
+  update('overview', `<div class="m3-card overview-shell"><div class="overview-frame">
+    ${renderOverview(payload, scheduler, flow, tasks, batch, research, services)}
+    ${batch ? '' : renderResponseSupply(simulation.response_supply) + renderRefillTiming(simulation.refill_timing)}</div></div>`);
+  const progressBatch = batch ?? simulation.active_batch ?? {};
+  if (healthDialog.open) showHealth();
   const sample = scheduler.hasObservation ? `${scheduler.stale ? b('观测快照', 'Snapshot') : b('采样', 'Sampled')} · ${date(scheduler.observedAt)}` : '';
   const matrixHint = state.selectedTask ? b('点击空白处或 Esc 取消选中', 'Click outside or press Esc to clear') : sample;
-  update('schedule', heading(b('虚拟机调度矩阵', 'VM scheduling matrix'), matrixHint, '01', b('调度矩阵', 'Matrix'))
-    + `<div class="m3-card"><div class="panel matrix">${renderDispatchFlow(flow)}${renderSlots(scheduler)}</div></div>`);
-  const tasks = scheduler.tasks.filter((task) => ['running', 'collecting', 'uncollected', 'unknown'].includes(task.state));
-  const taskTitle = scheduler.stale && scheduler.hasObservation ? b('活动任务 · 快照', 'Active tasks · snapshot') : b('活动任务遥测', 'Active task telemetry');
-  update('tasks', heading(taskTitle, '', '02', b('活动任务', 'Tasks')) + `<div class="task-grid">${tasks.map((task) => taskCard(task, scheduler, history)).join('') ||
-    `<p class="empty">${scheduler.stale ? b('等待任务观测', 'Awaiting task samples') : b('当前无活动任务', 'No active tasks')}</p>`}</div>`);
-  update('trends', `${sectionDivider('03', b('系统趋势', 'Trends'))}<div class="section-heading"><h2>${b('系统趋势', 'System trends')}</h2><div class="filters" role="group" aria-label="${b('采样时段', 'Sample window')}">
+  update('schedule', heading(b('虚拟机调度矩阵', 'VM scheduling matrix'), matrixHint)
+    + `<div class="m3-card"><div class="panel matrix">${renderDispatchFlow(flow)}${renderSlots(scheduler)}${renderDirector(payload.health?.director)}</div></div>
+      <div class="kpi-grid" id="kpis">${renderKpis(payload, scheduler, flow, progressBatch, research, services)}</div>`);
+  const taskTitle = scheduler.stale && scheduler.hasObservation ? b('上次任务快照', 'Last task snapshot') : b('活动任务', 'Active tasks');
+  const waiting = scheduler.stale || scheduler.runningCount !== 0 || (!batch?.stale && (batch?.state === 'uncertain' || batch?.active > 0));
+  update('tasks', heading(taskTitle) + `<div class="task-grid">${tasks.map((task) => taskCard(task, scheduler, history)).join('') ||
+    `<p class="empty">${waiting ? b('等待任务明细', 'Awaiting task details') : b('当前无活动任务', 'No active tasks')}</p>`}</div>`);
+  update('trends', `<div class="section-heading"><h2>${b('系统趋势', 'System trends')}</h2><div class="filters" role="group" aria-label="${b('采样时段', 'Sample window')}">
     ${['2h', '24h'].map((window) => `<button type="button" class="filter-chip" data-window="${window}" aria-pressed="${window === state.window}">${window}</button>`).join('')}
     </div></div><div class="trend-grid">${renderTrends(history, state.window, state.lang)}</div>`);
-  update('services', heading(b('服务健康', 'Service health'), '', '04', b('服务健康', 'Services')) + `<div class="service-grid">${renderServices(services)}</div>`);
-  update('runs', heading(b('近期执行流水', 'Recent runs'), '', '05', b('执行流水', 'Runs')) + `<div class="m3-card"><div class="panel runs-panel">${renderMaintenance(payload.maintenance_summary)}${renderRuns(simulation, batch)}</div></div>`);
+  update('services', heading(b('服务健康', 'Service health')) + `<div class="service-grid">${renderServices(services)}</div>`);
+  update('runs', heading(b('近期执行流水', 'Recent runs')) + `<div class="m3-card"><div class="panel runs-panel">${renderMaintenance(payload.maintenance_summary)}${renderRuns(simulation, progressBatch)}</div></div>`);
   updateResearch(payload, scheduler, research);
   update('footer', `<div class="scope"><details class="scope-details"><summary>${b('公开范围与数据口径', 'Public scope & definitions')}</summary>
     <p>${b('公开服务健康、资源摘要和已脱敏的仿真进度。服务器与虚拟机内存及三层存储空间独立采样、余量不相加；工程完成以原任务核验收集为准，科学验收另需逐例证据。',
@@ -939,6 +1089,16 @@ function age(time) {
   return finite(timestamp) ? Math.max(0, Math.floor((Date.now() - timestamp) / 1000)) : null;
 }
 
+function timeAgo(seconds) {
+  if (seconds == null) return '';
+  if (seconds < 60) return b(`${seconds} 秒前`, `${seconds}s ago`);
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return b(`${minutes} 分钟前`, `${minutes}m ago`);
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return b(`${hours} 小时前`, `${hours}h ago`);
+  return b(`${Math.floor(hours / 24)} 天前`, `${Math.floor(hours / 24)}d ago`);
+}
+
 function writeText(element, value) {
   if (element.textContent !== value) element.textContent = value;
 }
@@ -946,31 +1106,31 @@ function writeText(element, value) {
 function tick() {
   if (document.hidden) return;
   const payload = newestPayload();
+  const sample = schedulerSample(payload?.simulation || {}, payload);
+  const expired = payloadExpired(payload);
   const flow = payload?.simulation?.dispatch_flow;
   const flowExpired = state.dispatchFlowState === 'fresh' && !validSample(flow?.observed_at, flow?.fresh_max_age_seconds);
   const waitsExpired = state.caseWaitsFresh && !caseWaitsAreFresh(currentResearch());
-  if (flowExpired || waitsExpired || state.plannerOffline !== plannerOfflineFor(payload) ||
+  if (expired !== state.payloadExpired || sample.stale !== state.schedulerStale || flowExpired || waitsExpired || state.plannerOffline !== plannerOfflineFor(payload) ||
       state.maintenanceFresh !== maintenanceIsFresh(payload?.maintenance_summary)) {
     render();
     return;
   }
   const threshold = sampleThreshold(payload);
-  const scheduler = payload?.simulation?.scheduler || payload?.simulation?.benchmark;
-  const sample = scheduler?.observed_at || scheduler?.virtual_machine?.observed_at || payload?.generated_at;
-  const seconds = age(sample);
+  writeText(document.getElementById('sample-age'), timeAgo(age(sample.observedAt)));
+  const seconds = age(payload?.generated_at);
   const heartbeat = document.getElementById('heartbeat');
   const live = state.liveMode === 'online' && payload === state.live;
-  const expired = payload && (!validSample(sample, threshold) || payload.stale || scheduler?.observation_stale);
   const errored = state.liveMode === 'error' && (payload !== state.full || state.fullFailed) || !payload && state.fullFailed;
   const delayed = seconds != null && seconds > (live ? 45 : 90);
-  const [status, color] = expired ? [b('采样过期', 'Sample stale'), 'bad'] :
+  const [status, color] = expired ? [b('数据过期', 'Data stale'), 'bad'] :
     errored || delayed ? [b('更新延迟', 'Delayed'), 'warn'] :
     !payload ? [b('等待采样', 'Waiting'), 'neutral'] :
-    live ? [b('实时在线', 'Live'), 'good'] : [b('定时更新', 'Periodic'), 'good'];
+    live ? [b('数据更新', 'Updated'), 'good'] : [b('定时更新', 'Periodic'), 'good'];
   const heartbeatClass = `heartbeat ${color}${live && color === 'good' ? ' pulsing' : ''}`;
   if (heartbeat.className !== heartbeatClass) heartbeat.className = heartbeatClass;
   writeText(document.getElementById('heartbeat-text'), status);
-  writeText(document.getElementById('heartbeat-age'), seconds == null ? '' : `· ${b(`${seconds}s 前`, `${seconds}s ago`)}`);
+  writeText(document.getElementById('heartbeat-age'), timeAgo(seconds));
   for (const element of app.querySelectorAll('[data-runtime]')) {
     const sampled = age(element.dataset.sample);
     const offset = sampled != null && validSample(element.dataset.sample, threshold) ? sampled : 0;
@@ -1062,6 +1222,11 @@ function clearSelection() {
 app.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (button) {
+    if (button.hasAttribute('data-health')) {
+      healthIndex = Number(button.dataset.health);
+      showHealth();
+      return;
+    }
     if (button.id === 'refresh') {
       refresh(true);
       return;
@@ -1082,15 +1247,24 @@ app.addEventListener('click', (event) => {
     if (button.dataset.tocToggle) {
       state.navDrawerOpen = !state.navDrawerOpen;
       renderNavs();
+      document.querySelector(state.navDrawerOpen ? '.toc-sheet .active' : '.toc-fab')?.focus({ preventScroll: true });
       return;
     }
     if (button.dataset.navTarget) {
       const targetId = button.dataset.navTarget;
+      const fromSheet = state.navDrawerOpen;
       state.activeSection = targetId;
       state.navDrawerOpen = false;
       renderNavs();
       const target = document.getElementById(targetId);
+      if (fromSheet) document.querySelector('.toc-fab')?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      return;
+    }
+    if (button.hasAttribute('data-core')) {
+      const core = document.querySelector(`[data-key="cpu-${button.dataset.core}"]`);
+      core?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      core?.focus({ preventScroll: true });
       return;
     }
     if (button.dataset.clearSelection) {
@@ -1150,10 +1324,12 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (healthDialog.open) return;
   if (event.key !== 'Escape') return;
   if (state.navDrawerOpen) {
     state.navDrawerOpen = false;
     renderNavs();
+    document.querySelector('.toc-fab')?.focus({ preventScroll: true });
   }
   if (state.selectedTask) clearSelection();
 });
@@ -1174,7 +1350,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
       state.activeSection = current;
       renderNavs();
       const activeMobile = document.querySelector('#mobile-nav .nav-pill.active');
-      activeMobile?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      activeMobile?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
   };
   window.addEventListener('scroll', () => {
@@ -1203,15 +1379,9 @@ scheduleSection.addEventListener('pointerout', (event) => {
   }
 });
 
-systemTheme.addEventListener('change', () => {
-  if (statusTheme !== 'light' && statusTheme !== 'dark') {
-    applyStatusTheme(systemTheme.matches ? 'dark' : 'light');
-    renderControls();
-  }
-});
 bindResearch(document.getElementById('research'), () => {
   const payload = newestPayload() || {};
-  updateResearch(payload, schedulerFor(payload.simulation || {}, sampleThreshold(payload)), currentResearch());
+  updateResearch(payload, schedulerFor(payload.simulation || {}, payload), currentResearch());
 });
 bindTrendTooltips(document.getElementById('trends'), () => state.lang);
 document.addEventListener('visibilitychange', () => {

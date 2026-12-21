@@ -1,35 +1,41 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#faf9f5" />
+    <meta name="theme-color" content="#1a1a3e" />
     <meta
       name="description"
-      content="DRAM 单粒子效应模型预测研究台，提供 r0.6 R 开发候选模型、WHR-01 归档波形与科学边界说明。"
+      content="查看 DRAM 单粒子效应实验批次、失败和待验案例，核对归档波形，试用 R 模型预测。"
     />
     <link rel="canonical" href="https://tcad.xjtu.shop/desk/" />
-    <title>模型预测研究台 · DRAM SEE · tcad.xjtu.shop</title>
+    <title>DRAM 单粒子效应研究台</title>
     <script>
       (function () {
         try {
           var saved = localStorage.getItem('xjtu-theme') || localStorage.getItem('xjtu-status-theme');
-          var dark =
-            saved === 'dark' ||
-            (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var dark = saved !== 'light';
           var theme = dark ? 'dark' : 'light';
           document.documentElement.dataset.theme = theme;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', dark ? '#141413' : '#faf9f5');
+          if (meta) meta.setAttribute('content', dark ? '#1a1a3e' : '#f0ece4');
           var m = document.cookie.match(/(?:^|; )xjtu-lang=(en|zh)(?:;|$)/);
           var lang = m ? m[1] : localStorage.getItem('xjtu-lang');
           if (lang === 'en') document.documentElement.lang = 'en';
-        } catch (e) {}
+        } catch (error) {
+          console.warn('Research desk preferences unavailable', error);
+        }
       })();
     </script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <main class="shell">
+        <h1>DRAM 单粒子效应研究台</h1>
+        <p>正在读取实验记录。也可查看<a href="https://status.xjtu.shop/">仿真状态</a>。</p>
+        <noscript>请启用 JavaScript 以筛选案例、查看波形和运行预测。</noscript>
+      </main>
+    </div>
     <script type="module" src="/src/desk.js"></script>
   </body>
 </html>

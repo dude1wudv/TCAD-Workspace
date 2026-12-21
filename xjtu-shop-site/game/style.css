@@ -1,20 +1,20 @@
-/* Hallmark · genre: editorial · theme: project palette · shape: app screen
- * redesign: full · signature: the case file and instrument bench */
+/* Flip Archive */
 @import '../src/shared/fonts.css';
+@import '../src/shared/dream.css';
 
 :root {
   color-scheme: light;
-  --paper: #f5f0e7;
-  --surface: #fffaf2;
-  --quiet: #eee6d9;
-  --ink: #241e18;
-  --muted: #63594d;
-  --line: #d8cbb9;
-  --accent: #834519;
+  --paper: #f0ece4;
+  --surface: #faf6ee;
+  --quiet: #e9dfdc;
+  --ink: #241e40;
+  --muted: #594963;
+  --line: #d6c3be;
+  --accent: #784622;
   --accent-soft: #f1ddc2;
-  --button: #2b2119;
+  --button: #1a1a3e;
   --button-ink: #fff1dc;
-  --visual-base: #2a2018;
+  --visual-base: #252145;
   --target-line: #f5c17e;
   --target-fill: #302114;
   --target-ink: #ffe2b8;
@@ -27,7 +27,7 @@
   --plot-secondary: #83cee0;
   --plot-ink: #e7dac9;
   --plot-fill: #201c17;
-  --plot-line: #4b4033;
+  --plot-line: #5f5073;
   --scrim: rgb(26 22 17 / 70%);
   --chip-case: #2c241e;
   --chip-die: #3b3028;
@@ -42,15 +42,15 @@
   --chip-cell-line: #5a4636;
   --chip-cell-ink: #fff0d9;
   --chip-cell-selected: #594031;
-  --radius-control: 5px;
-  --radius-panel: 8px;
+  --radius-control: 16px;
+  --radius-panel: 24px;
   --evidence: #3b5e4a;
   --evidence-bg: #e5ede3;
   --impact-color: #ffd18a;
   --wave-color: #905524;
   --wave-grid-color: #d6c7b6;
   --wave-sample-color: #71401b;
-  --serif: 'Newsreader Variable', 'Iowan Old Style', 'Songti SC', 'Noto Serif CJK SC', SimSun, Georgia, serif;
+  --serif: var(--font-serif);
   --sans: 'Inter Variable', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
   --mono: 'JetBrains Mono Variable', 'SFMono-Regular', Consolas, monospace;
   font-family: var(--sans);
@@ -60,20 +60,20 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #1a1815;
-  --surface: #24211c;
-  --quiet: #2e2923;
-  --ink: #f4ebdb;
-  --muted: #c7b8a4;
-  --line: #4b4033;
-  --accent: #eeb980;
-  --accent-soft: #42301e;
-  --button: #efd2aa;
-  --button-ink: #2b2119;
-  --evidence: #a7d4b8;
-  --evidence-bg: #263b2d;
+  --paper: #1a1a3e;
+  --surface: #242044;
+  --quiet: #322b53;
+  --ink: #f0ece4;
+  --muted: #cfc5d3;
+  --line: #5f5073;
+  --accent: #e1b383;
+  --accent-soft: #493756;
+  --button: #d4a574;
+  --button-ink: #1a1a3e;
+  --evidence: #a5cf87;
+  --evidence-bg: #293541;
   --wave-color: #e8ac67;
-  --wave-grid-color: #574839;
+  --wave-grid-color: #594d72;
   --wave-sample-color: #ffcf94;
 }
 
@@ -92,7 +92,7 @@ button:focus-visible, a:focus-visible, :focus-visible {
 h1, h2, h3, p { margin: 0; }
 h1, h2 { text-wrap: balance; }
 img { display: block; max-width: 100%; }
-.shell { width: min(100% - 64px, 1240px); margin-inline: auto; }
+.shell { width: min(100% - 48px, var(--page-max-width)); margin-inline: auto; }
 .skip-link { position: fixed; top: 8px; left: 8px; clip-path: inset(50%); padding: 9px 14px; background: var(--surface); z-index: 5; }
 .skip-link:focus { clip-path: none; }
 
@@ -1626,7 +1626,7 @@ dialog::backdrop { background: var(--scrim); }
 .save-backup-summary dd { margin: 0; font-weight: 650; }
 
 @media (max-width: 950px) {
-  .shell { width: min(100% - 44px, 1240px); }
+  .shell { width: min(100% - 44px, 1120px); }
   .panel { padding-inline: 14px; }
 }
 
@@ -2964,4 +2964,35 @@ dialog::backdrop { background: var(--scrim); }
     grid-template-areas: "tokens" "snapshots" "readings";
   }
   .hit-mix-layout:has(#hit-mix-outcome) { grid-template-areas: "snapshots" "readings"; }
+}
+
+.cover {
+  border-radius: 32px;
+  border-color: rgb(212 165 116 / 32%);
+  box-shadow: var(--rose-shadow);
+  background: linear-gradient(126deg, var(--panel-tint), var(--surface));
+}
+.cover::before { mask-image: linear-gradient(100deg, transparent, #000 22%); }
+.cover h1 { color: var(--ink); font-weight: 500; }
+.cover-category { color: var(--accent); letter-spacing: .1em; }
+.cover-story { font: 400 18px/1.8 var(--font-serif); }
+.cover .button.primary {
+  font: 600 18px/1.4 var(--font-serif);
+  padding: 13px 26px; border-radius: 999px;
+  color: var(--button-ink); background: var(--button);
+  box-shadow: var(--halo);
+}
+.button, .utility, .file {
+  transition: background-color 700ms ease-in-out, color 700ms ease-in-out, transform 700ms ease-in-out, box-shadow 700ms ease-in-out;
+}
+.button, .utility { border-radius: 999px; }
+.files { border: 1px solid var(--line); border-radius: 24px; overflow: clip; }
+.file:focus-visible { outline-offset: -4px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cover .button.primary:hover { transform: skewX(-6deg) rotate(-2deg); box-shadow: 0 12px 60px rgb(212 165 116 / 34%); }
+}
+.cover .button.primary:enabled:active { transform: translateY(2px); }
+@media (max-width: 760px) {
+  .cover::before { mask-image: linear-gradient(0deg, transparent, #000 20%); }
+  .cover { border-radius: 24px; }
 }

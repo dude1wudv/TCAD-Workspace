@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 165" fill="none">
+  <defs>
+    <radialGradient id="sun" cx=".28" cy=".8" r=".8">
+      <stop stop-color="#f9d997"/><stop offset=".52" stop-color="#d4a574"/>
+      <stop offset="1" stop-color="#c38d94" stop-opacity=".3"/>
+    </radialGradient>
+    <path id="star" d="M-8 0Q0 0 0-13Q0 0 8 0Q0 0 0 13Q0 0-8 0Z" fill="#f0d7b6"/>
+    <path id="ring" d="M90 123C135 32 410 28 398 64S156 144 90 123Z"/>
+  </defs>
+  <g stroke="#d4a574" stroke-width=".78" transform="rotate(-10 230 90)">
+    <use href="#ring" opacity=".45" transform="rotate(6 244 74)"/>
+    <use href="#ring" opacity=".24" transform="rotate(-8 244 74)"/>
+    <circle cx="242" cy="79" r="69" stroke-dasharray="1 6.225"/>
+    <circle cx="242" cy="79" r="60" stroke-opacity=".55"/>
+    <path d="M8 119C54 90 148 146 294 38M235 17L250 146" stroke-opacity=".6"/>
+    <circle cx="242" cy="79" r="44" fill="url(#sun)"/>
+    <path d="M207 53C247 84 289 80 272 46M205 58Q257 98 276 69M201 66Q253 106 283 82M200 76Q248 112 285 92M201 87Q228 111 272 107" stroke="#4a3f6b" opacity=".4"/>
+    <path d="M90 123C156 144 386 100 398 64" stroke="#f0ece4"/>
+    <circle cx="130" cy="84" r="6" fill="#c38d94"/>
+    <circle cx="351" cy="92" r="9" fill="#4a3f6b"/>
+    <path d="M101 88L100 121M347 47L390 88" stroke-dasharray="2 6"/>
+  </g>
+  <use href="#star" x="181" y="36"/><use href="#star" x="368" y="97"/>
+  <use href="#star" x="64" y="130"/>
+</svg>

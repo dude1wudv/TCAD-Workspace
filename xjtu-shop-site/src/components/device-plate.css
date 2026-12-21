@@ -1,0 +1,149 @@
+/* TCAD | Schematic and mesh share one projection. */
+/* Diagram labels stay outside the model. Motion illustrates the strike once. */
+:root {
+  --cap-shadow: #12545c;
+  --cap-satin: #54a9a6;
+  --cap-rim: #ccf4ee;
+  --cap-side: #187f82;
+  --cap-inside: #174650;
+  --cap-top: #ffebc9;
+  --cu-edge: #a44e28;
+  --cu-light: #ffcf8a;
+  --cu-face: #d28149;
+  --oxide-side: #94c3c4;
+  --oxide-edge: #66949c;
+  --si-surface: #286877;
+  --si-bottom: #103648;
+  --ice: #61e9d6;
+  --track: #ff7227;
+  --base: #173943;
+  --silicon-line: #163d4c;
+  --net: #d7fffa;
+  --projection: #12656924;
+}
+:root[data-theme="dark"] {
+  --projection: #82d8c533;
+  --silicon-line: #b1e8e580;
+  --base: #102f34;
+}
+.device-plate {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  margin: 0;
+  width: 100%;
+  color: var(--ink);
+}
+.device-plate::before {
+  content: "";
+  position: absolute;
+  inset: -5% -14% 3%;
+  background-image: radial-gradient(var(--projection) .9px, transparent 1px);
+  background-size: 16px 16px;
+  mask-image: radial-gradient(ellipse, var(--ink) 28%, transparent 72%);
+  z-index: -1;
+}
+.silicon { display: block; width: 100%; margin-inline: auto; overflow: visible; }
+.silicon .part, .capacitor { stroke: var(--silicon-line); stroke-width: .85; stroke-linejoin: round; }
+.silicon .base { --plane: var(--cap-inside); --face: var(--base); --edge: var(--cap-shadow); }
+.silicon .substrate { --plane: var(--cap-satin); --face: url(#silicon-front); --edge: var(--cap-shadow); }
+.silicon .junction { --plane: var(--cap-side); --face: var(--cap-inside); --edge: var(--si-surface); }
+.silicon .oxide { --plane: var(--net); --face: var(--oxide-side); --edge: var(--oxide-edge); }
+.silicon .gate { --plane: var(--cap-satin); --face: var(--cap-shadow); --edge: var(--cap-inside); }
+.silicon .metal { --plane: var(--cap-rim); --face: url(#outer-metal); --edge: var(--si-surface); }
+.silicon .copper { --plane: var(--cu-light); --face: var(--cu-face); --edge: var(--cu-edge); }
+.cap-stripe, .etched { stroke: var(--cap-rim); stroke-width: 1; opacity: .5; fill: none; }
+.device-axes { stroke: var(--outline-strong); stroke-width: 1; }
+.device-axes text { fill: var(--muted); font: 16px var(--mono-font); stroke: none; }
+.device-label polyline { fill: none; stroke: var(--muted); stroke-width: 1.3; }
+.device-label circle { fill: var(--primary); stroke: var(--surface); stroke-width: 1.6; }
+.device-label text, .track-caption { fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; font: 540 17px var(--site-font); }
+.track-caption { fill: var(--copper); }
+.surface-net, .junction-net, .field-plate, .particle-track, .track-caption, .net-detail {
+  transition: opacity 800ms var(--ease-editorial);
+}
+.surface-net, .junction-net { color: var(--net); opacity: .25; }
+.net-detail { opacity: 0; stroke: var(--base); }
+.field-plate ellipse[fill="none"] { stroke: var(--ice); stroke-width: .9; opacity: .7; }
+.device-plate[data-view="mesh"] :is(.surface-net,.junction-net,.net-detail) { opacity: .94; }
+.device-plate:not([data-view="strike"]) :is(.field-plate,.particle-track,.track-caption) { opacity: 0; }
+.device-plate[data-view="structure"] :is(.surface-net,.junction-net) { opacity: 0; }
+.device-plate[data-view="mesh"] .part:not(.substrate) { opacity: .52; }
+.trace-halo, .trace-line, .trace-dash { stroke: var(--track); fill: none; }
+.trace-halo { stroke-width: 10; opacity: .16; }
+.trace-line { stroke-width: 3.2; stroke-dasharray: 1; }
+.trace-dash { stroke-width: 2; stroke-dasharray: 6 6; }
+.carrier, .projectile { fill: var(--track); }
+.carrier:nth-child(even) { fill: var(--net); }
+.projectile { stroke: var(--net); stroke-width: 2; }
+.device-plate figcaption {
+  display: flex; align-items: center; justify-content: center; gap: 20px;
+  color: var(--muted); font-size: 13px;
+}
+.device-controls { display: flex; padding: 4px; border-radius: 16px; }
+.device-controls button {
+  min-height: 38px; min-width: 64px; padding-inline: 16px; border-radius: 12px;
+  border: 0; color: var(--ink); background: transparent;
+  cursor: pointer; font-size: 14px; font-weight: 550;
+}
+.device-controls button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.device-controls button:active { transform: translateY(2px); }
+.device-controls button:hover { background: var(--wash); }
+.device-controls button[aria-pressed="true"] { color: var(--action-fg); background: var(--action-bg); }
+.device-note { min-height: 2.9em; margin-top: 12px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.65; text-wrap: pretty; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes flight { from { transform: translate(-101px,-366px); } }
+  @keyframes leave-track { from { stroke-dashoffset: 1; } }
+  @keyframes deposit {
+    from { opacity: 0; scale: .06; }
+    65% { opacity: 1; scale: 1.13; }
+  }
+  .device-plate[data-view="strike"] .projectile { animation: flight .78s linear both; }
+  .device-plate[data-view="strike"] .trace-line { animation: leave-track .78s linear both; }
+  .device-plate[data-view="strike"] :is(.carrier,.strike-glow,.field-plate) {
+    transform-origin: 367px 395px;
+    animation: deposit 1s calc(.72s + var(--delay, 0ms)) var(--ease) both;
+  }
+  .device-plate[data-view="strike"] .field-plate { transform-origin: 272px 22px; }
+}
+@media (max-width: 640px) {
+  .device-plate figcaption { gap: 12px; font-size: 12px; }
+  .device-controls button { padding-inline: 12px; min-width: 50px; }
+  .device-note { font-size: 13px; min-height: 3.3em; }
+  .device-label text, .track-caption { font-size: 24px; }
+  .device-axes text { font-size: 21px; }
+  .device-plate .silicon { width: 106%; margin-left: -3%; }
+}
+@media (max-width: 400px) {
+  :lang(en) .device-controls button { font-size: 13px; padding-inline: 8px; }
+  .device-plate figcaption { flex-wrap: wrap; gap: 8px; }
+}
+
+/* Copper, violet and rose identify layers. The net and ion path stay distinct. */
+.device-plate {
+  --cap-shadow: #514071;
+  --cap-satin: #a291bc;
+  --cap-rim: #eee0ee;
+  --cap-side: #756295;
+  --cap-inside: #413062;
+  --cap-top: #ffe6b8;
+  --cu-edge: #8e4b49;
+  --cu-light: #f3cb91;
+  --cu-face: #c28369;
+  --oxide-side: #c99cae;
+  --oxide-edge: #a2788e;
+  --si-surface: #705485;
+  --si-bottom: #30294d;
+  --ice: #ffe1a9;
+  --track: #ffb458;
+  --base: #2f2446;
+  --silicon-line: #eed4bf75;
+  --net: #f8e8d2;
+  --projection: rgb(212 165 116 / 28%);
+}
+.device-controls { border-radius: 999px; }
+.device-controls button { border-radius: inherit; transition: background-color var(--spring), color var(--spring); }
+:root[data-theme="light"] .device-plate { --silicon-line: #4a385b99; --track: #b54232; }
+@media (max-width: 360px) {
+  .device-plate figcaption { flex-wrap: wrap; gap: 6px; }
+}

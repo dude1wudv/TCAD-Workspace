@@ -1,35 +1,39 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#faf9f5" />
-    <meta
-      name="description"
-      content="研究过程与自动化：以 D0/G0 代表工况串联八步 DRAM 单粒子效应研究链路，展示可追溯 AI 技能台账、服务器自治调度流程图、断线找回机制与脱敏状态页链路。"
-    />
+    <meta name="theme-color" content="#1a1a3e" />
+    <meta name="description" content="从 D0/G0 零源与受照读数比较开始，逐步查阅输入、求解、科学验收与归档记录。" />
     <link rel="canonical" href="https://tcad.xjtu.shop/workflow/" />
-    <title>研究过程与自动化 · DRAM 单粒子效应评估研究 · tcad.xjtu.shop</title>
+    <title>DRAM 仿真流程与自动化 · tcad.xjtu.shop</title>
     <script>
       (function () {
         try {
           var saved = localStorage.getItem('xjtu-theme') || localStorage.getItem('xjtu-status-theme');
-          var dark =
-            saved === 'dark' ||
-            (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var dark = saved !== 'light';
           var theme = dark ? 'dark' : 'light';
           document.documentElement.dataset.theme = theme;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', dark ? '#141413' : '#faf9f5');
+          if (meta) meta.setAttribute('content', dark ? '#1a1a3e' : '#f0ece4');
           var m = document.cookie.match(/(?:^|; )xjtu-lang=(en|zh)(?:;|$)/);
           var lang = m ? m[1] : localStorage.getItem('xjtu-lang');
           if (lang === 'en') document.documentElement.lang = 'en';
-        } catch (e) {}
+        } catch (error) { console.warn('Site preferences unavailable', error); }
       })();
     </script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <h1>DRAM 仿真流程与自动化</h1>
+      <p>从 D0/G0 零源与受照读数比较开始，逐步查阅输入、求解、科学验收与归档记录。</p>
+      <nav aria-label="研究导航">
+        <a href="/">研究主页</a>
+        <a href="/docs/">技术文档</a>
+        <a href="https://status.xjtu.shop">状态页</a>
+      </nav>
+      <noscript>启用 JavaScript 后可查看交互内容。</noscript>
+    </div>
     <script type="module" src="/src/workflow.js"></script>
   </body>
 </html>
