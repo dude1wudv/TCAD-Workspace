@@ -61,19 +61,23 @@ export function trainingStepsHtml(progress, lang, pathId, describeStage) {
     ${button}`;
 }
 
-export function trainingPanelHtml(progress, lang, pathId, open, describeStage) {
+export function archiveChoices(name, legend, choices, selected) {
+  return `<fieldset class="archive-choices" id="${name}">
+    <legend>${legend}</legend>
+    ${choices.map(([id, title]) => `<label>
+      <input type="radio" name="${name}" value="${id}"${id === selected ? ' checked' : ''}>
+      <span>${title}</span>
+    </label>`).join('')}
+  </fieldset>`;
+}
+
+export function trainingPanelHtml(progress, lang, pathId, describeStage) {
   const c = copy[lang];
   const selected = resolvePath(pathId);
-  const options = trainingPathIds.map((id) =>
-    `<option value="${id}"${id === selected ? ' selected' : ''}>${paths[id][lang].title}</option>`).join('');
-
-  return `<details class="archive-training" id="archive-training"${open ? ' open' : ''}>
-    <summary id="archive-training-summary">${c.title}</summary>
-    <div class="archive-training-fields">
-      <label for="archive-training-path"><span>${c.topic}</span>
-        <select class="lab-select" id="archive-training-path">${options}</select>
-      </label>
-    </div>
+  const topics = trainingPathIds.map((id) => [id, paths[id][lang].title]);
+  return `<section class="archive-training" id="archive-training" aria-labelledby="archive-training-summary">
+    <h2 id="archive-training-summary" tabindex="-1">${c.title}</h2>
+    ${archiveChoices('archive-training-path', c.topic, topics, selected)}
     <div id="archive-training-content">${trainingStepsHtml(progress, lang, selected, describeStage)}</div>
-  </details>`;
+  </section>`;
 }

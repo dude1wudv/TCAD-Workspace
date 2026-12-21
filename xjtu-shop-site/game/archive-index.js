@@ -1,5 +1,5 @@
 import { chipDefenseMapIds } from './chip-defense.js';
-import { trainingNextStep, trainingPanelHtml, trainingStepsHtml } from './archive-training.js';
+import { archiveChoices, trainingNextStep, trainingPanelHtml, trainingStepsHtml } from './archive-training.js';
 
 const groups = [
   {
@@ -199,7 +199,7 @@ export function archiveRouteContent(progress, lang, next, expanded, search, draf
       const rows = filtered ? group.stages : [...available, ...(upcoming ? [upcoming] : [])];
       return `<section class="archive-index-group" aria-labelledby="archive-route-${group.id}">
         <h3 id="archive-route-${group.id}">${group[lang]}</h3>
-        <div>
+        <div class="archive-group-body">
           <ul class="archive-index-list">
             ${rows.map((stage) => stageHtml(stage, progress[stage.key], stage.key === next?.key, lang, c, filtered, drafts[stage.key])).join('')}
           </ul>
@@ -213,23 +213,20 @@ export function archiveRouteContent(progress, lang, next, expanded, search, draf
   return { html, filtered, status: filtered ? c.matches(count) : '' };
 }
 
-export function archiveIndexHtml(progress, lang, next, expanded, search = { open: false, query: '', skill: '', filter: 'all' }, drafts, training) {
+export function archiveIndexHtml(progress, lang, next, expanded, search = { open: false, query: '', skill: '', filter: 'all' }, drafts, trainingPath) {
   const c = copy[lang];
   const { html, filtered, status } = archiveRouteContent(progress, lang, next, expanded, search, drafts);
-  return `<nav class="archive-index" aria-labelledby="archive-index-label">
-    <div class="archive-index-heading"><h2 class="archive-index-label" id="archive-index-label" tabindex="-1">${c.title}</h2></div>
-    ${training ? trainingPanelHtml(progress, lang, training.pathId, training.open, (key) => describeTrainingStage(key, lang)) : ''}
+  const skills = [['', c.anySkill], ...Object.keys(skillStages).map((id) => [id, c[id]])];
+  const filters = ['all', 'open', 'locked'].map((id) => [id, c[id]]);
+  return `${trainingPanelHtml(progress, lang, trainingPath, (key) => describeTrainingStage(key, lang))}
+  <nav class="archive-index" aria-labelledby="archive-index-label">
+    <h2 id="archive-index-label" tabindex="-1">${c.title}</h2>
     <details class="archive-search"${search.open ? ' open' : ''}>
-      <summary>${c.find}</summary>
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>${c.find}</summary>
       <div class="archive-search-fields">
         <label class="archive-search-keyword"><span>${c.query}</span><input class="lab-select" type="search" id="archive-search-query" placeholder="${c.example}" maxlength="100" spellcheck="false"></label>
-        <label><span>${c.skill}</span><select class="lab-select" id="archive-search-skill">
-          <option value="">${c.anySkill}</option>
-          ${Object.keys(skillStages).map((id) => `<option value="${id}"${search.skill === id ? ' selected' : ''}>${c[id]}</option>`).join('')}
-        </select></label>
-        <label><span>${c.availability}</span><select class="lab-select" id="archive-search-filter">
-          ${['all', 'open', 'locked'].map((id) => `<option value="${id}"${search.filter === id ? ' selected' : ''}>${c[id]}</option>`).join('')}
-        </select></label>
+        ${archiveChoices('archive-search-skill', c.skill, skills, search.skill)}
+        ${archiveChoices('archive-search-filter', c.availability, filters, search.filter)}
         <p id="archive-search-status" role="status">${status}</p>
         <button class="text-button" type="button" data-action="archive-search-clear"${filtered ? '' : ' hidden'}>${c.clear}</button>
       </div>

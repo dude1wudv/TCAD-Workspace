@@ -450,8 +450,7 @@ let testPlan = null;
 let weeklyHistoryOpen = false;
 let archiveFutureExpanded = new Set();
 const savedTrainingPath = stored(settings.trainingPath);
-const hasTrainingPath = trainingPathIds.includes(savedTrainingPath);
-const archiveTraining = { pathId: hasTrainingPath ? savedTrainingPath : defaultTrainingPath, open: hasTrainingPath };
+let trainingPath = trainingPathIds.includes(savedTrainingPath) ? savedTrainingPath : defaultTrainingPath;
 let returningFromTraining = false;
 const archiveSearch = { open: false, query: '', skill: '', filter: 'all' };
 let caseOverviewBit = null;
@@ -851,7 +850,9 @@ function archiveHtml() {
               <span class="file-number">${caseNumber(index)}</span>
               <span class="file-copy"><small ${caseDrafts[index] ? 'class="file-draft"' : ''}>${t(caseDrafts[index] ? 'draftReady' : index < completed ? 'closed' : index > completed ? 'locked' : 'ready')}</small><strong>${text(entry.title)}</strong></span>
               ${index < completed ? `<span class="file-arrow case-file-action">${t(caseDrafts[index] ? 'resumeCase' : 'replayCase')}</span>`
-                : `<span class="file-arrow" aria-hidden="true">${index > completed ? '—' : '↗'}</span>`}
+                : `<span class="file-arrow" aria-hidden="true">${index > completed
+                  ? '<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>'
+                  : '<svg viewBox="0 0 24 24"><path d="M5 19 18 6M7 6h11v11"/></svg>'}</span>`}
             </button>
             ${index < completed ? `<button class="text-button case-file-review" type="button"
               data-action="${index === readComparisonIndex ? 'revisit-read-times' : 'revisit-case'}" data-case-review="${index}"
@@ -860,7 +861,7 @@ function archiveHtml() {
         ${allDone ? `<button class="text-button case-overview-entry" type="button" id="case-overview-entry"
           data-action="case-overview-open">${t('compareCases')}</button>` : ''}
       </div>
-      ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded, archiveSearch, routeDrafts, archiveTraining)}
+      ${archiveIndexHtml(indexProgress, lang, nextStage, archiveFutureExpanded, archiveSearch, routeDrafts, trainingPath)}
     </div>
     ${practiceUnlocked ? readTimePracticeEntryHtml(practiceCompleted, lang) : ''}
     ${practiceUnlocked ? writeBitEntryHtml(writeBitProgress, lang, writeBitSave) : ''}
@@ -1327,8 +1328,6 @@ function applyPreferences() {
 }
 
 function rememberArchiveRoutes() {
-  const training = game.querySelector('#archive-training');
-  if (training) archiveTraining.open = training.open;
   const routes = game.querySelector('#archive-route-content[data-filtered="false"]');
   if (routes) {
     archiveFutureExpanded = new Set(Array.from(routes.querySelectorAll('details[open]'), ({ dataset }) => dataset.archiveFuture));
@@ -3441,16 +3440,16 @@ game.addEventListener('change', (event) => {
     status.textContent = folioComparison.left && folioComparison.right ? status.dataset.ready : status.dataset.pending;
     return;
   }
-  if (event.target.id === 'archive-training-path') {
+  if (event.target.name === 'archive-training-path') {
     const pathId = event.target.value;
     if (!trainingPathIds.includes(pathId)) return;
-    archiveTraining.pathId = pathId;
+    trainingPath = pathId;
     save(settings.trainingPath, pathId);
     game.querySelector('#archive-training-content').innerHTML = archiveTrainingContent(archiveRouteData.progress, lang, pathId);
     return;
   }
-  if (event.target.id === 'archive-search-filter' || event.target.id === 'archive-search-skill') {
-    archiveSearch[event.target.id === 'archive-search-skill' ? 'skill' : 'filter'] = event.target.value;
+  if (event.target.name === 'archive-search-filter' || event.target.name === 'archive-search-skill') {
+    archiveSearch[event.target.name === 'archive-search-skill' ? 'skill' : 'filter'] = event.target.value;
     refreshArchiveRoutes();
     return;
   }
@@ -3841,10 +3840,10 @@ document.addEventListener('click', async (event) => {
       break;
     }
     case 'archive-training-next': {
-      const target = archiveTrainingTarget(archiveRouteData.progress, archiveTraining.pathId);
+      const target = archiveTrainingTarget(archiveRouteData.progress, trainingPath);
       const entry = target && game.querySelector(target);
       if (!entry || entry.disabled) break;
-      save(settings.trainingPath, archiveTraining.pathId);
+      save(settings.trainingPath, trainingPath);
       returningFromTraining = true;
       entry.click();
       if (game.querySelector('.cover')) returningFromTraining = false;
@@ -3856,8 +3855,8 @@ document.addEventListener('click', async (event) => {
       archiveSearch.filter = 'all';
       const query = game.querySelector('#archive-search-query');
       query.value = '';
-      game.querySelector('#archive-search-skill').value = '';
-      game.querySelector('#archive-search-filter').value = 'all';
+      game.querySelector('input[name="archive-search-skill"][value=""]').checked = true;
+      game.querySelector('input[name="archive-search-filter"][value="all"]').checked = true;
       refreshArchiveRoutes();
       query.focus();
       break;
