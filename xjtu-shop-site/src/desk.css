@@ -173,23 +173,39 @@ body { background: var(--paper, var(--surface)); }
 }
 .desk-page button[aria-pressed="true"] { font-weight: 600; }
 .desk-page .desk-protocol-chip:is(:hover, [aria-pressed="true"]) { background: var(--desk-wash); }
-.desk-progress { display: block; width: 100%; height: 7px; accent-color: var(--desk-sea); }
+.desk-progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--outline);
+  accent-color: var(--primary);
+}
+.desk-progress::-webkit-progress-bar { background: var(--outline); }
+.desk-progress::-webkit-progress-value { background: var(--primary); border-radius: inherit; }
+.desk-progress::-moz-progress-bar { background: var(--primary); border-radius: inherit; }
 
-#batch { display: flex; flex-direction: column; gap: 16px; }
-.desk-batch-label { font-size: 1.1rem; color: var(--ink-strong); font-weight: 600; }
+#batch { display: flex; flex-direction: column; gap: 12px; }
+#batch:not(:has(.desk-count)) { align-self: start; }
+.desk-batch-label { overflow-wrap: anywhere; font-size: 1.1rem; color: var(--ink-strong); font-weight: 600; }
 .desk-count { color: var(--muted); font-size: 1.1rem; }
-.desk-count strong { color: var(--ink-strong); font-size: 2.8rem; line-height: 1.1; font-weight: 600; }
+.desk-count strong { color: var(--primary); font-variant-numeric: tabular-nums; font-size: 2.8rem; line-height: 1.1; font-weight: 600; }
 .desk-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 24px;
-  padding: 20px 0;
+  gap: 14px 28px;
+  margin: 0;
+  padding: 16px 0;
   border-block: 1px solid var(--outline);
 }
 
+.desk-metrics > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
 .desk-metrics dt { color: var(--muted); font-size: 0.94rem; }
-.desk-metrics dd { font-size: 1.4rem; font-weight: 600; }
-.desk-next { margin-top: auto; }
+.desk-metrics dd { margin: 0; font-variant-numeric: tabular-nums; font-size: 1.4rem; font-weight: 600; }
+.desk-next { padding-top: 12px; margin-top: auto; border-top: 1px solid var(--outline); }
 .desk-next strong { color: var(--ink-strong); }
 .desk-next p { margin-top: 6px; }
 

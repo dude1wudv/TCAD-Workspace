@@ -24,7 +24,7 @@ const copy = {
     title: 'DRAM 单粒子效应研究台',
     subtitle: '查看实验批次、失败和待验案例，核对归档波形，试用 R 模型预测。',
     batch: '当前批次', loading: '读取中…', refresh: '刷新', stale: '已过期', snapshot: '快照',
-    noBatch: '暂无批次数据', status: '仿真状态', next: '下一步',
+    noBatch: '暂无批次数据', collecting: '收集中', uncollected: '待收集', status: '仿真状态', next: '下一步',
     collected: '已收集', succeeded: '求解成功', failed: '失败', active: '运行中', pending: '待执行',
     blocked: '检查调度队列', uncertain: '核对原始运行记录', disabled: '预测未开放',
     retry: '刷新数据或查看仿真状态', reviewBatch: '核对失败日志和对应输入', checkBatch: '复核归档和读出结果',
@@ -103,6 +103,7 @@ const copy = {
   en: {
     title: 'DRAM SEE research desk',
     subtitle: 'Inspect batches, failed cases, pending reviews, archived waveforms and R predictions.',
+    collecting: 'Collecting', uncollected: 'Awaiting collection',
     batch: 'Current batch', loading: 'Loading…', refresh: 'Refresh', stale: 'Out of date', snapshot: 'Snapshot',
     noBatch: 'No batch data available', status: 'Simulation status', next: 'Next step',
     collected: 'Collected', succeeded: 'Succeeded', failed: 'Failed', active: 'Running', pending: 'Pending',
@@ -253,11 +254,32 @@ function snapshotTime(timestamp) {
   return Number.isFinite(time) ? new Date(time).toLocaleString(state.lang === 'zh' ? 'zh-CN' : 'en') : '—';
 }
 
+function readBatch({ simulation, generated_at: timestamp, health, stale }) {
+  // Diagnostic and scheduler snapshots report different counters for the same panel.
+  const diagnostic = simulation?.batch;
+  const batch = diagnostic ?? simulation?.active_batch;
+  if (!batch || (!batch.label && !batch.total)) return null;
+  const age = Date.now() - Date.parse(timestamp);
+  const limit = health?.freshness?.scheduler_threshold_seconds ?? 180;
+  const expired = !(age >= -60_000 && age <= limit * 1000);
+  return {
+    ...batch, timestamp,
+    stale: Boolean(stale || expired || batch.stale || (!diagnostic && simulation.observation_stale)),
+    succeeded: diagnostic ? batch.succeeded : batch.completed,
+    active: diagnostic ? batch.active : batch.running,
+  };
+}
+
 function renderBatch() {
   const c = copy[state.lang];
   const batch = state.batch;
+  const label = state.lang === 'en' ? batch?.label_en || batch?.label : batch?.label;
   const actions = { blocked: c.blocked, uncertain: c.uncertain, review: c.reviewBatch, collected: c.checkBatch };
   const next = !batch || batch.stale ? c.retry : actions[batch.state] || (batch.failed > 0 ? c.reviewBatch : c.watch);
+  const metrics = ['succeeded', 'failed', 'active', 'pending'];
+  for (const key of ['collecting', 'uncollected', 'unknown']) {
+    if (batch?.[key] > 0) metrics.push(key);
+  }
   const summary = batch?.[`summary_${state.lang}`];
   return `
     <div class="desk-heading">
@@ -265,14 +287,15 @@ function renderBatch() {
       <button type="button" class="desk-link" id="refreshDesk" ${state.statusLoading ? 'disabled' : ''}>${icon('refresh')} ${state.statusLoading ? c.loading : c.refresh}</button>
     </div>
     ${batch ? `
-      <div class="desk-batch-label">${escapeHtml(batch.label)} ${batch.stale ? `<strong class="warn">${c.stale}</strong>` : ''}</div>
+      <div class="desk-batch-label">${escapeHtml(label || c.batch)} ${batch.stale ? `<strong class="warn">${c.stale}</strong>` : ''}</div>
       <div class="desk-count"><strong>${escapeHtml(batch.collected ?? '—')}</strong> / ${escapeHtml(batch.total ?? '—')} ${c.collected}</div>
       ${batch.total > 0 && batch.collected != null ? `<progress class="desk-progress" aria-label="${c.collected}" max="${number(batch.total)}" value="${number(batch.collected)}"></progress>` : ''}
       <dl class="desk-metrics">
-        ${['succeeded', 'failed', 'active', 'pending'].map(key =>
+        ${metrics.map(key =>
           `<div><dt>${c[key]}</dt><dd class="${batch[key] > 0 ? ({ failed: 'bad', succeeded: 'good', pending: 'warn' }[key] || '') : ''}">${escapeHtml(batch[key] ?? '—')}</dd></div>`).join('')}
       </dl>
       ${['blocked', 'uncertain'].includes(batch.state) && summary ? `<p class="warn">${escapeHtml(summary)}</p>` : ''}
+      <p class="desk-meta">${c.batchNote}</p>
       <p class="desk-meta">${c.snapshot} ${snapshotTime(batch.timestamp)}</p>`
       : `<p class="desk-meta">${state.statusLoading ? c.loading : c.noBatch}</p>`}
     <div class="desk-next">
@@ -378,13 +401,14 @@ async function loadExperiments(withCases = true) {
   let batch = null;
   let research = null;
   for (const source of ['live.json', 'status.json']) {
-    if (batch && !withCases) break;
+    if (batch && !batch.stale && !withCases) break;
     try {
       const response = await fetch(`/${source}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      if (!batch && data.simulation?.batch) {
-        batch = { ...data.simulation.batch, timestamp: data.generated_at };
+      if (!batch || batch.stale) {
+        const snapshot = readBatch(data);
+        if (snapshot && (!batch || !snapshot.stale)) batch = snapshot;
       }
       const r = data.research || data.research_summary;
       if (withCases && r?.available) research = {
