@@ -9,10 +9,10 @@ export const portalContent = {
     },
     hero: {
       eyebrow: 'XJTU · DRAM SEE PORTAL',
-      headline: 'DRAM Single-Event Effects Research Portal',
+      headline: 'Single-event effects in DRAM',
       formalTitle: homeContent.en.hero.formalTitle,
       lead:
-        'Connecting four research layers—Geant4 nuclear transport, Sentaurus TCAD mixed-mode transient response with custom atomic PMI, the R→A→F physics-constrained predictor, and server-codex-v2 autonomous orchestration—across two dedicated public portals.'
+        'Follow a particle through silicon, compare readout signals and check the progress of ongoing simulations.'
     },
     portalsAriaLabel: 'Primary sub-site portals',
     portals: {
@@ -20,27 +20,27 @@ export const portalContent = {
         domain: 'tcad.xjtu.shop',
         tag: 'Research & Docs',
         icon: 'simulation',
-        title: 'Research Portal & Technical Documentation',
+        title: 'Experiments and methods',
         description:
           'Explore multi-generation v1–r0.6 simulation results, an interactive 1T1C DRAM SEE physics demonstrator, the 4-tier provenance ledger, and 6-chapter deep technical documentation.',
-        ctaLabel: 'Open tcad.xjtu.shop',
+        ctaLabel: 'Explore results',
         ctaHref: 'https://tcad.xjtu.shop/',
         quickLinksTitle: 'Quick Entry',
         quickLinks: [
           { label: 'Results', href: 'https://tcad.xjtu.shop/#results', icon: 'radiation' },
           { label: 'Agent Architecture', href: 'https://tcad.xjtu.shop/#architecture', icon: 'agent' },
           { label: 'Tech Docs', href: 'https://tcad.xjtu.shop/docs/', icon: 'docs' },
-          { label: 'Invited Research Desk', href: 'https://tcad.xjtu.shop/desk/', icon: 'agent' }
+          { label: 'Research desk', href: 'https://tcad.xjtu.shop/desk/', icon: 'agent' }
         ]
       },
       status: {
         domain: 'status.xjtu.shop',
         tag: 'Live Telemetry',
         icon: 'telemetry',
-        title: 'Live Simulation Status & Compute Board',
+        title: 'Simulation status',
         description:
           'Inspect read-only compute telemetry, the isolated VM scheduling matrix, active simulation tasks, and month-one r0.6 formal matrix progress.',
-        ctaLabel: 'Open status.xjtu.shop',
+        ctaLabel: 'View active runs',
         ctaHref: 'https://status.xjtu.shop/',
         quickLinksTitle: 'Quick Entry',
         quickLinks: [
@@ -108,10 +108,10 @@ export const portalContent = {
     },
     hero: {
       eyebrow: 'XJTU · DRAM SEE PORTAL',
-      headline: 'DRAM 单粒子效应研究总门户',
+      headline: 'DRAM 单粒子效应研究',
       formalTitle: homeContent.zh.hero.formalTitle,
       lead:
-        '统筹串联四层研究链路——Geant4 核非弹性输运、Sentaurus TCAD 混合模式瞬态求解与自研原子 PMI、R→A→F 物理约束预测网络以及 server-codex-v2 自主调度——分设研究文档与实时遥测两大公开子站。'
+        '从粒子穿过硅的那一刻开始，观察存储单元的电压如何变化。查看实验波形、仿真方法和正在运行的任务。'
     },
     portalsAriaLabel: '核心子站入口',
     portals: {
@@ -119,27 +119,27 @@ export const portalContent = {
         domain: 'tcad.xjtu.shop',
         tag: '研究成果与技术文档',
         icon: 'simulation',
-        title: '研究主页与全栈技术文档',
+        title: '实验与方法',
         description:
-          '浏览 v1–r0.6 多代次仿真成果、1T1C DRAM 单粒子物理机理交互示意、四级防伪证据账本以及六章深度技术文档。',
-        ctaLabel: '进入 tcad.xjtu.shop',
+          '切换粒子源条件，比较读出裕量。按案例查看归档波形和仿真步骤。',
+        ctaLabel: '查看研究结果',
         ctaHref: 'https://tcad.xjtu.shop/',
         quickLinksTitle: '快捷直达',
         quickLinks: [
           { label: '仿真成果', href: 'https://tcad.xjtu.shop/#results', icon: 'radiation' },
           { label: 'Agent 架构', href: 'https://tcad.xjtu.shop/#architecture', icon: 'agent' },
           { label: '技术文档', href: 'https://tcad.xjtu.shop/docs/', icon: 'docs' },
-          { label: '受邀研究台', href: 'https://tcad.xjtu.shop/desk/', icon: 'agent' }
+          { label: '研究台', href: 'https://tcad.xjtu.shop/desk/', icon: 'agent' }
         ]
       },
       status: {
         domain: 'status.xjtu.shop',
         tag: '实时遥测看板',
         icon: 'telemetry',
-        title: '实时仿真状态与算力看板',
+        title: '仿真运行状态',
         description:
-          '查看公网只读脱敏算力遥测、隔离虚拟机调度矩阵、当前运行任务以及首月 r0.6 正式研究矩阵推进进度。',
-        ctaLabel: '进入 status.xjtu.shop',
+          '查看当前批次的运行和收集进度，定位失败任务，核对算力与存储余量。',
+        ctaLabel: '查看运行任务',
         ctaHref: 'https://status.xjtu.shop/',
         quickLinksTitle: '快捷直达',
         quickLinks: [
@@ -161,7 +161,7 @@ export const portalContent = {
     },
     highlights: {
       eyebrow: 'VERIFIED RESEARCH HIGHLIGHTS',
-      title: '已审计核心指标',
+      title: '历次实验规模',
       items: [
         {
           target: 60000,
@@ -196,7 +196,7 @@ export const portalContent = {
       pipelineLabel: '四层研究链路',
       pipelineText: 'Geant4 10.7.3 → Sentaurus TCAD + 原子 PMI → R→A→F 网络 → server-codex-v2',
       boundaryNote:
-        '公开门户严格只读：不暴露内部 run_id、服务器文件系统路径或封存留出集明细，并严格区分工程归档与科学验收口径。'
+        '归档数量记录已收集的计算结果。科学验收进度由各项实验的验收记录单独统计。'
     }
   }
 };

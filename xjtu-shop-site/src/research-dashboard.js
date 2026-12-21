@@ -414,7 +414,7 @@ function renderActivity(activity, lang, sealed) {
   const hiddenTask = (item) => privateTask(item) || item.kind === 'unmatched';
   const name = (item) => privateTask(item) ? text(lang, 'sealedTask') : item.kind === 'unmatched'
     ? text(lang, 'unmatchedTask') : item.label || item.case_id || item.device || text(lang, 'unknown');
-  const live = (activity.live_items || []).slice(0, 8).map((item, index) => {
+  const live = (activity.mode === 'stale' ? [] : activity.live_items || []).slice(0, 8).map((item, index) => {
     const hidden = hiddenTask(item);
     const result = (!hidden && executionResult(item.execution_result)) || item.state;
     const key = hidden ? `anonymous-${index}` : item.id || index;

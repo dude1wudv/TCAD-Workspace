@@ -1,5 +1,7 @@
 import './shared/tokens.css';
 import './portal.css';
+import memoryPainting from './components/memory-in-time.webp';
+import { mountDevice } from './components/device-plate.js';
 
 import { applyDocumentLang, getLang, setLang } from './shared/i18n.js';
 import {
@@ -21,7 +23,7 @@ initFocusModality();
 const FRESH_MAX_MS = 180_000;
 
 const state = {
-  lang: getLang(),
+  lang: getLang('zh'),
   theme: getInitialTheme(),
   statusPayload: null,
   statusError: false,
@@ -59,6 +61,19 @@ function resolveLiveStatus() {
 }
 
 function applyLiveStatus() {
+  const strip = document.querySelector('#portal-batch');
+  const batch = state.statusPayload?.simulation?.batch;
+  if (strip && batch) {
+    const zh = state.lang === 'zh';
+    const old = batch.stale || state.statusError || resolveLiveStatus().toneClass === 'is-stale';
+    const summary = old ? (zh ? '上次记录 · 数据待更新' : 'Last record · awaiting update')
+      : (zh ? batch.summary_zh : batch.summary_en);
+    strip.hidden = false;
+    strip.querySelector('strong').textContent = batch.label;
+    strip.querySelector('span').textContent = summary;
+    strip.querySelector('progress').max = batch.total;
+    strip.querySelector('progress').value = batch.collected;
+  } else if (strip) strip.hidden = true;
   const slot = document.querySelector('#live-status-badge');
   if (!slot) return;
   const { toneClass, label, detail } = resolveLiveStatus();
@@ -73,24 +88,15 @@ function applyLiveStatus() {
 
 function renderPortalCard(card, variant, statusSlotMarkup = '') {
   const isResearch = variant === 'research';
-  const artSrc = isResearch ? '/art/hero-monograph.jpg' : '/art/card-autonomy.jpg';
   return `
     <article class="portal-card portal-card--${variant}">
-      <a class="portal-art-link" href="${card.ctaHref}">
-        <div class="portal-art">
-          <img src="${artSrc}" alt="${escapeHtml(card.title)}" width="1200" height="720" loading="eager" />
-        </div>
-      </a>
-
       <div class="portal-card-head">
         <span class="mono portal-domain">${escapeHtml(card.domain)}</span>
-        <span class="mono portal-tag">${escapeHtml(card.tag)}</span>
+        ${statusSlotMarkup}
       </div>
 
       <h2><a href="${card.ctaHref}">${escapeHtml(card.title)}</a></h2>
       <p class="portal-desc">${escapeHtml(card.description)}</p>
-      ${statusSlotMarkup}
-
       <div class="portal-card-actions">
         <a class="btn ${isResearch ? 'btn-primary' : 'btn-secondary'}" href="${card.ctaHref}">
           <span>${escapeHtml(card.ctaLabel)}</span>
@@ -139,18 +145,35 @@ function render() {
 
     <main class="portal-main">
       <section class="portal-hero shell">
+        <img class="time-landscape" src="${memoryPainting}" alt="" width="1536" height="1024" fetchpriority="high">
         <div class="portal-hero-left">
-          <h1 class="portal-hero-title">${escapeHtml(c.hero.headline)}</h1>
-          <p class="portal-formal-title">${escapeHtml(c.hero.formalTitle)}</p>
+          <h1 class="portal-hero-title">${state.lang === 'zh' ? 'DRAM 存储器<br><span>单粒子效应研究</span>' : escapeHtml(c.hero.headline)}</h1>
+          <p class="portal-formal-title">${escapeHtml(c.hero.lead)}</p>
+          <div class="portal-jump">
+            <a class="btn btn-primary" href="https://tcad.xjtu.shop/">${state.lang === 'zh' ? '浏览研究' : 'Explore research'} ${icon('arrow')}</a>
+            <a class="btn btn-secondary" href="https://tcad.xjtu.shop/desk/">${state.lang === 'zh' ? '查找实验' : 'Find experiments'}</a>
+          </div>
+          <a id="portal-batch" class="portal-batch" href="https://status.xjtu.shop/" hidden>
+            <strong></strong>${icon('arrow')}
+            <span></span>
+            <progress aria-label="${state.lang === 'zh' ? '已收集任务' : 'Collected tasks'}"></progress>
+          </a>
         </div>
-        <div class="portal-hero-right">
-          <p class="portal-hero-lead">${escapeHtml(c.hero.lead)}</p>
-        </div>
+
       </section>
 
       <section class="portal-cards-grid shell" aria-label="${escapeHtml(c.portalsAriaLabel)}">
         ${renderPortalCard(c.portals.research, 'research')}
         ${renderPortalCard(c.portals.status, 'status', statusBadgeSlot)}
+      </section>
+
+      <section class="portal-cell shell" aria-labelledby="cell-title">
+        <div>
+          <h2 id="cell-title">${state.lang === 'zh' ? '一位数据如何翻转？' : 'What flips a bit?'}</h2>
+          <p>${state.lang === 'zh' ? '切换结构、网格和入射视图，观察粒子穿过存储单元的路径。在「翻转档案」中，你可以用两次实验寻找翻转的原因。' : 'Switch between the cell, mesh and particle track. In Flip Archive, use two experiments to investigate a changed bit.'}</p>
+          <a class="btn btn-secondary" href="https://tcad.xjtu.shop/game/">${state.lang === 'zh' ? '进入翻转档案' : 'Play Flip Archive'} ${icon('arrow')}</a>
+        </div>
+        <figure class="device-plate" id="cell-diagram"></figure>
       </section>
 
       <section class="portal-highlights shell" aria-label="${escapeHtml(c.highlights.title)}">
@@ -189,6 +212,7 @@ function render() {
     ${renderFooter({ lang: state.lang, activePage: 'portal' })}
   `;
 
+  mountDevice(document.querySelector('#cell-diagram'), state.lang);
   bindTopbar({
     onToggleLang: () => {
       state.lang = setLang(state.lang === 'zh' ? 'en' : 'zh');
@@ -226,3 +250,9 @@ async function loadLiveStatus() {
 
 render();
 loadLiveStatus();
+setInterval(() => {
+  if (!document.hidden && !state.statusLoading) loadLiveStatus();
+}, 60000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !state.statusLoading) loadLiveStatus();
+});

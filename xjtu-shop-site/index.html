@@ -1,30 +1,39 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#faf9f5" />
-    <meta name="description" content="Public research homepage for AI-assisted DRAM single-event-effects assessment: Geant4/TCAD multi-generation simulation results, server Agent autonomy, and traceable scientific evidence." />
+    <meta name="theme-color" content="#1a1a3e" />
+    <meta name="description" content="查看 DRAM 粒子入射演示、读出裕量对照、仿真批次和科学验收记录。" />
     <link rel="canonical" href="https://tcad.xjtu.shop/" />
-    <title>DRAM Single-Event Effects Research · tcad.xjtu.shop</title>
+    <title>DRAM 单粒子效应评估研究 · tcad.xjtu.shop</title>
     <script>
       (function () {
         try {
           var saved = localStorage.getItem('xjtu-theme') || localStorage.getItem('xjtu-status-theme');
-          var dark = saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var dark = saved !== 'light';
           var theme = dark ? 'dark' : 'light';
           document.documentElement.dataset.theme = theme;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', dark ? '#141413' : '#faf9f5');
+          if (meta) meta.setAttribute('content', dark ? '#1a1a3e' : '#f0ece4');
           var m = document.cookie.match(/(?:^|; )xjtu-lang=(en|zh)(?:;|$)/);
           var lang = m ? m[1] : localStorage.getItem('xjtu-lang');
-          if (lang === 'zh') document.documentElement.lang = 'zh-CN';
-        } catch (e) {}
+          if (lang === 'en') document.documentElement.lang = 'en';
+        } catch (error) { console.warn('Site preferences unavailable', error); }
       })();
     </script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <h1>DRAM 单粒子效应评估研究</h1>
+      <p>查看 DRAM 粒子入射演示、读出裕量对照、仿真批次和科学验收记录。</p>
+      <nav aria-label="研究导航">
+        <a href="/workflow/">查看研究流程</a>
+        <a href="/docs/">技术文档</a>
+        <a href="https://status.xjtu.shop">状态页</a>
+      </nav>
+      <noscript>启用 JavaScript 后可查看交互内容。</noscript>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

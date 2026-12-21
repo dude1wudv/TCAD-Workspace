@@ -183,10 +183,10 @@ html[lang="zh-CN"] .hero-display-title {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 520ms var(--ease-editorial);
+  transition: transform 800ms var(--ease-editorial);
 }
 .story-card-link:hover .story-art img {
-  transform: scale(1.03);
+  transform: skewX(-1.5deg) rotate(-1deg);
 }
 
 .story-meta {
@@ -198,7 +198,7 @@ html[lang="zh-CN"] .hero-display-title {
   font-size: 1.32rem;
   line-height: 1.28;
   color: var(--ink-strong);
-  transition: color 160ms ease;
+  transition: color 800ms ease-in-out;
 }
 .story-card-link:hover h3 { color: var(--primary); }
 
@@ -220,10 +220,10 @@ html[lang="zh-CN"] .hero-display-title {
 .story-cta svg.ui-icon {
   width: 14px;
   height: 14px;
-  transition: transform 160ms var(--ease-editorial);
+  transition: transform 800ms var(--ease-editorial);
 }
 .story-card-link:hover .story-cta { color: var(--primary); }
-.story-card-link:hover .story-cta svg.ui-icon { transform: translateX(3px); }
+.story-card-link:hover .story-cta svg.ui-icon { transform: rotate(-9deg); }
 
 /* Band 3: Monograph Interactive Figures (Warm Stone Rhythm Band) */
 .figures-band {
@@ -449,7 +449,7 @@ html[lang="zh-CN"] .hero-display-title {
   background: var(--surface);
   text-align: left;
   cursor: pointer;
-  transition: border-color 150ms ease;
+  transition: border-color 800ms ease-in-out;
 }
 .sim-pipe-btn span { font-size: 10px; color: var(--subtle); }
 .sim-pipe-btn strong { font-size: 12px; font-weight: 600; color: var(--ink); }
@@ -511,7 +511,7 @@ html[lang="zh-CN"] .hero-display-title {
 .zone-caption { font-family: var(--mono-font); font-size: 9.5px; letter-spacing: 0.08em; fill: var(--subtle); }
 .topo-edge { fill: none; stroke: var(--outline-strong); stroke-width: 1.3; }
 .topo-edge.dashed { stroke-dasharray: 4 4; }
-.topo-edge-flow { fill: none; stroke: var(--primary); stroke-width: 2.2; stroke-dasharray: 6 6; opacity: 0; transition: opacity 200ms ease; }
+.topo-edge-flow { fill: none; stroke: var(--primary); stroke-width: 2.2; stroke-dasharray: 6 6; opacity: 0; transition: opacity 800ms ease-in-out; }
 .topo-edge-flow.is-flow-active { opacity: 1; animation: flowDash 1.1s linear infinite; }
 .topo-node { cursor: pointer; }
 .topo-node:hover .topo-card-rect { stroke: var(--ink-strong); }
@@ -617,7 +617,7 @@ html[lang="zh-CN"] .hero-display-title {
   font-size: 14px;
   font-weight: 450;
   cursor: pointer;
-  transition: color 150ms ease, border-color 150ms ease;
+  transition: color 800ms ease-in-out, border-color 800ms ease-in-out;
 }
 .ledger-filter-btn:hover { color: var(--ink-strong); }
 .ledger-filter-btn.is-active {
@@ -644,7 +644,7 @@ html[lang="zh-CN"] .hero-display-title {
   background: transparent;
   text-align: left;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition: background-color 800ms ease-in-out;
 }
 .ledger-trigger:hover { background: color-mix(in srgb, var(--surface-container) 65%, transparent); }
 
@@ -790,7 +790,7 @@ html[lang="zh-CN"] .hero-display-title {
 .preview-state.operational { color: var(--good); }
 .preview-state.degraded, .preview-state.maintenance, .preview-state.stale { color: var(--warn); }
 .preview-state.offline { color: var(--bad); }
-.preview-chevron { color: var(--subtle); transition: transform 180ms ease; }
+.preview-chevron { color: var(--subtle); transition: transform 800ms ease-in-out; }
 .preview-service.is-expanded .preview-chevron { transform: rotate(180deg); }
 
 .preview-service-note {

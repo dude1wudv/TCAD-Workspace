@@ -30,6 +30,7 @@ export function isKeyboardModality() {
 }
 
 export function initFocusModality() {
+  document.documentElement.classList.add('js');
   if (focusModalityInitialized) return;
   focusModalityInitialized = true;
   const root = document.documentElement;
@@ -61,7 +62,7 @@ export function initFocusModality() {
   window.addEventListener('blur', blurActiveIfNonEditable);
 }
 
-export function animateCountUp(el, target, { suffix = '', duration = 680 } = {}) {
+export function animateCountUp(el, target, { suffix = '', duration = 800 } = {}) {
   if (!el) return;
   const end = Number(target);
   if (!Number.isFinite(end)) return;
@@ -73,7 +74,7 @@ export function animateCountUp(el, target, { suffix = '', duration = 680 } = {})
   const t0 = performance.now();
   const step = now => {
     const p = Math.min(1, (now - t0) / duration);
-    const eased = 1 - Math.pow(1 - p, 3);
+    const eased = (1 - Math.cos(Math.PI * p)) / 2;
     el.textContent = `${Math.round(start + (end - start) * eased)}${suffix}`;
     if (p < 1) requestAnimationFrame(step);
   };
@@ -96,18 +97,18 @@ export function getInitialLang(defaultLang = 'en') {
 export function getInitialTheme() {
   const docTheme = document.documentElement.dataset.theme;
   if (docTheme === 'dark' || docTheme === 'light') return docTheme;
-  const saved = localStorage.getItem('xjtu-theme') || localStorage.getItem('xjtu-status-theme');
-  if (saved === 'dark' || saved === 'light') return saved;
-  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'dark';
 }
 
 export function applyTheme(theme) {
   const normalized = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = normalized;
-  localStorage.setItem('xjtu-theme', normalized);
-  localStorage.setItem('xjtu-status-theme', normalized);
+  try {
+    localStorage.setItem('xjtu-theme', normalized);
+    localStorage.setItem('xjtu-status-theme', normalized);
+  } catch { /* Keep the current page usable when storage is disabled. */ }
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', normalized === 'dark' ? '#141413' : '#faf9f5');
+  if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--surface').trim());
   return normalized;
 }
 
@@ -117,6 +118,7 @@ const navCopy = {
     portal: '主门户',
     research: '研究',
     desk: '研究台',
+    game: '翻转档案',
     results: '实证图谱',
     evidence: '科学账本',
     workflow: '研究流程',
@@ -143,6 +145,7 @@ const navCopy = {
     portal: 'Portal',
     research: 'Research',
     desk: 'Research desk',
+    game: 'Flip Archive',
     results: 'Figures',
     evidence: 'Ledger',
     workflow: 'Workflow',
@@ -171,7 +174,7 @@ export function renderTopbar({ activePage, activeSection = 'overview', lang, the
   const isPortal = activePage === 'portal';
   const isDocs = activePage === 'docs';
   const containerClass = isDocs ? 'docs-shell' : 'shell';
-  const brandName = isPortal ? 'xjtu.shop' : 'tcad.xjtu.shop';
+  const brandName = isPortal ? 'xjtu.shop' : 'DRAM SEE';
 
   const links = isPortal
     ? [
@@ -179,6 +182,7 @@ export function renderTopbar({ activePage, activeSection = 'overview', lang, the
         { key: 'desk', href: 'https://tcad.xjtu.shop/desk/', label: c.desk, active: false, external: false },
         { key: 'workflow', href: 'https://tcad.xjtu.shop/workflow/', label: c.workflow, active: false, external: false },
         { key: 'docs', href: 'https://tcad.xjtu.shop/docs/', label: c.docs, active: false, external: false },
+        { key: 'game', href: 'https://tcad.xjtu.shop/game/', label: c.game, active: false, external: false },
         { key: 'status', href: 'https://status.xjtu.shop/', label: c.status, active: false, external: false }
       ]
     : [
@@ -186,6 +190,7 @@ export function renderTopbar({ activePage, activeSection = 'overview', lang, the
         { key: 'desk', href: '/desk/', label: c.desk, active: activePage === 'desk', external: false },
         { key: 'workflow', href: '/workflow/', label: c.workflow, active: activePage === 'workflow', external: false },
         { key: 'docs', href: '/docs/', label: c.docs, active: activePage === 'docs', external: false },
+        { key: 'game', href: 'https://tcad.xjtu.shop/game/', label: c.game, active: false, external: false },
         { key: 'status', href: 'https://status.xjtu.shop/', label: c.status, active: false, external: true }
       ];
 
@@ -194,14 +199,19 @@ export function renderTopbar({ activePage, activeSection = 'overview', lang, the
 
   return `
     <header class="topbar">
-      <div class="${containerClass} topbar-inner">
+      <div class="${containerClass} topbar-inner liquid-control">
         <a class="brand" href="/">
+          <svg class="lab-mark" viewBox="0 0 34 34" aria-hidden="true">
+            <path d="M1 21 17 29 33 21v4L17 33 1 25z" fill="currentColor"/>
+            <path d="M1 14 17 22 33 14v4L17 26 1 18z" fill="currentColor" opacity=".62"/>
+            <path d="M1 10 17 2 33 10 17 18z" fill="currentColor"/>
+            <path d="M11 10h4l2-3 2 6 2-3h3" stroke="var(--on-primary)" stroke-width="1.35" fill="none" stroke-linejoin="round"/>
+          </svg>
           <span class="brand-name">${brandName}</span>
-          <span class="brand-sub">${escapeHtml(c.brandSub)}</span>
         </a>
         <nav class="desktop-nav" aria-label="${escapeHtml(c.menuTitle)}">
           ${links.map(link => `
-            <a href="${link.href}" data-nav-key="${link.key}" class="${link.active ? 'is-active' : ''}" ${link.external ? 'target="_blank" rel="noopener"' : ''}>
+            <a href="${link.href}" data-nav-key="${link.key}" class="${link.active ? 'is-active' : ''}" ${link.active ? 'aria-current="page"' : ''} ${link.external ? 'target="_blank" rel="noopener"' : ''}>
               ${escapeHtml(link.label)}
               ${link.external ? icon('external') : ''}
             </a>
@@ -214,7 +224,7 @@ export function renderTopbar({ activePage, activeSection = 'overview', lang, the
           <button type="button" class="icon-btn" id="languageButton" aria-label="${escapeHtml(c.langSwitch)}" title="${escapeHtml(c.langSwitch)}">
             <span class="language-icon">${escapeHtml(c.langBadge)}</span>
           </button>
-          <button type="button" class="icon-btn menu-trigger" id="mobileMenuButton" aria-label="${escapeHtml(c.menuOpen)}" title="${escapeHtml(c.menuOpen)}">
+          <button type="button" class="icon-btn menu-trigger" id="mobileMenuButton" aria-haspopup="dialog" aria-controls="mobileNavDialog" aria-label="${escapeHtml(c.menuOpen)}" title="${escapeHtml(c.menuOpen)}">
             ${icon('menu')}
           </button>
         </div>
@@ -231,7 +241,7 @@ export function renderTopbar({ activePage, activeSection = 'overview', lang, the
       <div class="ed-dialog-body">
         <nav class="mobile-nav-list" aria-label="${escapeHtml(c.menuTitle)}">
           ${links.map(link => `
-            <a class="mobile-nav-item ${link.active ? 'is-active' : ''}" href="${link.href}" ${link.external ? 'target="_blank" rel="noopener"' : ''} data-mobile-nav-link data-nav-key="${link.key}">
+            <a class="mobile-nav-item ${link.active ? 'is-active' : ''}" href="${link.href}" ${link.active ? 'aria-current="page"' : ''} ${link.external ? 'target="_blank" rel="noopener"' : ''} data-mobile-nav-link data-nav-key="${link.key}">
               <span>${escapeHtml(link.label)}</span>
               ${link.external ? icon('external') : ''}
             </a>
@@ -243,8 +253,11 @@ export function renderTopbar({ activePage, activeSection = 'overview', lang, the
 }
 
 export function setTopbarActive(key) {
-  document.querySelectorAll('.desktop-nav a[data-nav-key]').forEach(el => {
-    el.classList.toggle('is-active', el.dataset.navKey === key);
+  document.querySelectorAll('.desktop-nav a[data-nav-key], [data-mobile-nav-link]').forEach(el => {
+    const active = el.dataset.navKey === key;
+    el.classList.toggle('is-active', active);
+    if (active) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
   });
 }
 
@@ -264,10 +277,7 @@ export function bindTopbar({ onToggleLang, onToggleTheme, onSectionClick }) {
     }
   };
   const closeDialog = () => {
-    if (!dialog) return;
-    if (dialog.open || typeof dialog.close === 'function') {
-      try { dialog.close(); } catch { /* ignore */ }
-    }
+    if (dialog?.open) dialog.close();
   };
 
   themeBtn?.addEventListener('click', () => {
@@ -306,17 +316,19 @@ export function bindTopbar({ onToggleLang, onToggleTheme, onSectionClick }) {
   }
 }
 
+let progressListener;
 export function bindReadingProgress() {
+  progressListener?.abort();
+  progressListener = new AbortController();
   const bar = document.querySelector('#readingProgress');
   if (!bar) return;
   const update = () => {
     const doc = document.documentElement;
     const max = Math.max(1, doc.scrollHeight - window.innerHeight);
     const ratio = Math.min(1, Math.max(0, window.scrollY / max));
-    bar.classList.toggle('is-visible', window.scrollY > 24);
     bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
   };
-  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('scroll', update, { passive: true, signal: progressListener.signal });
   update();
 }
 
@@ -333,6 +345,7 @@ export function renderFooter({ lang, activePage }) {
       <a href="https://tcad.xjtu.shop/desk/">${escapeHtml(c.desk)}</a>
       <a href="https://tcad.xjtu.shop/workflow/">${escapeHtml(c.workflow)}</a>
       <a href="https://tcad.xjtu.shop/docs/">${escapeHtml(c.docs)}</a>
+      <a href="https://tcad.xjtu.shop/game/">${escapeHtml(c.game)}</a>
       <a href="https://status.xjtu.shop/">${escapeHtml(c.status)}</a>
     `
     : `
@@ -342,6 +355,7 @@ export function renderFooter({ lang, activePage }) {
       <a href="/desk/">${escapeHtml(c.desk)}</a>
       <a href="/workflow/">${escapeHtml(c.workflow)}</a>
       <a href="/docs/">${escapeHtml(c.docs)}</a>
+      <a href="https://tcad.xjtu.shop/game/">${escapeHtml(c.game)}</a>
       <a href="https://status.xjtu.shop/" target="_blank" rel="noopener">${escapeHtml(c.status)} ${icon('external')}</a>
     `;
   return `

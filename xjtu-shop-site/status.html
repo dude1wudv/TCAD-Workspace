@@ -1,16 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#faf9f5" />
-    <meta name="description" content="DRAM 单粒子效应研究的公开仿真遥测、服务健康与科研计划进度。" />
+    <meta name="theme-color" content="#1a1a3e" />
+    <meta name="description" content="查看 DRAM 单粒子效应仿真是否在运行、批次收集进度、调度采样时间和近期执行记录。" />
     <title>仿真状态看板 · xjtu.shop</title>
     <script>
-      const systemTheme = matchMedia('(prefers-color-scheme: dark)');
       const applyStatusTheme = (theme) => {
         document.documentElement.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#141413' : '#faf9f5';
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#1a1a3e' : '#f0ece4';
         try {
           localStorage.setItem('xjtu-theme', theme);
           localStorage.setItem('xjtu-status-theme', theme);
@@ -18,7 +17,7 @@
       };
       let statusTheme;
       try { statusTheme = localStorage.getItem('xjtu-status-theme') || localStorage.getItem('xjtu-theme'); } catch {}
-      applyStatusTheme(['light', 'dark'].includes(statusTheme) ? statusTheme : systemTheme.matches ? 'dark' : 'light');
+      applyStatusTheme(['light', 'dark'].includes(statusTheme) ? statusTheme : 'dark');
       try {
         const m = document.cookie.match(/(?:^|; )xjtu-lang=(en|zh)(?:;|$)/);
         const lang = m ? m[1] : localStorage.getItem('xjtu-lang');
@@ -26,12 +25,12 @@
       } catch {}
     </script>
     <style>
-      :root { color-scheme: light; background: #faf9f5; }
-      :root[data-theme="dark"] { color-scheme: dark; background: #141413; }
+      :root { color-scheme: light; background: #f0ece4; }
+      :root[data-theme="dark"] { color-scheme: dark; background: #1a1a3e; }
     </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><noscript>请启用 JavaScript 查看仿真状态，或打开<a href="./status.json">公开状态数据</a>。</noscript></div>
     <script type="module" src="/src/status.js"></script>
   </body>
 </html>

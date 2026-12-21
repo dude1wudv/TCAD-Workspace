@@ -1,5 +1,8 @@
 import './shared/tokens.css';
 import './styles.css';
+import './research-pages.css';
+import { mountDevice } from './components/device-plate.js';
+import { mountReadout } from './components/readout.js';
 
 import {
   applyTheme,
@@ -15,7 +18,7 @@ import {
 } from './shared/site-shell.js';
 import { icon } from './shared/icons.js';
 import { setLang, applyDocumentLang } from './shared/i18n.js';
-import { homeContent } from './data/home-content.js';
+import { homeContent as sourceContent } from './data/home-content.js';
 import { createDramSimulator } from './components/dram-simulator.js';
 import { mountAgentArchitecture } from './components/agent-architecture.js';
 import { renderResearchCharts } from './components/research-charts.js';
@@ -24,8 +27,8 @@ initFocusModality();
 
 const PAGE_META = {
   zh: {
-    title: 'DRAM 单粒子效应评估研究 · tcad.xjtu.shop',
-    description: 'AI辅助下的DRAM存储器单粒子效应评估研究公开主页：涵盖 Geant4 输运、Sentaurus TCAD 仿真成果、服务器自治控制与可追溯科学账本。'
+    title: 'AI辅助下的DRAM存储器单粒子效应评估研究 · tcad.xjtu.shop',
+    description: 'AI辅助下的DRAM存储器单粒子效应评估研究。查看粒子入射演示、读出裕量对照、仿真批次与验收记录。'
   },
   en: {
     title: 'DRAM Single-Event Effects Research · tcad.xjtu.shop',
@@ -35,237 +38,178 @@ const PAGE_META = {
 
 const editorialCopy = {
   zh: {
-    primaryCta: '打开研究台',
-    secondaryCta: '研究流程与自动化',
-    artworkAlt: '14 nm DRAM 深沟槽晶格与质子散射编辑示意图',
-    artworkCaption: '图 00 · 14 nm 鞍型鳍 1T1C 存储单元、Geant4 核非弹性输运与 Sentaurus TCAD 多物理场耦合评估示意',
-    featuredTitle: '核心研究方向',
-    featuredLink: '查看完整研究流程',
+    lead: '质子穿过 DRAM 时，会让读出的信号改变多少？从硅中的能量沉积出发，比较受照单元与零源对照的读出裕量。',
+    primaryCta: '试一试粒子入射',
+    secondaryCta: '查看仿真数据',
+    desk: '研究台',
+    artworkAlt: '质子在 DRAM 存储单元阵列中的散射示意',
+    artworkCaption: '1T1C 存储单元与粒子散射示意图，比例经过简化。',
+    plan: '仿真计划与验收', updated: '状态发布时间', unavailable: '暂无公开数据',
+    failed: '刷新失败', snapshot: '历史快照', eligibility: '统计资格', disconnected: '快照未接入',
+    featuredTitle: '从粒子入射到读出判定',
+    featuredLink: '跟读 D0/G0 对照实验',
     featured: [
       {
-        img: '/art/card-transport.jpg',
-        meta: '输运物理 · Geant4 10.7.3',
-        title: '100 MeV 质子核非弹性输运与次级轻核分支',
-        summary: 'v4 完成 60,000+ 初级事件与母步—子轨迹血缘追踪，在 100 MeV 质子入射下捕获 36.76 MeV 局部高沉积峰，并完整保留零沉积样本。',
-        cta: '阅读 Geant4 章节',
-        href: '/docs/#geant4'
+        img: '/art/card-transport.jpg', meta: 'Geant4',
+        title: '质子在硅中留下多少能量？',
+        summary: 'v4 的 212 个质子事件中记录了 9 个核反应实例。另一次 r0.4 输运保留了 60,000 个初级事件，其中 54,037 个沉积为零。',
+        cta: '了解零沉积样本', href: '/docs/#art-zero-deposition'
       },
       {
-        img: '/art/card-tcad.jpg',
-        meta: '器件物理 · Sentaurus TCAD',
-        title: '1T1C 读出偏置机理与匹配中性参考抵消',
-        summary: '定位字线栅极耦合净注入为 +12.5 mV 读出偏置主因，通过同条件匹配中性参考单元消除约 98% 共模偏移，并将 v3 代理 MAE 压至 0.527 mV。',
-        cta: '阅读 TCAD 章节',
-        href: '/docs/#tcad-pmi'
+        img: '/art/card-tcad.jpg', meta: 'Sentaurus TCAD',
+        title: '读出电压为什么会偏移？',
+        summary: 'D1 对照实验中，字线耦合引入约 +12.5 mV 的偏移。换用同条件参考单元后，共模偏移减小约 98%。',
+        cta: '查看 D1 对照方法', href: '/docs/#art-d1-coupling'
       },
       {
-        img: '/art/card-autonomy.jpg',
-        meta: '自治调度 · server-codex-v2',
-        title: '防伪进程身份链与 396 槽位正式矩阵治理',
-        summary: '以输入 SHA256 冻结、内核 PID+boot_id 追踪、13 槽回环求解池与四级验收账本支撑 r0.6 正式推进，58 条留出算例全程封存。',
-        cta: '查看自动化流程图',
-        href: '/workflow/#automation-flow'
+        img: '/art/card-autonomy.jpg', meta: '仿真记录',
+        title: '如何核对一次求解？',
+        summary: '从输入文件和任务身份查到归档回执，再核对读出波形、验收记录与统计资格。',
+        cta: '查看逐例验收', href: '/workflow/#wf-step-06'
       }
     ],
-    figuresTitle: '实证图谱与系统拓扑',
-    figuresLead: '按研究模块切换查看实时矩阵进度、代理模型误差对比、1T1C 瞬态物理截面与服务器自治拓扑。',
+    figuresTitle: '仿真数据与交互演示',
     figureTabs: [
-      { id: 'matrix', num: '01', label: 'r0.6 实时矩阵与口径' },
-      { id: 'surrogate', num: '02', label: '代理精度与 D1 抵消' },
-      { id: 'physics', num: '03', label: '1T1C 瞬态截面演示' },
-      { id: 'topology', num: '04', label: '服务器自治拓扑' }
+      { id: 'matrix', num: '01', label: '计划与验收', link: '核对状态来源' },
+      { id: 'surrogate', num: '02', label: '代理误差与 D1 对照', link: '阅读预测方法' },
+      { id: 'physics', num: '03', label: '1T1C 入射演示', link: '对照实际读数' },
+      { id: 'topology', num: '04', label: '调度示意', link: '查看自动化流程' }
     ],
-    ledgerTitle: '阶段里程碑与科学边界',
+    topologyNote: '图中资源配置取自历史调度示例。运行观测见状态页。',
+    ledgerTitle: '历次仿真与证据范围',
     ledgerFilters: [
-      { id: 'all', label: '全部条目' },
-      { id: 'milestone', label: '仿真代次' },
-      { id: 'governance', label: '治理与边界' }
+      { id: 'all', label: '全部' }, { id: 'milestone', label: '仿真记录' }, { id: 'governance', label: '验收规则' }
     ],
+    design: {
+      tab: 'r0.4 / r0.6', status: '实验设计与基准记录',
+      summary: 'r0.4 记录了 60,000 个初级质子。r0.6 计划包含 396 个正式槽位，其中 58 个用于留出评估。',
+      highlights: ['P0 诊断独立记录。验收数量和统计资格分别核对。']
+    },
     governanceRows: [
       {
-        id: 'gov-ledger',
-        kind: 'governance',
-        tag: '账本 · 四级隔离',
-        title: '工程归档、求解退出、科学验收与统计资格四级解耦',
-        summary: 'COLLECTED ≠ solved ≠ accepted ≠ statistics_eligible；P0 诊断与 396 正式分母严格分离。',
-        metric: '4 级独立口径',
-        points: [
-          '工程归档与求解退出仅代表计算流程结束，不作为科学验收结论。',
-          'r0.6 正式槽位计数随 /live.json 实时投影，统计资格快照独立评估。',
-          '历史失败记录（v2 语法错误、v4 TDR 覆盖、r0.6 早期拒步）永久保留在原账本。'
-        ],
-        scope: '公开页面仅展示脱敏摘要，原始 run_id 与本地路径保持离线。'
+        id: 'gov-ledger', tag: '验收', title: '从归档到统计资格',
+        summary: '归档、求解完成、科学验收与统计资格分别记录。', metric: '四项记录',
+        points: ['归档记录文件是否收齐，求解记录退出状态。', '科学验收核对波形和物理判据，统计资格还要核对抽样与权重。'],
+        scope: 'P0 诊断单独计数。'
       },
       {
-        id: 'gov-provenance',
-        kind: 'governance',
-        tag: '防伪 · 进程链',
-        title: '输入 SHA256SUMS 冻结与内核级 PID+boot_id 身份链',
-        summary: '每次提交冻结输入契约并绑定进程启动时刻与系统引导 ID，断线重启后按原任务身份找回。',
-        metric: 'SHA256 + 4 元组',
-        points: [
-          'intent_reconciliation 仅凭完整回执闭合未启动意图，绝不盲目重投在途求解。',
-          '唯一串行收集锁与 fail-closed r06_gate 防止并行覆盖和未核验入库。',
-          'watchdog 仅作阻塞告警，绝不强杀活跃求解进程。'
-        ],
-        scope: '原厂虚拟机许可校验异常已独立记录，持续跟踪完整校验闭环。'
+        id: 'gov-provenance', tag: '任务追溯', title: '断线后找回原任务',
+        summary: '用冻结的输入、进程标识和启动时间确认任务身份。', metric: '输入与回执',
+        points: ['先核对进程和回执，再决定是否收集。', '保留拒步、异常退出与收集失败的原始记录。'],
+        scope: '公开页面只展示脱敏摘要。'
       },
       {
-        id: 'gov-holdout',
-        kind: 'governance',
-        tag: '划分 · 留出封存',
-        title: '连通分量无泄漏分组与 58 条 HR/HP 留出封存',
-        summary: '按器件、复用初级粒子与对照来源构建连通分量图划分 3 折 CV，杜绝跨折信息泄漏。',
-        metric: 'HR 28 + HP 30 封存',
-        points: [
-          '所有 58 条 HR/HP 留出案例在脱敏投影层直接剥离，公开接口零暴露。',
-          'R → A → F 物理约束预测网络已通过 172 项离线测试，正式训练等待 r0.6 合格标签就位。',
-          '完整保留零沉积事件，采用 Horvitz-Thompson 权重保证翻转截面无偏。'
-        ],
-        scope: '正式训练与消融完成前不发布宏观截面预测结论。'
+        id: 'gov-holdout', tag: '模型评估', title: '训练与留出样本如何分组',
+        summary: '共享器件、初级事件或对照来源的样本放在同一组，减少信息泄漏。', metric: 'r0.6 留出 58 项',
+        points: ['r0.6 设计中 HR 占 28 项、HP 占 30 项。', '开发集用于调试，留出集用于模型冻结后的独立检验。'],
+        scope: '模型误差需同时说明数据划分和适用工况。'
       },
       {
-        id: 'gov-gaps',
-        kind: 'governance',
-        tag: '边界 · 待补门槛',
-        title: '正向翻转监督、独立验证与 DDR5 实验数据缺口',
-        summary: '如实记录当前待闭合门槛与外部实验交接状态，所有已发布指标均附样本量与物理适用范围。',
-        metric: 'G01–G06 推进中',
-        points: [
-          '受邀研究台预测接口当前明确返回 503 model_pending 占位，待正式模型权重落地。',
-          '课题组 DDR5 原始辐照实验数据交接（G01–G06）与外部独立验证仍在推进。',
-          '服务器与虚拟机磁盘及内存层余量始终分项汇报，互不相加。'
-        ],
-        scope: '不把单次短测试或阶段调试外推为完整科学验收。'
+        id: 'gov-gaps', tag: '适用范围', title: '从单次读出到翻转截面',
+        summary: '单次读出描述特定工况。估计截面还需抽样概率、发射面积和合格响应。', metric: '外部验证',
+        points: ['统计分母保留零沉积事件。', '倍率扫描用于定位阈值，单列于自然抽样之外。'],
+        scope: '与 DDR5 辐照实验比较时，还需核对器件、粒子能量和读出条件。'
       }
     ],
-    telemetryTitle: '只读遥测与公开入口',
-    telemetryLead: '服务器状态检查器按双频周期将脱敏 JSON 投影到公开静态边缘，任何访客均可核对服务与仿真池健康状态。',
-    openStatus: '打开完整状态看板',
-    openDocs: '阅读遥测文档'
+    telemetryTitle: '服务与仿真状态',
+    telemetryLead: '展开服务查看检查时间。状态页提供仿真观测与资源记录。',
+    openStatus: '打开状态页', openDocs: '查看数据来源'
   },
   en: {
-    primaryCta: 'Open research desk',
-    secondaryCta: 'Workflow & automation',
-    artworkAlt: 'Minimalist architectural illustration of a 14 nm DRAM trench lattice and particle scattering trajectory',
-    artworkCaption: 'Fig. 00 · Coupled assessment chain across 14 nm saddle-fin 1T1C silicon geometry, Geant4 inelastic transport, and Sentaurus TCAD.',
-    featuredTitle: 'Featured Research',
-    featuredLink: 'Explore end-to-end workflow',
+    lead: 'How much does a proton change a DRAM readout? Follow energy deposited in silicon and compare the read margin with a matched zero-source control.',
+    primaryCta: 'Try a particle strike', secondaryCta: 'Simulation data', desk: 'Research desk',
+    artworkAlt: 'Proton scattering across an array of DRAM cells',
+    artworkCaption: 'Schematic of particle scattering in a 1T1C array. Geometry is simplified.',
+    plan: 'Plan and acceptance', updated: 'Status published', unavailable: 'No public data',
+    failed: 'Refresh failed', snapshot: 'Historical snapshot', eligibility: 'Statistics eligibility', disconnected: 'Snapshot unavailable',
+    featuredTitle: 'From particle strike to readout',
+    featuredLink: 'Follow the D0/G0 comparison',
     featured: [
       {
-        img: '/art/card-transport.jpg',
-        meta: 'Transport · Geant4 10.7.3',
-        title: '100 MeV Proton Inelastic Transport & Secondary Ion Branching',
-        summary: 'v4 logged 60,000+ primary events with step-to-track lineage, capturing 36.76 MeV local energy peaks while preserving zero-deposition denominators.',
-        cta: 'Read Geant4 chapter',
-        href: '/docs/#geant4'
+        img: '/art/card-transport.jpg', meta: 'Geant4',
+        title: 'How much energy stays in silicon?',
+        summary: 'The v4 study recorded 9 nuclear reaction examples in 212 proton events. A separate r0.4 sample retained all 60,000 primaries, including 54,037 with zero deposition.',
+        cta: 'Explore zero deposition', href: '/docs/#art-zero-deposition'
       },
       {
-        img: '/art/card-tcad.jpg',
-        meta: 'Device Physics · Sentaurus TCAD',
-        title: '1T1C Readout Offset Mechanics & Matched Neutral Cancellation',
-        summary: 'Isolated wordline gate-coupling injection as the +12.5 mV bias driver, suppressing ~98% common-mode offset and cutting v3 surrogate MAE to 0.527 mV.',
-        cta: 'Read TCAD chapter',
-        href: '/docs/#tcad-pmi'
+        img: '/art/card-tcad.jpg', meta: 'Sentaurus TCAD',
+        title: 'What shifts the readout voltage?',
+        summary: 'In D1, wordline coupling shifted the readout by about +12.5 mV. A matched reference reduced the common offset by about 98%.',
+        cta: 'Read the D1 method', href: '/docs/#art-d1-coupling'
       },
       {
-        img: '/art/card-autonomy.jpg',
-        meta: 'Autonomy · server-codex-v2',
-        title: 'Anti-Spoofing Process Provenance & 396-Slot Formal Matrix',
-        summary: 'Frozen SHA256 contracts, kernel PID+boot_id identity chains, and a 13-slot loopback pool drive r0.6 execution with 58 holdout slots sealed.',
-        cta: 'Inspect automation flow',
-        href: '/workflow/#automation-flow'
+        img: '/art/card-autonomy.jpg', meta: 'Run records',
+        title: 'How is a run verified?',
+        summary: 'Trace frozen inputs and job identity to the archive receipt, then check waveforms, acceptance records and eligibility for statistics.',
+        cta: 'Review case acceptance', href: '/workflow/#wf-step-06'
       }
     ],
-    figuresTitle: 'Empirical Figures & System Topology',
-    figuresLead: 'Inspect live formal-matrix counts, surrogate MAE benchmarks, the interactive 1T1C physics cross-section, and the server control topology.',
+    figuresTitle: 'Simulation data and demonstrations',
     figureTabs: [
-      { id: 'matrix', num: '01', label: 'r0.6 Live Matrix' },
-      { id: 'surrogate', num: '02', label: 'Surrogate & D1' },
-      { id: 'physics', num: '03', label: '1T1C Physics Plate' },
-      { id: 'topology', num: '04', label: 'Server Topology' }
+      { id: 'matrix', num: '01', label: 'Plan and acceptance', link: 'Status sources' },
+      { id: 'surrogate', num: '02', label: 'Surrogate error and D1', link: 'Prediction methods' },
+      { id: 'physics', num: '03', label: '1T1C demo', link: 'Compare readouts' },
+      { id: 'topology', num: '04', label: 'Scheduling example', link: 'Automation workflow' }
     ],
-    ledgerTitle: 'Milestones & Scientific Boundaries',
+    topologyNote: 'This diagram uses a historical resource allocation. See the status board for runtime observations.',
+    ledgerTitle: 'Simulation records and scope',
     ledgerFilters: [
-      { id: 'all', label: 'All' },
-      { id: 'milestone', label: 'Generations' },
-      { id: 'governance', label: 'Ledger & Scope' }
+      { id: 'all', label: 'All' }, { id: 'milestone', label: 'Simulations' }, { id: 'governance', label: 'Acceptance rules' }
     ],
+    design: {
+      tab: 'r0.4 / r0.6', status: 'Design and benchmarks',
+      summary: 'The r0.4 sample covers 60,000 primaries. The r0.6 design allocates 396 formal slots, including 58 holdouts.',
+      highlights: ['P0 diagnostics are tracked separately. Acceptance and statistical eligibility have separate checks.']
+    },
     governanceRows: [
       {
-        id: 'gov-ledger',
-        kind: 'governance',
-        tag: 'Ledger · 4-Tier',
-        title: 'Strict separation of Collected, Solved, Accepted, and Statistics-Eligible',
-        summary: 'Engineering completion never equals scientific sign-off; P0 diagnostics stay outside the 396 formal denominator.',
-        metric: '4 Separate Tiers',
-        points: [
-          'Collected archival and solver exit-0 status remain strictly decoupled from scientific acceptance.',
-          'Formal r0.6 counts project live via /live.json while statistics eligibility is tracked independently.',
-          'Historical failures remain permanently immutable in the provenance ledger.'
-        ],
-        scope: 'Public pages display redacted summaries only; internal run IDs and paths stay offline.'
+        id: 'gov-ledger', tag: 'Acceptance', title: 'From archive to statistics',
+        summary: 'Archiving, solver completion, scientific acceptance and statistical eligibility are recorded separately.', metric: 'Four checks',
+        points: ['Archives track collected files. Solver records track exit status.', 'Scientific review checks waveforms and physical criteria. Statistical use also requires sampling and weight checks.'],
+        scope: 'P0 diagnostics have separate counts.'
       },
       {
-        id: 'gov-provenance',
-        kind: 'governance',
-        tag: 'Provenance · Chain',
-        title: 'Frozen input SHA256SUMS & kernel PID + boot_id identity chain',
-        summary: 'Every run binds frozen input hashes and kernel process identity so reconnects recover original jobs without resubmission.',
-        metric: 'SHA256 + 4-Tuple',
-        points: [
-          'Receipt-verified reconciliation closes unlaunched intents without blind re-queuing.',
-          'A single serial collector lock and fail-closed r06_gate prevent parallel overwrites.',
-          'Watchdog emits stall alerts only and never terminates active solver processes.'
-        ],
-        scope: 'Legacy VM license integrity exit-255 behavior is tracked transparently.'
+        id: 'gov-provenance', tag: 'Provenance', title: 'Recovering a run after disconnect',
+        summary: 'Match frozen inputs, process identity and start time to locate the original run.', metric: 'Inputs and receipts',
+        points: ['Check processes and receipts before collection.', 'Keep step rejections, abnormal exits and failed collections on record.'],
+        scope: 'Public pages show redacted summaries.'
       },
       {
-        id: 'gov-holdout',
-        kind: 'governance',
-        tag: 'Splits · Holdout',
-        title: 'Connected-component leak-free CV & 58 sealed HR/HP cases',
-        summary: 'Shared profiles, primaries, and controls cluster into connected components to eliminate cross-fold leakage.',
-        metric: '58 Sealed Cases',
-        points: [
-          'All 58 HR/HP holdout cases are stripped at projection time prior to public serialization.',
-          'The R → A → F physics-constrained network passes 172 offline tests while formal training awaits full r0.6 labels.',
-          'Zero-deposition events remain intact with Horvitz-Thompson weighting for unbiased cross-sections.'
-        ],
-        scope: 'No macroscopic cross-section curves are claimed before formal training and ablation.'
+        id: 'gov-holdout', tag: 'Evaluation', title: 'Grouping samples for evaluation',
+        summary: 'Samples sharing a device, primary event or control stay together to limit leakage.', metric: '58 r0.6 holdouts',
+        points: ['The r0.6 design reserves 28 HR and 30 HP cases.', 'Development samples support tuning. Holdouts test the frozen model.'],
+        scope: 'Report the split and applicable conditions alongside model error.'
       },
       {
-        id: 'gov-gaps',
-        kind: 'governance',
-        tag: 'Scope · Open Gates',
-        title: 'Positive flip supervision, external DDR5 data & honest boundaries',
-        summary: 'Open prerequisites and experimental validation gaps are documented alongside every published figure.',
-        metric: 'G01–G06 Open',
-        points: [
-          'Invited research-desk prediction endpoints return explicit 503 model_pending until trained weights land.',
-          'External DDR5 experimental irradiation handover (G01–G06) remains in progress.',
-          'Server and VM storage and memory layers are always reported separately and never summed.'
-        ],
-        scope: 'Short smoke tests are never extrapolated to full scientific acceptance.'
+        id: 'gov-gaps', tag: 'Scope', title: 'From read margin to cross-section',
+        summary: 'A readout describes one condition. Cross-section estimates also need sampling probabilities, launch area and qualified responses.', metric: 'External checks',
+        points: ['The denominator includes zero-deposition events.', 'Scaled sources probe thresholds separately from natural samples.'],
+        scope: 'Comparisons with DDR5 irradiation tests require matched devices, particle energies and readout conditions.'
       }
     ],
-    telemetryTitle: 'Read-Only Telemetry & Status',
-    telemetryLead: 'Dual-rate status probes project redacted JSON to the public edge so visitors can verify live service and simulation pool health.',
-    openStatus: 'Open live status board',
-    openDocs: 'Telemetry docs'
+    telemetryTitle: 'Service and simulation status',
+    telemetryLead: 'Expand a service for its check time. The status board shows simulation observations and resource history.',
+    openStatus: 'Open status board', openDocs: 'Data sources'
   }
 };
 
-function getInitialFigureTab() {
-  const hash = location.hash.replace('#', '');
-  if (hash === 'architecture') return 'topology';
-  return 'matrix';
+const figureLinks = {
+  matrix: '/docs/#web-telemetry', surrogate: '/docs/#predictor',
+  physics: '/workflow/#case-chain', topology: '/workflow/#automation-flow'
+};
+
+function figureFromHash() {
+  const key = location.hash.slice(1);
+  if (key === 'architecture') return 'topology';
+  if (key === 'results') return 'matrix';
+  return Object.hasOwn(figureLinks, key) ? key : null;
 }
 
 const state = {
-  lang: getInitialLang(),
+  readoutIndex: 0,
+  lang: getInitialLang('zh'),
   theme: getInitialTheme(),
-  activeFigure: getInitialFigureTab(),
+  activeFigure: figureFromHash() || 'matrix',
   ledgerFilter: 'all',
   expandedLedgerId: null,
   archTab: 0,
@@ -277,6 +221,20 @@ const state = {
   statusLoading: false,
   expandedService: null
 };
+
+const homeContent = structuredClone(sourceContent);
+for (const lang of ['zh', 'en']) {
+  const zh = lang === 'zh';
+  const { hero, arch, status } = homeContent[lang];
+  const predictor = hero.nodes.find(node => node.id === 'predictor');
+  predictor.badge = zh ? '模型设计' : 'Model design';
+  predictor.detail = zh ? 'R 估计单次响应，A 按抽样权重汇总，F 用仿真前输入估计截面。'
+    : 'R estimates individual responses, A applies sampling weights and F estimates cross-sections from pre-simulation inputs.';
+  hero.nodes.find(node => node.id === 'agent').badge = zh ? '共享求解池' : 'Shared solver pool';
+  arch.topology.scenarioTitle = zh ? '选择情景，查看任务如何交接。' : 'Select a scenario to follow the handoffs.';
+  status.services.find(service => service.id === 'simulation-runtime').desc = zh
+    ? '检查仿真虚拟机和只读采样服务。' : 'Checks the simulation VM and read-only sampling service.';
+}
 
 const dramSim = createDramSimulator({
   lang: state.lang,
@@ -294,18 +252,21 @@ function getEd() {
 function buildLedgerRows() {
   const c = getCopy();
   const ed = getEd();
-  const milestoneRows = c.results.stages.slice().reverse().map((st, idx) => ({
-    id: `ms-${idx}`,
-    kind: 'milestone',
-    tag: `${st.tab}`,
-    title: st.title,
-    summary: st.summary,
-    metric: st.metrics?.[0]?.value || st.status,
-    metrics: st.metrics || [],
-    points: st.highlights || [],
-    scope: st.status
-  }));
-  return [...milestoneRows, ...ed.governanceRows];
+  const milestoneRows = c.results.stages.slice().reverse().map(stage => {
+    const st = stage.id === 'r06' ? { ...stage, ...ed.design } : stage;
+    return {
+      id: `ms-${st.id}`,
+      kind: 'milestone',
+      tag: st.tab,
+      title: st.title,
+      summary: st.summary,
+      metric: st.metrics?.[0]?.value || st.status,
+      metrics: st.metrics || [],
+      points: st.highlights || [],
+      scope: st.status
+    };
+  });
+  return [...milestoneRows, ...ed.governanceRows.map(row => ({ ...row, kind: 'governance' }))];
 }
 
 function renderLedgerList() {
@@ -352,6 +313,7 @@ function renderLedgerList() {
       const id = btn.dataset.ledgerId;
       state.expandedLedgerId = state.expandedLedgerId === id ? null : id;
       renderLedgerList();
+      host.querySelector(`[data-ledger-id="${id}"]`).focus({ preventScroll: true });
     });
   });
 }
@@ -364,17 +326,25 @@ function renderFigureStage() {
     const active = btn.dataset.figureTab === state.activeFigure;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', String(active));
+    btn.tabIndex = active ? 0 : -1;
+    if (active) body.setAttribute('aria-labelledby', btn.id);
   });
 
-  if (state.activeFigure === 'matrix' || state.activeFigure === 'surrogate') {
-    body.innerHTML = `<div id="research-charts-slot" class="view-enter"></div>`;
-    const slot = body.querySelector('#research-charts-slot');
-    renderResearchCharts(slot, state.lang, state.status, state.activeFigure === 'surrogate' ? 1 : 0);
+  const tab = getEd().figureTabs.find(item => item.id === state.activeFigure);
+  const related = document.querySelector('#figureRelated');
+  related.href = figureLinks[tab.id];
+  related.textContent = tab.link;
+
+  if (state.activeFigure === 'matrix') {
+    body.innerHTML = '<div id="research-charts-slot"></div>';
+    updateMatrix();
+  } else if (state.activeFigure === 'surrogate') {
+    renderResearchCharts(body, state.lang, state.status, 1);
   } else if (state.activeFigure === 'physics') {
     body.innerHTML = `<div id="physics-plate-slot" class="view-enter"></div>`;
     dramSim.mount(body.querySelector('#physics-plate-slot'), state.lang);
   } else {
-    body.innerHTML = `<div id="architectureMount" class="view-enter"></div>`;
+    body.innerHTML = `<p class="figure-note">${escapeHtml(getEd().topologyNote)}</p><div id="architectureMount" class="view-enter"></div>`;
     const redrawArch = () => mountAgentArchitecture(body.querySelector('#architectureMount'), getCopy(), state, redrawArch);
     redrawArch();
   }
@@ -388,42 +358,36 @@ function render() {
   document.querySelector('#app').innerHTML = `
     ${renderTopbar({ activePage: 'home', activeSection: 'overview', lang: state.lang, theme: state.theme })}
 
-    <main>
-      <!-- Band 1: Monumental Editorial Masthead -->
+    <main class="research-home">
       <section id="overview" class="masthead shell">
         <div class="masthead-top">
           <div class="masthead-headline">
-            <h1 class="hero-display-title">${escapeHtml(c.hero.title)}</h1>
-            <p class="formal-title">${escapeHtml(c.hero.formalTitle)}</p>
-          </div>
-          <div class="masthead-aside">
-            <p class="hero-lead">${escapeHtml(c.hero.lead)}</p>
+            <h1 class="hero-display-title">${state.lang === 'zh' ? 'DRAM 存储器<br><span>单粒子效应</span>' : 'Single-event<br>effects in <span>DRAM</span>'}</h1>
+            <p class="hero-lead">${state.lang === 'zh' ? '粒子穿过硅后，读出的电压会变多少？切换入射条件，比较受照单元和对照单元的信号。' : 'How much can one particle change a memory read? Explore the cell and compare bitline voltages with and without exposure.'}</p>
             <div class="hero-actions">
-              <a class="btn btn-primary" href="/desk/">${escapeHtml(ed.primaryCta)}</a>
-              <a class="text-link" href="/workflow/">${escapeHtml(ed.secondaryCta)} ${icon('arrow')}</a>
+              <a class="btn btn-primary" href="/desk/">${state.lang === 'zh' ? '进入研究台' : 'Open desk'} ${icon('arrow')}</a>
+              <a class="btn btn-secondary" href="#readout">${icon('telemetry')} ${state.lang === 'zh' ? '比较读出波形' : 'Compare traces'}</a>
             </div>
+            <a class="experiment-link" href="#physics">${icon('simulation')} ${escapeHtml(ed.primaryCta)} ${icon('arrow')}</a>
+          </div>
+          <div class="model-sky">
+            <figure class="device-plate" id="cell-diagram"></figure>
           </div>
         </div>
 
-        <figure class="masthead-figure">
-          <div class="masthead-art-wrap">
-            <img src="/art/hero-monograph.jpg" alt="${escapeHtml(ed.artworkAlt)}" width="1600" height="900" loading="eager" />
-          </div>
-          <figcaption class="masthead-caption mono">${escapeHtml(ed.artworkCaption)}</figcaption>
-        </figure>
-
+        <figure class="readout-panel" id="readout"></figure>
         <div class="fact-ledger" aria-label="${escapeHtml(c.signals.stageLabel)}">
           <div class="fact-cell">
-            <span class="fact-label">${escapeHtml(c.signals.stageLabel)}</span>
-            <strong id="stage-reading">${escapeHtml(c.signals.stageFallback)}</strong>
+            <span class="fact-label" id="stage-label">${escapeHtml(c.signals.stageLabel)}</span>
+            <strong id="stage-reading" aria-live="polite">${escapeHtml(c.signals.stageFallback)}</strong>
           </div>
           <div class="fact-cell">
-            <span class="fact-label">${escapeHtml(c.signals.matrixLabel)}</span>
-            <strong id="plan-reading" class="num">${escapeHtml(c.signals.matrixFallback)}</strong>
+            <span class="fact-label">${escapeHtml(ed.plan)}</span>
+            <strong id="plan-reading" class="num">${escapeHtml(c.status.loading)}</strong>
           </div>
           <div class="fact-cell">
-            <span class="fact-label">${escapeHtml(c.signals.milestoneLabel)}</span>
-            <strong>${escapeHtml(c.signals.milestoneText)}</strong>
+            <span class="fact-label">${escapeHtml(ed.updated)}</span>
+            <strong id="published-reading" class="num">—</strong>
           </div>
           <div class="fact-cell">
             <span class="fact-label">${escapeHtml(c.signals.healthLabel)}</span>
@@ -436,7 +400,7 @@ function render() {
       <section class="featured-band shell" aria-labelledby="featuredHeading">
         <div class="band-head-row">
           <h2 id="featuredHeading">${escapeHtml(ed.featuredTitle)}</h2>
-          <a class="text-link" href="/workflow/">${escapeHtml(ed.featuredLink)} ${icon('arrow')}</a>
+          <a class="text-link" href="/workflow/#case-chain">${escapeHtml(ed.featuredLink)} ${icon('arrow')}</a>
         </div>
 
         <div class="featured-grid">
@@ -462,7 +426,7 @@ function render() {
         <div class="shell">
           <div class="figures-head">
             <h2 id="figuresHeading">${escapeHtml(ed.figuresTitle)}</h2>
-            <p>${escapeHtml(ed.figuresLead)}</p>
+            <a id="figureRelated" class="text-link"></a>
           </div>
 
           <div class="ed-tabs figures-tabs" role="tablist" aria-label="${escapeHtml(ed.figuresTitle)}">
@@ -470,6 +434,8 @@ function render() {
               <button
                 type="button"
                 role="tab"
+                id="figure-${tab.id}"
+                aria-controls="figureStageBody"
                 class="ed-tab ${tab.id === state.activeFigure ? 'is-active' : ''}"
                 aria-selected="${String(tab.id === state.activeFigure)}"
                 data-figure-tab="${tab.id}">
@@ -479,7 +445,7 @@ function render() {
             `).join('')}
           </div>
 
-          <div class="figure-stage" id="figureStageBody"></div>
+          <div class="figure-stage" id="figureStageBody" role="tabpanel" tabindex="0"></div>
         </div>
       </section>
 
@@ -489,7 +455,7 @@ function render() {
           <h2 id="ledgerHeading">${escapeHtml(ed.ledgerTitle)}</h2>
           <div class="ledger-filters" role="group" aria-label="${escapeHtml(ed.ledgerTitle)}">
             ${ed.ledgerFilters.map(f => `
-              <button type="button" class="ledger-filter-btn ${state.ledgerFilter === f.id ? 'is-active' : ''}" data-ledger-filter="${f.id}">
+              <button type="button" class="ledger-filter-btn ${state.ledgerFilter === f.id ? 'is-active' : ''}" data-ledger-filter="${f.id}" aria-pressed="${f.id === state.ledgerFilter}">
                 ${escapeHtml(f.label)}
               </button>
             `).join('')}
@@ -518,6 +484,8 @@ function render() {
     ${renderFooter({ lang: state.lang, activePage: 'home' })}
   `;
 
+  mountDevice(document.querySelector('#cell-diagram'), state.lang);
+  mountReadout(document.querySelector('#readout'), state.lang, state.readoutIndex, i => { state.readoutIndex = i; });
   bindTopbar({
     onToggleLang: () => {
       state.lang = setLang(state.lang === 'zh' ? 'en' : 'zh');
@@ -529,23 +497,33 @@ function render() {
       if (state.activeFigure === 'physics') dramSim.redrawTheme();
     },
     onSectionClick: key => {
-      if (key === 'overview') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else if (key === 'architecture') {
-        state.activeFigure = 'topology';
-        renderFigureStage();
-        document.querySelector('#results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else {
-        document.querySelector(`#${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      if (location.hash === `#${key}`) followHash();
+      else location.hash = key;
     }
   });
   bindReadingProgress();
 
-  document.querySelectorAll('[data-figure-tab]').forEach(btn => {
+  document.querySelector('.experiment-link').addEventListener('click', () => {
+    if (location.hash === '#physics') followHash();
+  });
+
+  const tabs = [...document.querySelectorAll('[data-figure-tab]')];
+  tabs.forEach((btn, index) => {
     btn.addEventListener('click', () => {
-      state.activeFigure = btn.dataset.figureTab;
-      renderFigureStage();
+      const id = btn.dataset.figureTab;
+      if (state.activeFigure !== id) {
+        state.activeFigure = id;
+        renderFigureStage();
+      }
+      history.replaceState(null, '', '#' + id);
+    });
+    btn.addEventListener('keydown', event => {
+      const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      target.click();
+      target.focus();
     });
   });
 
@@ -553,7 +531,9 @@ function render() {
     btn.addEventListener('click', () => {
       state.ledgerFilter = btn.dataset.ledgerFilter;
       document.querySelectorAll('[data-ledger-filter]').forEach(other => {
-        other.classList.toggle('is-active', other.dataset.ledgerFilter === state.ledgerFilter);
+        const active = other.dataset.ledgerFilter === state.ledgerFilter;
+        other.classList.toggle('is-active', active);
+        other.setAttribute('aria-pressed', String(active));
       });
       renderLedgerList();
     });
@@ -564,44 +544,96 @@ function render() {
   updateStatus();
 }
 
-function updateStatus() {
-  const c = getCopy();
+function statusIsStale() {
   const generated = Date.parse(state.status?.generated_at);
   const threshold = state.status?.health?.freshness?.scheduler_threshold_seconds ?? 180;
-  const stale = state.status && (
-    !Number.isFinite(generated) ||
-    Date.now() - generated > threshold * 1000 ||
-    generated - Date.now() > 60_000
-  );
+  return state.status && (state.statusError || !Number.isFinite(generated) ||
+    Date.now() - generated > threshold * 1000 || generated - Date.now() > 60_000);
+}
+
+function updateMatrix() {
+  const slot = document.querySelector('#research-charts-slot');
+  if (!slot) return;
+  const ed = getEd();
+  const summary = state.status?.research_summary ?? state.status?.research;
+  const totals = summary?.totals;
+  const stale = statusIsStale() || summary?.observation_stale || summary?.projection_state === 'cached_stale';
+  // The chart has a fixed r0.6 denominator and substitutes zero for missing counts.
+  const p0 = summary?.diagnostics?.P0;
+  const complete = (!p0 || [p0.planned, p0.solved, p0.running].every(Number.isFinite)) &&
+    summary?.available !== false && summary?.revision === 'r0.6' && totals?.planned === 396 &&
+    [totals.archived, totals.solved, totals.accepted].every(Number.isFinite) &&
+    ['Z', 'T', 'S', 'R', 'AL', 'HR', 'HP'].every(id => {
+      const row = summary.counts?.[id] ?? summary.blocks?.find(block => block.id === id);
+      return Number.isFinite(row?.planned) && Number.isFinite(row.accepted);
+    });
+  if (stale || !complete) {
+    const message = state.statusError ? ed.failed : stale ? getCopy().status.stateLabels.stale
+      : state.statusLoading ? getCopy().status.loading : ed.unavailable;
+    slot.innerHTML = `<div class="matrix-notice">
+      <span role="status">${escapeHtml(message)}</span>
+      <a class="text-link" href="#status">${escapeHtml(ed.telemetryTitle)}</a>
+      <a class="text-link" href="/workflow/#maturity-status">${escapeHtml(ed.snapshot)} (r0.6)</a>
+    </div>`;
+    return;
+  }
+  renderResearchCharts(slot, state.lang, state.status, 0);
+  slot.querySelector('h3').textContent = state.lang === 'zh' ? 'r0.6 计划与验收' : 'r0.6 plan and acceptance';
+  slot.querySelector('.chart-sub').textContent = state.lang === 'zh'
+    ? 'P0 诊断单列。HR 和 HP 显示留出配额。' : 'P0 diagnostics are separate. HR and HP show holdout allocations.';
+  const eligible = slot.querySelector('.funnel-item:last-child');
+  eligible.querySelector('.funnel-row-head span').textContent = ed.eligibility;
+  if (summary.statistics_snapshot_status !== 'connected' || !Number.isFinite(summary.budget?.statistics_eligible_cases)) {
+    eligible.querySelector('strong').textContent = ed.disconnected;
+    eligible.querySelector('.funnel-track').hidden = true;
+  }
+}
+
+function updateStatus() {
+  const c = getCopy();
+  const ed = getEd();
+  const generated = Date.parse(state.status?.generated_at);
+  const stale = statusIsStale();
   const overall = stale ? 'stale' : state.status?.overall || (state.statusError ? 'unknown' : 'loading');
-  const overallLabel = c.status.stateLabels[overall] || c.status.stateLabels.unknown;
+  const overallLabel = state.statusError ? ed.failed : c.status.stateLabels[overall] || c.status.stateLabels.unknown;
 
   const simulation = state.status?.health?.simulation;
   const summary = state.status?.research_summary ?? state.status?.research;
-  const stageText = state.lang === 'zh'
-    ? simulation?.summary_zh || simulation?.summary_en
-    : simulation?.summary_en || simulation?.summary_zh;
+  const batch = state.status?.simulation?.batch;
+  const zh = state.lang === 'zh';
+  const stageText = zh ? simulation?.summary_zh || simulation?.summary_en : simulation?.summary_en || simulation?.summary_zh;
+  const batchCounts = [
+    Number.isFinite(batch?.collected) && Number.isFinite(batch.total)
+      ? (zh ? `已收集 ${batch.collected}/${batch.total}` : `${batch.collected}/${batch.total} collected`) : '',
+    Number.isFinite(batch?.failed) ? (zh ? `失败 ${batch.failed}` : `${batch.failed} failed`) : ''
+  ].filter(Boolean).join(' / ');
+  const batchText = batch?.[zh ? 'summary_zh' : 'summary_en'] || batchCounts;
 
   const stats = summary?.totals;
-  const progressParts = summary ? [
+  const planStale = stale || summary?.observation_stale || summary?.projection_state === 'cached_stale';
+  const progressParts = summary && summary.available !== false ? [
     summary.revision,
     Number.isFinite(stats?.planned) ? `${c.signals.planned} ${stats.planned}` : null,
-    Number.isFinite(stats?.solved) ? `${c.signals.solved} ${stats.solved}` : null,
-    Number.isFinite(stats?.accepted) ? `${c.signals.accepted} ${stats.accepted}` : null,
-    Number.isFinite(stats?.running ?? simulation?.active_tasks) ? `${c.signals.running} ${stats?.running ?? simulation?.active_tasks}` : null
+    Number.isFinite(stats?.accepted) ? `${c.signals.accepted} ${stats.accepted}` : null
   ].filter(Boolean) : [];
 
-  const stageEl = document.getElementById('stage-reading');
-  const planEl = document.getElementById('plan-reading');
-  const liveEl = document.getElementById('live-status');
-  if (stageEl) stageEl.textContent = stageText || c.signals.stageFallback;
-  if (planEl) planEl.textContent = progressParts.length ? progressParts.join(' · ') : c.signals.matrixFallback;
-  if (liveEl) liveEl.innerHTML = `<span class="status-dot ${overall}"></span><span>${escapeHtml(overallLabel)}</span>`;
-
-  if (state.activeFigure === 'matrix') {
-    const chartsSlot = document.querySelector('#research-charts-slot');
-    if (chartsSlot) renderResearchCharts(chartsSlot, state.lang, state.status, 0);
-  }
+  const missing = state.statusError ? ed.failed : state.statusLoading ? c.status.loading : ed.unavailable;
+  const stamp = Number.isFinite(generated)
+    ? new Intl.DateTimeFormat(state.lang === 'zh' ? 'zh-CN' : 'en', { dateStyle: 'short', timeStyle: 'short' }).format(generated)
+    : '—';
+  document.getElementById('stage-label').textContent = batch
+    ? [zh ? '仿真批次' : 'Simulation batch', batch.label].filter(Boolean).join(' / ') : c.signals.stageLabel;
+  const batchStale = batch?.stale || stale;
+  const stage = document.getElementById('stage-reading');
+  stage.classList.toggle('is-stale', Boolean(batchStale || batch?.failed || batch?.state === 'blocked'));
+  stage.textContent = batchStale
+    ? [zh ? '观测已过期' : 'Stale observation', batchText].filter(Boolean).join(' / ')
+    : (batch ? batchText : stageText) || missing;
+  document.getElementById('plan-reading').textContent = planStale
+    ? c.status.stateLabels.stale : progressParts.join(' / ') || missing;
+  document.getElementById('published-reading').textContent = stamp;
+  document.getElementById('live-status').textContent = overallLabel;
+  if (state.activeFigure === 'matrix') updateMatrix();
 
   const previewEl = document.querySelector('#status-preview');
   if (!previewEl) return;
@@ -624,7 +656,7 @@ function updateStatus() {
       <div class="preview-service ${expanded ? 'is-expanded' : ''}">
         <button class="preview-line" id="preview-toggle-${svcDef.id}" type="button" data-preview-service="${svcDef.id}" aria-expanded="${expanded}" aria-controls="preview-note-${svcDef.id}">
           <span>${escapeHtml(svcDef.name)}</span>
-          <b class="preview-state ${value}">${escapeHtml(c.status.stateLabels[value] || c.status.stateLabels.unknown)}</b>
+          <b class="preview-state ${escapeHtml(value)}">${escapeHtml(c.status.stateLabels[value] || c.status.stateLabels.unknown)}</b>
           <span class="preview-chevron">${icon('chevron')}</span>
         </button>
         <div class="preview-service-note" id="preview-note-${svcDef.id}" ${expanded ? '' : 'hidden'}>
@@ -635,14 +667,10 @@ function updateStatus() {
     `;
   }).join('');
 
-  const updatedTime = Number.isFinite(generated)
-    ? new Intl.DateTimeFormat(state.lang === 'zh' ? 'zh-CN' : 'en', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(generated)
-    : '—';
-
   previewEl.innerHTML = `
     <div class="preview-inner">
       <div class="preview-header">
-        <span class="status-dot ${overall}"></span>
+        <span class="status-dot ${escapeHtml(overall)}"></span>
         <a class="preview-title" href="https://status.xjtu.shop" target="_blank" rel="noopener">${escapeHtml(c.status.previewTitle)}</a>
         <span class="preview-overall-label mono">${escapeHtml(overallLabel)}</span>
         <button type="button" class="icon-btn ${state.statusLoading ? 'is-refreshing' : ''}" id="preview-refresh" aria-label="${escapeHtml(c.status.refresh)}" title="${escapeHtml(c.status.refresh)}" ${state.statusLoading ? 'disabled' : ''}>
@@ -652,7 +680,7 @@ function updateStatus() {
       ${state.statusLoading ? `<div class="ed-progress is-indeterminate" role="progressbar" aria-label="${escapeHtml(c.status.loading)}"><span class="ed-progress-fill"></span></div>` : ''}
       ${rows}
       <div class="preview-update">
-        <span>${escapeHtml(c.status.updated)} <time>${updatedTime}</time></span>
+        <span>${escapeHtml(c.status.updated)} <time>${stamp}</time></span>
         <a href="https://status.xjtu.shop" target="_blank" rel="noopener">${escapeHtml(c.status.fullBoard)} ${icon('external')}</a>
       </div>
     </div>
@@ -688,27 +716,36 @@ async function loadStatus() {
   state.statusLoading = true;
   updateStatus();
   try {
-    state.status = await fetchStatus('/live.json').catch(() => fetchStatus('/status.json'));
+    state.status = await fetchStatus('/live.json').catch(error => {
+      console.warn('Using /status.json after live status error', error);
+      return fetchStatus('/status.json');
+    });
     state.statusError = false;
-  } catch {
+  } catch (error) {
+    console.warn('Unable to refresh status', error);
     state.statusError = true;
   }
   state.statusLoading = false;
   updateStatus();
 }
 
-window.addEventListener('hashchange', () => {
-  const hash = location.hash.replace('#', '');
-  if (hash === 'architecture') {
-    state.activeFigure = 'topology';
+function followHash() {
+  const figure = figureFromHash();
+  if (figure && figure !== state.activeFigure) {
+    state.activeFigure = figure;
     renderFigureStage();
-    document.querySelector('#results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } else if (hash === 'results' || hash === 'evidence' || hash === 'status') {
-    document.querySelector(`#${hash}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
-});
+  const target = figure ? 'results' : location.hash.slice(1);
+  if (!target || target === 'overview') {
+    window.scrollTo({ top: 0 });
+    return;
+  }
+  document.getElementById(target)?.scrollIntoView({ block: 'start' });
+}
 
+window.addEventListener('hashchange', followHash);
 render();
+if (location.hash) followHash();
 const refreshVisibleStatus = () => {
   if (!document.hidden) loadStatus();
 };
